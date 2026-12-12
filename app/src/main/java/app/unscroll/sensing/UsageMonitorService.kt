@@ -139,6 +139,7 @@ class UsageMonitorService : Service() {
         val notification =
             NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setColor(getColor(R.color.brand_orange))
                 .setContentTitle(getString(R.string.monitor_notification_title))
                 .setContentText(getString(R.string.monitor_notification_text))
                 .setOngoing(true)

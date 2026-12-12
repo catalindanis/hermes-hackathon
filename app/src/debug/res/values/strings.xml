@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="debug_app_name">Unscroll Debug</string>
+    <string name="debug_app_name">Clemio Debug</string>
     <string name="debug_title">Sensing spike</string>
     <string name="debug_usage_access">Usage access</string>
     <string name="debug_overlay">Display over other apps</string>

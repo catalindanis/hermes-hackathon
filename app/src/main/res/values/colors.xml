@@ -6,4 +6,7 @@
     <!-- The time bar, drawn at the overlay window's alpha (0.8). -->
     <color name="overlay_time_bar_track">#1F16181D</color>
     <color name="overlay_time_bar_fill">#FFF5A524</color>
+    <!-- The logo orange (design/brand), used to tint notifications, and the launcher icon background. -->
+    <color name="brand_orange">#FFF8A420</color>
+    <color name="ic_launcher_background">#FFFFF8F0</color>
 </resources>

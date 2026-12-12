@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Unscroll</string>
+    <string name="app_name">Clemio</string>
 
     <string name="tab_today">Today</string>
     <string name="tab_quests">Quests</string>
@@ -9,7 +9,6 @@
     <string name="action_back">Back</string>
     <string name="tab_settings">Settings</string>
 
-    <string name="welcome_wordmark">Unscroll.</string>
     <string name="welcome_tagline_start">Use social media</string>
     <string name="welcome_tagline_emphasis">on purpose.</string>
     <string name="welcome_card_want">I want to</string>
@@ -125,7 +124,7 @@
     <string name="profile_name_hint">Your friends in the group see this.</string>
     <string name="profile_emoji_label">Your emoji</string>
     <string name="group_share">Share invite</string>
-    <string name="group_share_text">Join my group on Unscroll: %1$s\nOr choose \"Join with a code\" and type %2$s</string>
+    <string name="group_share_text">Join my group on Clemio: %1$s\nOr choose \"Join with a code\" and type %2$s</string>
     <string name="group_members">Members</string>
     <string name="group_member_you">%1$s (you)</string>
     <string name="group_member_unnamed">A friend</string>
@@ -182,7 +181,7 @@
 
     <!-- Usage monitor foreground notification. -->
     <string name="monitor_channel_name">Usage awareness</string>
-    <string name="monitor_notification_title">Unscroll is on</string>
+    <string name="monitor_notification_title">Clemio is on</string>
     <string name="monitor_notification_text">Your usage stays on this phone.</string>
 
     <!-- Friend notifications (#22). The friend is never named. -->
@@ -317,7 +316,7 @@
     <string name="today_trend_same">About the same time as last week</string>
     <string name="today_trend_more">More time than last week</string>
     <string name="today_trend_none">The weekly trend appears after a few more days.</string>
-    <string name="today_learning_title">Unscroll is learning</string>
+    <string name="today_learning_title">Clemio is learning</string>
     <string name="today_learning_body">It is still learning how you use your chosen apps. More appears here as the days go by. This information stays on your phone.</string>
     <string name="today_load_failed">Today\'s numbers could not be read. Open this screen again to retry.</string>
 
@@ -365,7 +364,7 @@
     <string name="settings_more">Longer: %1$s</string>
     <string name="settings_save_failed">That was not saved. Please try again.</string>
     <string name="settings_grayscale_title">True grayscale (optional)</string>
-    <string name="settings_grayscale_body">Unscroll can turn the whole screen gray at the end of the fade. Android only allows this from a computer: connect the phone with USB debugging on, then run this command once.</string>
+    <string name="settings_grayscale_body">Clemio can turn the whole screen gray at the end of the fade. Android only allows this from a computer: connect the phone with USB debugging on, then run this command once.</string>
     <string name="settings_grayscale_command" translatable="false">adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="settings_privacy_title">What leaves your phone</string>
     <string name="settings_privacy_summary">Only “goal met: yes/no” and rounded group totals. Never app names or minutes.</string>
