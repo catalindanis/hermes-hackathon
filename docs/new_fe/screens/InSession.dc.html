@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Instagram with time bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:#16181D}
+a{color:#16181D}a:hover{color:#0E7C66}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.4px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:28px;background:#16181D;color:#fff;font:700 17px Figtree,sans-serif;text-decoration:none;border:0;width:100%;box-sizing:border-box;cursor:pointer}
+.btn:hover{color:#fff;background:#2B2F38}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:26px;background:#fff;color:#16181D;font:700 16px Figtree,sans-serif;text-decoration:none;border:2px solid #E3DED3;width:100%;box-sizing:border-box;cursor:pointer}
+.btn2:hover{background:#F3EFE6;color:#16181D}
+.btn[disabled]{background:#E7E3DA;color:#5A5F6B;cursor:default}
+.sel{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:2px solid #ECE7DC;border-radius:20px;position:relative;color:#16181D;font-family:Figtree,sans-serif}
+.sel:hover{border-color:#CFC7B6}
+.sel[aria-pressed="true"]{border-color:#16181D;background:#FFF1D6}
+.chk{display:none;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:11px;background:#16181D;align-items:center;justify-content:center}
+.sel[aria-pressed="true"] .chk{display:flex}
+.sw{width:52px;height:32px;border-radius:16px;border:0;padding:0;position:relative;cursor:pointer;flex:none;background:#A9AEB8}
+.sw[aria-checked="true"]{background:#0E7C66}
+.sw>span{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw[aria-checked="true"]>span{left:24px}
+.lbl{margin:0;font-size:13px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#5A5F6B}
+.dots{background-image:radial-gradient(#E2DACA 1.2px,transparent 1.2px);background-size:16px 16px}
+a:focus-visible,button:focus-visible{outline:3px solid #2E5BDB;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#fff;display:flex;flex-direction:column;position:relative;overflow:hidden">
+<div aria-hidden="true" style="position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;gap:18px;padding-top:56px;filter:saturate(.45);">
+<div style="display:flex;gap:10px;padding:0 14px"><span style="width:58px;height:58px;border-radius:29px;border:3px solid #FF6B3D;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #C13CFF;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #FFB800;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #FF3D7F;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #3DB2FF;box-sizing:border-box;background:#F1F1F1"></span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:8px;padding:0 14px"><span style="width:30px;height:30px;border-radius:15px;background:#7B61FF"></span><span style="width:110px;height:10px;border-radius:5px;background:#D9D9D9"></span></div><div style="height:300px;background:#FF7A45;display:flex;align-items:flex-end;padding:16px;box-sizing:border-box"><span style="width:60%;height:14px;border-radius:7px;background:rgba(255,255,255,.7)"></span></div><div style="display:flex;gap:12px;padding:0 14px"><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:160px;height:10px;margin-top:6px;border-radius:5px;background:#E0E0E0"></span></div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:8px;padding:0 14px"><span style="width:30px;height:30px;border-radius:15px;background:#FF4F8B"></span><span style="width:110px;height:10px;border-radius:5px;background:#D9D9D9"></span></div><div style="height:300px;background:#2FB6A8;display:flex;align-items:flex-end;padding:16px;box-sizing:border-box"><span style="width:60%;height:14px;border-radius:7px;background:rgba(255,255,255,.7)"></span></div><div style="display:flex;gap:12px;padding:0 14px"><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:160px;height:10px;margin-top:6px;border-radius:5px;background:#E0E0E0"></span></div></div>
+</div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:rgba(120,120,120,.12)"></div>
+<div role="progressbar" aria-label="Time on Instagram: 18 of 25 minutes" aria-valuemin="0" aria-valuemax="25" aria-valuenow="18" style="position:absolute;top:0;left:0;right:0;height:8px;background:rgba(22,24,29,.12)"><div style="width:72%;height:100%;background:#F5A524"></div></div>
+<div style="position:absolute;top:18px;right:12px;height:30px;padding:0 12px;border-radius:15px;background:#16181D;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>18 min</div>
+<div role="status" style="position:absolute;left:12px;right:12px;top:64px;background:#16181D;color:#fff;border-radius:22px;padding:16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25)">
+<span style="width:44px;height:44px;border-radius:14px;background:#F5A524;display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">Wind down in 2 minutes</span><span style="font-size:14px;line-height:1.35;color:#D5D8DF">Finish this post, then I'll show a good stopping point.</span></span>
+<a href="StopPoint.dc.html" style="flex:none;height:40px;padding:0 14px;border-radius:20px;background:#fff;color:#16181D;font-size:14px;font-weight:800;display:flex;align-items:center;text-decoration:none">OK</a>
+</div>
+<div style="position:absolute;left:12px;right:12px;bottom:18px;display:flex;flex-direction:column;gap:8px">
+<p class="lbl" style="color:#16181D;background:rgba(255,255,255,.9);align-self:flex-start;padding:6px 10px;border-radius:10px">What you feel right now</p>
+<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:8px">
+<div style="background:rgba(255,255,255,.94);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="9" width="18" height="6" rx="3"/><path d="M6 12h6"/></svg>Time bar fills</div>
+<div style="background:rgba(255,255,255,.94);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3 9v6M21 9v6"/></svg>Buzz every 10 min</div>
+<div style="background:rgba(255,255,255,.94);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>Colours fade</div>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const on = Object.assign({}, st.on || {});
+const one = Object.assign({}, st.one || {});
+const N = {};
+const v = {};
+for (const k of Object.keys(on)) {
+v['s' + k] = on[k] ? 'true' : 'false';
+v['x' + k] = () => { const n = Object.assign({}, on); n[k] = !n[k]; this.setState({ on: n }); };
+}
+for (const g of Object.keys(N)) for (let i = 0; i < N[g]; i++) {
+v[g + i] = one[g] === i ? 'true' : 'false';
+v[g + 'p' + i] = () => { const n = Object.assign({}, one); n[g] = i; this.setState({ one: n }); };
+}
+
+return v;
+}
+}
+</script>
+</body>
+</html>

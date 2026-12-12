@@ -18,9 +18,15 @@ import app.unscroll.engine.insights.Experiment
 import app.unscroll.engine.insights.Insight
 import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.WeeklyReflection
+import app.unscroll.engine.model.DayUsage
+import app.unscroll.engine.plan.PlanSchedule
+import app.unscroll.engine.progress.ForgivingProgress
 import app.unscroll.engine.quests.QuestRules
 import app.unscroll.engine.time.Clock
+import app.unscroll.ui.today.DayMark
+import app.unscroll.ui.today.WeekDay
 import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,20 +52,27 @@ data class ReflectionUiState(
     /** The person chose [experiment] this week. */
     val isTrying: Boolean = false,
     val loadFailed: Boolean = false,
-    val saveFailed: Boolean = false
-)
+    val saveFailed: Boolean = false,
+    val planWeek: Int = 1,
+    val planWeeks: Int = 1,
+    /** Every day of this month, from the 1st. */
+    val month: List<WeekDay> = emptyList()
+) {
+    val goodDays: Int get() = month.count { it.mark == DayMark.GOOD }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReflectionViewModel(
     private val history: UsageHistory,
     private val settings: SettingsStore,
     private val clock: Clock,
-    config: AppConfig,
+    private val config: AppConfig,
     private val catalog: InsightCatalog,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val onReadError: (Throwable) -> Unit = {}
 ) : ViewModel() {
     private val reflection = WeeklyReflection(config, clock, catalog)
+    private val progress = ForgivingProgress(config.progress, clock)
     private val weeks = QuestRules(clock)
     private val refreshes = MutableStateFlow(0)
     private val saveFailed = MutableStateFlow(false)
@@ -94,14 +107,20 @@ class ReflectionViewModel(
         val yesterday = today.minusDays(1)
         val start = from.atStartOfDay(clock.zone).toInstant()
         val end = today.atStartOfDay(clock.zone).toInstant()
+        // The month's good days also need the week before the 1st.
+        val monthStart = today.withDayOfMonth(1)
+        val readFrom = minOf(from, monthStart.minusDays(DAYS_PER_WEEK))
 
         emitAll(
             combine(
-                history.sessions(start, end),
+                history.sessions(readFrom.atStartOfDay(clock.zone).toInstant(), end),
                 history.opens(start, end),
-                history.dailySummaries(from, yesterday)
-            ) { sessions, opens, summaries ->
-                val days = recordedDays(from, yesterday, sessions, summaries, clock)
+                history.dailySummaries(readFrom, yesterday)
+            ) { allSessions, opens, summaries ->
+                val allDays = recordedDays(readFrom, yesterday, allSessions, summaries, clock)
+                // The insights look at the last two weeks only, as before.
+                val days = allDays.filter { it.date >= from }
+                val sessions = allSessions.filter { (it.end ?: end) > start }
                 val result = reflection.build(days, sessions, opens, current.targetPackages)
                 // The one being tried stays for the week, even if the strongest insight changes.
                 val tried = current.triedExperiment
@@ -111,7 +130,10 @@ class ReflectionViewModel(
                     isLoading = false,
                     insights = result.insights,
                     experiment = tried ?: result.experiment,
-                    isTrying = tried != null
+                    isTrying = tried != null,
+                    planWeek = PlanSchedule.week(current.installDate ?: today, today),
+                    planWeeks = config.plan.weeks,
+                    month = monthOf(today, allDays, current.targetPackages)
                 )
             }
         )
@@ -122,6 +144,22 @@ class ReflectionViewModel(
             emit(ReflectionUiState(isLoading = false, loadFailed = true))
         }
         .flowOn(computeDispatcher)
+
+    private fun monthOf(today: LocalDate, days: List<DayUsage>, targets: Set<String>): List<WeekDay> {
+        val first = today.withDayOfMonth(1)
+        val good = progress.goodDays(days, targets, first, today)
+        return (0 until today.lengthOfMonth()).map { offset ->
+            val date = first.plusDays(offset.toLong())
+            val mark = when {
+                date == today -> DayMark.TODAY
+                date > today -> DayMark.LATER
+                good[date] == true -> DayMark.GOOD
+                good[date] == false -> DayMark.NOT_GOOD
+                else -> DayMark.NO_DATA
+            }
+            WeekDay(date, mark)
+        }
+    }
 
     private companion object {
         const val DAYS_PER_WEEK = 7L

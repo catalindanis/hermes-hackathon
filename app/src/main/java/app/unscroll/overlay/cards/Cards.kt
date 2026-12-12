@@ -13,17 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,16 +30,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
 import app.unscroll.data.local.model.InterventionRating
 import app.unscroll.engine.interventions.InterventionId
+import app.unscroll.ui.components.CircleIconButton
+import app.unscroll.ui.components.IconBadge
+import app.unscroll.ui.components.Mugur
+import app.unscroll.ui.components.MugurMood
+import app.unscroll.ui.components.PrimaryButton
+import app.unscroll.ui.components.SecondaryButton
+import app.unscroll.ui.components.SelectableTile
+import app.unscroll.ui.components.UnscrollIcons
+import app.unscroll.ui.components.dotTexture
+import app.unscroll.ui.theme.UnscrollColors
 
 /** The card's callbacks; the host wires them to [CardViewModel]. */
 data class CardActions(
@@ -54,10 +65,11 @@ data class CardActions(
 )
 
 private val MinTouch = 48.dp
-private val BigTouch = 56.dp
-private val BreathSize = 180.dp
+private val BigBlob = 320.dp
+private val SmallBlob = 250.dp
 private const val BREATH_HALF_CYCLE_MS = 4_000
-private const val BREATH_MIN_SCALE = 0.6f
+private const val BREATH_MIN_SCALE = 0.9f
+private const val BREATH_MAX_SCALE = 1.04f
 
 /** Shows the card for [state]. [prompt] is the resolved prompt text (with the suggestion filled in). */
 @Composable
@@ -71,20 +83,27 @@ fun InterventionCard(state: CardUiState, prompt: String, reduceMotion: Boolean, 
     }
 }
 
+/** The breath before a feed app opens: two slow blobs, the question, and two equal answers. */
 @Composable
 fun PauseCard(state: CardUiState, prompt: String, reduceMotion: Boolean, actions: CardActions) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Box(Modifier.fillMaxSize().background(UnscrollColors.Cream).dotTexture()) {
         Column(
-            Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            BreathingCircle(reduceMotion)
+            Breath(reduceMotion)
             Text(
                 prompt,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onBackground
+                color = UnscrollColors.Ink
+            )
+            Text(
+                stringResource(R.string.card_pause_either),
+                style = MaterialTheme.typography.bodyLarge,
+                color = UnscrollColors.Body,
+                textAlign = TextAlign.Center
             )
             // The row keeps its height when the countdown ends, so the buttons below never jump under a finger.
             Box(Modifier.heightIn(min = MinTouch), contentAlignment = Alignment.Center) {
@@ -97,138 +116,207 @@ fun PauseCard(state: CardUiState, prompt: String, reduceMotion: Boolean, actions
                                 state.secondsLeft
                             ),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = UnscrollColors.Label
                         )
                         TextButton(onClick = actions.onSkipCountdown, modifier = Modifier.heightIn(min = MinTouch)) {
-                            Text(stringResource(R.string.card_pause_skip))
+                            Text(
+                                stringResource(R.string.card_pause_skip),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = UnscrollColors.Ink
+                            )
                         }
                     }
                 }
             }
-            Button(
-                onClick = actions.onDontNeed,
-                modifier = Modifier.fillMaxWidth().heightIn(min = BigTouch)
-            ) {
-                Text(stringResource(R.string.card_pause_dont_need), style = MaterialTheme.typography.titleMedium)
-            }
-            TextButton(onClick = actions.onOpenAnyway, modifier = Modifier.heightIn(min = MinTouch)) {
-                Text(stringResource(R.string.card_pause_open_anyway))
-            }
-            RatingRow(state.rating, actions.onRate)
+            PrimaryButton(stringResource(R.string.card_pause_dont_need), actions.onDontNeed)
+            SecondaryButton(
+                stringResource(R.string.card_pause_open_anyway),
+                actions.onOpenAnyway,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RatingTiles(state.rating, actions.onRate, compact = true)
         }
     }
 }
 
+/** A small dark card at the top: the stopping point is near. */
 @Composable
 fun WindDownCard(state: CardUiState, prompt: String, actions: CardActions) {
     Surface(
         Modifier.fillMaxWidth().padding(12.dp),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        tonalElevation = 2.dp,
-        shadowElevation = 4.dp
+        color = UnscrollColors.Ink,
+        contentColor = Color.White,
+        shadowElevation = 8.dp
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconBadge(UnscrollIcons.Moon, UnscrollColors.Amber)
                 Text(
                     prompt,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White
                 )
-                CloseButton(actions.onClose)
+                Surface(
+                    onClick = actions.onClose,
+                    shape = CircleShape,
+                    color = Color.White,
+                    contentColor = UnscrollColors.Ink,
+                    modifier = Modifier.heightIn(min = MinTouch)
+                ) {
+                    Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.card_wind_down_ok), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
             }
-            RatingRow(state.rating, actions.onRate)
+            RatingTiles(state.rating, actions.onRate, compact = true)
         }
     }
 }
 
 @Composable
 fun StoppingPointCard(state: CardUiState, prompt: String, actions: CardActions) {
-    BottomCard(prompt, state.rating, actions) {
-        Button(onClick = actions.onClose, modifier = Modifier.fillMaxWidth().heightIn(min = BigTouch)) {
-            Text(stringResource(R.string.card_stop_ok))
-        }
+    BottomSheet(MugurMood.CALM, prompt, state.rating, actions) {
+        PrimaryButton(stringResource(R.string.card_stop_ok), actions.onClose)
     }
 }
 
 @Composable
 fun SoftLandingCard(state: CardUiState, prompt: String, actions: CardActions) {
-    BottomCard(prompt, state.rating, actions) {
-        Button(onClick = actions.onAccept, modifier = Modifier.fillMaxWidth().heightIn(min = BigTouch)) {
-            Text(stringResource(R.string.card_landing_accept))
-        }
-        TextButton(onClick = actions.onClose, modifier = Modifier.heightIn(min = MinTouch)) {
-            Text(stringResource(R.string.card_landing_not_now))
-        }
+    BottomSheet(MugurMood.SMILE, prompt, state.rating, actions) {
+        PrimaryButton(stringResource(R.string.card_landing_accept), actions.onAccept)
+        SecondaryButton(
+            stringResource(R.string.card_landing_not_now),
+            actions.onClose,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
+/** The cream sheet with a handle, the mascot, the prompt, the buttons and "Did this card help?". */
 @Composable
-private fun BottomCard(
+private fun BottomSheet(
+    mood: MugurMood,
     prompt: String,
     rating: InterventionRating?,
     actions: CardActions,
     buttons: @Composable () -> Unit
 ) {
     Surface(
-        Modifier.fillMaxWidth().padding(12.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 6.dp
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        color = UnscrollColors.Cream,
+        contentColor = UnscrollColors.Ink,
+        shadowElevation = 12.dp
     ) {
         Column(
-            Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    prompt,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+            Box(Modifier.width(40.dp).height(5.dp).background(UnscrollColors.Outline, CircleShape))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Mugur(mood, size = 64.dp)
+                Text(prompt, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                CircleIconButton(
+                    UnscrollIcons.Close,
+                    stringResource(R.string.card_close),
+                    actions.onClose,
+                    containerColor = Color.Transparent
                 )
-                CloseButton(actions.onClose)
             }
-            Column(
-                Modifier.padding(end = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) { buttons() }
-            RatingRow(rating, actions.onRate)
+            buttons()
+            Box(Modifier.fillMaxWidth().height(2.dp).background(UnscrollColors.OutlineSoft))
+            Text(
+                stringResource(R.string.card_rating_question),
+                style = MaterialTheme.typography.titleSmall,
+                color = UnscrollColors.Label
+            )
+            RatingTiles(rating, actions.onRate)
+        }
+    }
+}
+
+/**
+ * "This helped" / "Annoying" as two tiles. Tapping the selected one again clears it. [compact] makes them pills,
+ * for the cards with less room.
+ */
+@Composable
+fun RatingTiles(rating: InterventionRating?, onRate: (InterventionRating) -> Unit, compact: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RatingTile(
+                InterventionRating.HELPED,
+                UnscrollIcons.ThumbUp,
+                R.string.card_rating_helped,
+                rating,
+                onRate,
+                compact
+            )
+            RatingTile(
+                InterventionRating.ANNOYING,
+                UnscrollIcons.ThumbDown,
+                R.string.card_rating_annoying,
+                rating,
+                onRate,
+                compact
+            )
+        }
+        if (rating != null && !compact) {
+            Text(
+                stringResource(R.string.card_rating_thanks),
+                style = MaterialTheme.typography.bodyMedium,
+                color = UnscrollColors.Teal
+            )
         }
     }
 }
 
 @Composable
-private fun CloseButton(onClose: () -> Unit) {
-    IconButton(onClick = onClose, modifier = Modifier.size(MinTouch)) {
-        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.card_close))
+private fun RatingTile(
+    value: InterventionRating,
+    icon: ImageVector,
+    label: Int,
+    rating: InterventionRating?,
+    onRate: (InterventionRating) -> Unit,
+    compact: Boolean
+) {
+    val selected = rating == value
+    val size = if (compact) Modifier.heightIn(min = MinTouch) else Modifier.width(120.dp).height(84.dp)
+    SelectableTile(
+        selected = selected,
+        onClick = { onRate(value) },
+        modifier = size,
+        shape = RoundedCornerShape(if (compact) 24.dp else 20.dp),
+        showCheck = !compact
+    ) {
+        val content = UnscrollColors.Ink
+        if (compact) {
+            Row(
+                Modifier.align(Alignment.Center).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(icon, null, Modifier.size(18.dp), tint = content)
+                Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = content)
+            }
+        } else {
+            Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(icon, null, Modifier.size(24.dp), tint = content)
+                Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = content)
+            }
+        }
     }
 }
 
-/** "This helped" / "Annoying". Tapping the selected one again clears it. */
+/** Two amber blobs that grow and shrink slowly to pace a breath. Static when the person turned animations off. */
 @Composable
-fun RatingRow(rating: InterventionRating?, onRate: (InterventionRating) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(
-            selected = rating == InterventionRating.HELPED,
-            onClick = { onRate(InterventionRating.HELPED) },
-            label = { Text(stringResource(R.string.card_rating_helped)) },
-            modifier = Modifier.heightIn(min = MinTouch)
-        )
-        FilterChip(
-            selected = rating == InterventionRating.ANNOYING,
-            onClick = { onRate(InterventionRating.ANNOYING) },
-            label = { Text(stringResource(R.string.card_rating_annoying)) },
-            modifier = Modifier.heightIn(min = MinTouch)
-        )
-    }
-}
-
-/** Grows and shrinks slowly to pace a breath. Static when the person turned animations off. */
-@Composable
-private fun BreathingCircle(reduceMotion: Boolean) {
+private fun Breath(reduceMotion: Boolean) {
     val description = stringResource(R.string.card_pause_breath_description)
     val scale = if (reduceMotion) {
         1f
@@ -236,7 +324,7 @@ private fun BreathingCircle(reduceMotion: Boolean) {
         val transition = rememberInfiniteTransition(label = "breath")
         val animated by transition.animateFloat(
             initialValue = BREATH_MIN_SCALE,
-            targetValue = 1f,
+            targetValue = BREATH_MAX_SCALE,
             animationSpec = infiniteRepeatable(
                 tween(BREATH_HALF_CYCLE_MS, easing = FastOutSlowInEasing),
                 RepeatMode.Reverse
@@ -245,15 +333,22 @@ private fun BreathingCircle(reduceMotion: Boolean) {
         )
         animated
     }
-    Box(Modifier.size(BreathSize).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(BreathSize)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-        )
+    Box(Modifier.size(BigBlob).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Blob(BigBlob, UnscrollColors.AmberPale, scale)
+        Blob(SmallBlob, UnscrollColors.Amber, scale)
+        Mugur(MugurMood.CALM, size = 96.dp)
     }
+}
+
+@Composable
+private fun Blob(size: Dp, color: Color, scale: Float) {
+    Box(
+        Modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(color, RoundedCornerShape(percent = 46))
+    )
 }

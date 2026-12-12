@@ -133,6 +133,32 @@ class GroupEntryViewModelTest {
     }
 
     @Test
+    fun oneScreenCanCreateOrJoin() = runTest {
+        data.name = "🦊 Ana"
+        val viewModel = GroupEntryViewModel(EntryMode.JOIN, data)
+        viewModel.onGroupNameChange("Night Owls")
+        assertTrue(viewModel.uiState.value.canCreate)
+        assertFalse(viewModel.uiState.value.canJoin, "no code yet")
+
+        viewModel.create()
+
+        assertEquals(listOf("createGroup:Night Owls:🦉"), data.calls)
+        assertEquals(EntryMode.CREATE, viewModel.uiState.value.mode)
+        assertEquals("new", viewModel.uiState.value.enteredGroupId)
+    }
+
+    @Test
+    fun joinFromTheSameScreenUsesTheCode() = runTest {
+        data.name = "🦊 Ana"
+        val viewModel = GroupEntryViewModel(EntryMode.CREATE, data)
+        viewModel.onCodeChange("abc234")
+
+        viewModel.join()
+
+        assertEquals(listOf("joinGroup:ABC234"), data.calls)
+    }
+
+    @Test
     fun longNamesAreCutWithoutSplittingAnEmoji() = runTest {
         val viewModel = GroupEntryViewModel(EntryMode.CREATE, data)
 

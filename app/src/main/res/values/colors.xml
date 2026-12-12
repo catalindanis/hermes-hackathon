@@ -4,6 +4,6 @@
     <color name="overlay_tint_muted">#FF8C7B6B</color>
     <color name="overlay_tint_warm">#FFC98A4B</color>
     <!-- The time bar, drawn at the overlay window's alpha (0.8). -->
-    <color name="overlay_time_bar_track">#33FFF8F0</color>
-    <color name="overlay_time_bar_fill">#FFE0B07A</color>
+    <color name="overlay_time_bar_track">#1F16181D</color>
+    <color name="overlay_time_bar_fill">#FFF5A524</color>
 </resources>

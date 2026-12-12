@@ -21,7 +21,14 @@ interface GroupsData {
     /** The running goals and the reached ones. */
     suspend fun goals(groupId: String): Result<List<Goal>>
     suspend fun goalProgress(groupId: String): Result<Map<String, Int>>
-    suspend fun startGoal(groupId: String, templateId: String): Result<Goal>
+
+    /** Null [durationDays] or [requiredDays] takes the template's default. */
+    suspend fun startGoal(
+        groupId: String,
+        templateId: String,
+        durationDays: Int? = null,
+        requiredDays: Int? = null
+    ): Result<Goal>
 }
 
 class RemoteGroupsData(
@@ -47,5 +54,6 @@ class RemoteGroupsData(
 
     override suspend fun goalProgress(groupId: String) = goals.goalProgress(groupId)
 
-    override suspend fun startGoal(groupId: String, templateId: String) = goals.startGoal(groupId, templateId)
+    override suspend fun startGoal(groupId: String, templateId: String, durationDays: Int?, requiredDays: Int?) =
+        goals.startGoal(groupId, templateId, durationDays = durationDays, requiredDays = requiredDays)
 }

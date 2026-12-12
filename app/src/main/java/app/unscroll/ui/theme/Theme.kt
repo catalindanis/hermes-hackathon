@@ -1,15 +1,24 @@
 package app.unscroll.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
-/** The app theme. Dynamic (wallpaper) colors are not used, so the warm palette always applies. */
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp)
+)
+
+/**
+ * The app theme from the design handoff. It is light only: the warm cream look is part of the calm the app is going
+ * for, and dynamic (wallpaper) colours are not used.
+ */
 @Composable
-fun UnscrollTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
-        content = content
-    )
+fun UnscrollTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = LightColors, typography = AppTypography, shapes = AppShapes, content = content)
 }

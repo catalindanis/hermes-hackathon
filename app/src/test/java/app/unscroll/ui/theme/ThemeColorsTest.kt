@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 import org.junit.Test
 
 class ThemeColorsTest {
-    private val schemes = mapOf("light" to LightColors, "dark" to DarkColors)
+    private val schemes = mapOf("light" to LightColors)
 
     @Test
     fun errorColorsAreAmberNotRed() {

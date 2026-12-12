@@ -43,21 +43,37 @@ class OnboardingViewModelTest {
     private fun saved() = runBlocking { store.settings.first() }
 
     @Test
-    fun goesThroughTheThreeStepsAndBack() {
+    fun goesThroughTheStepsAndBack() {
         val viewModel = viewModel()
         fun step() = viewModel.uiState.value.step
 
         assertEquals(OnboardingStep.PROMISE, step())
         viewModel.back()
         assertEquals(OnboardingStep.PROMISE, step())
-        viewModel.next()
-        assertEquals(OnboardingStep.PERMISSIONS, step())
-        viewModel.next()
-        assertEquals(OnboardingStep.DEFAULTS, step())
-        viewModel.next()
-        assertEquals(OnboardingStep.DEFAULTS, step())
+        val forward = mutableListOf<OnboardingStep>()
+        repeat(OnboardingStep.entries.size) {
+            viewModel.next()
+            forward += step()
+        }
+        assertEquals(
+            listOf(
+                OnboardingStep.PERMISSIONS,
+                OnboardingStep.APPS,
+                OnboardingStep.HOBBY,
+                OnboardingStep.DONE,
+                OnboardingStep.DONE
+            ),
+            forward
+        )
         viewModel.back()
-        assertEquals(OnboardingStep.PERMISSIONS, step())
+        assertEquals(OnboardingStep.HOBBY, step())
+    }
+
+    @Test
+    fun aStepNameFromAnOlderVersionStartsAgain() {
+        val savedState = SavedStateHandle(mapOf("step" to "DEFAULTS"))
+
+        assertEquals(OnboardingStep.PROMISE, viewModel(savedState).uiState.value.step)
     }
 
     @Test

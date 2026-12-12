@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome to Unscroll</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:#16181D}
+a{color:#16181D}a:hover{color:#0E7C66}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.4px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:28px;background:#16181D;color:#fff;font:700 17px Figtree,sans-serif;text-decoration:none;border:0;width:100%;box-sizing:border-box;cursor:pointer}
+.btn:hover{color:#fff;background:#2B2F38}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:26px;background:#fff;color:#16181D;font:700 16px Figtree,sans-serif;text-decoration:none;border:2px solid #E3DED3;width:100%;box-sizing:border-box;cursor:pointer}
+.btn2:hover{background:#F3EFE6;color:#16181D}
+.btn[disabled]{background:#E7E3DA;color:#5A5F6B;cursor:default}
+.sel{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:2px solid #ECE7DC;border-radius:20px;position:relative;color:#16181D;font-family:Figtree,sans-serif}
+.sel:hover{border-color:#CFC7B6}
+.sel[aria-pressed="true"]{border-color:#16181D;background:#FFF1D6}
+.chk{display:none;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:11px;background:#16181D;align-items:center;justify-content:center}
+.sel[aria-pressed="true"] .chk{display:flex}
+.sw{width:52px;height:32px;border-radius:16px;border:0;padding:0;position:relative;cursor:pointer;flex:none;background:#A9AEB8}
+.sw[aria-checked="true"]{background:#0E7C66}
+.sw>span{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw[aria-checked="true"]>span{left:24px}
+.lbl{margin:0;font-size:13px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#5A5F6B}
+.dots{background-image:radial-gradient(#E2DACA 1.2px,transparent 1.2px);background-size:16px 16px}
+a:focus-visible,button:focus-visible{outline:3px solid #2E5BDB;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#FAF7F0;display:flex;flex-direction:column;position:relative;overflow:hidden">
+<div class="dots" style="position:absolute;inset:0" aria-hidden="true"></div>
+<div style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding:64px 24px 0;text-align:center">
+<p class="serif" style="margin:0;font-size:52px;line-height:1">Unscroll.</p>
+<p style="margin:12px 0 0;font-size:18px;color:#3F4450">Use social media <em class="serif" style="font-weight:500">on purpose</em>.</p>
+<div style="margin-top:40px;width:310px;height:300px;border-radius:46% 54% 50% 50% / 52% 46% 54% 48%;background:#fff;box-shadow:0 18px 40px rgba(120,90,30,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative">
+<span style="position:absolute;top:-6px;right:20px"><svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true" style="flex:none"><path d="M32 17c1-6 6-10 13-10-1 7-6 11-12 11z" fill="#2F9E6E"/><path d="M32 18c-2-5-6-8-12-8 1 6 5 9 11 9z" fill="#4CC38A"/><path d="M32 17v6" stroke="#2F9E6E" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="32" cy="41" rx="22" ry="19.5" fill="#F5A524"/><ellipse cx="26" cy="33" rx="6" ry="3" fill="#FFD48A"/><circle cx="24.5" cy="40" r="3.1" fill="#16181D"/><circle cx="39.5" cy="40" r="3.1" fill="#16181D"/><circle cx="25.5" cy="39" r="1" fill="#fff"/><circle cx="40.5" cy="39" r="1" fill="#fff"/><path d="M27.5 47.5q4.5 3.6 9 0" stroke="#16181D" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="18" cy="46" r="3" fill="#FF7A59" opacity=".45"/><circle cx="46" cy="46" r="3" fill="#FF7A59" opacity=".45"/></svg></span>
+<span style="font-size:13px;color:#5A5F6B">I want to</span>
+<span class="serif" style="font-size:28px;line-height:1.15">scroll less</span>
+<span style="font-size:13px;color:#5A5F6B;margin-top:10px">so that I have more time for</span>
+<span class="serif" style="font-size:28px;line-height:1.15;max-width:240px">the people I like</span>
+</div>
+</div>
+<div style="position:relative;padding:0 24px 32px;display:flex;flex-direction:column;gap:14px;flex:none">
+<p style="margin:0;font-size:14px;line-height:1.4;color:#5A5F6B;text-align:center">No blocking. No streaks to break. Your usage never leaves this phone.</p>
+<a class="btn" href="OnbPermissions.dc.html">Get started</a>
+<a class="btn2" href="GroupStart.dc.html">I have a group code</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const on = Object.assign({}, st.on || {});
+const one = Object.assign({}, st.one || {});
+const N = {};
+const v = {};
+for (const k of Object.keys(on)) {
+v['s' + k] = on[k] ? 'true' : 'false';
+v['x' + k] = () => { const n = Object.assign({}, on); n[k] = !n[k]; this.setState({ on: n }); };
+}
+for (const g of Object.keys(N)) for (let i = 0; i < N[g]; i++) {
+v[g + i] = one[g] === i ? 'true' : 'false';
+v[g + 'p' + i] = () => { const n = Object.assign({}, one); n[g] = i; this.setState({ one: n }); };
+}
+
+return v;
+}
+}
+</script>
+</body>
+</html>

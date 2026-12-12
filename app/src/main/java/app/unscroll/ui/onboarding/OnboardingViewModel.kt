@@ -12,11 +12,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The three screens, in order. */
-enum class OnboardingStep { PROMISE, PERMISSIONS, DEFAULTS }
+/** The screens, in order: welcome, the two switches, the apps, a hobby, and the plan. */
+enum class OnboardingStep { PROMISE, PERMISSIONS, APPS, HOBBY, DONE }
 
 data class PermissionState(val usageAccess: Boolean, val overlay: Boolean, val notifications: Boolean) {
     val allGranted: Boolean get() = usageAccess && overlay && notifications
+
+    /** The two the cues need. Notifications are optional. */
+    val needed: Boolean get() = usageAccess && overlay
 }
 
 data class TargetChoice(val packageName: String, val selected: Boolean)
@@ -28,7 +31,9 @@ data class OnboardingUiState(
     val hobby: Hobby? = null,
     val isSaving: Boolean = false,
     val saveFailed: Boolean = false
-)
+) {
+    val selectedApps: Int get() = targets.count { it.selected }
+}
 
 class OnboardingViewModel(
     defaultTargets: List<String>,
@@ -40,14 +45,16 @@ class OnboardingViewModel(
 ) : ViewModel() {
     private val state = MutableStateFlow(
         OnboardingUiState(
-            step = savedState.get<String>(KEY_STEP)?.let(OnboardingStep::valueOf) ?: OnboardingStep.PROMISE,
+            // A name from an older version of the app (or none) starts at the beginning.
+            step = OnboardingStep.entries.firstOrNull { it.name == savedState.get<String>(KEY_STEP) }
+                ?: OnboardingStep.PROMISE,
             permissions = readPermissions(),
             targets = defaultTargets.distinct().map { TargetChoice(it, selected = true) }
         )
     )
     val uiState: StateFlow<OnboardingUiState> = state.asStateFlow()
 
-    /** Also how a step is skipped: nothing on the permissions screen is required. */
+    /** Also how a step is skipped: the screens decide what they ask for first; nothing here is required. */
     fun next() = moveBy(1)
 
     fun back() = moveBy(-1)

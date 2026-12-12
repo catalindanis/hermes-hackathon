@@ -39,6 +39,23 @@ class ForgivingProgressTest {
     }
 
     @Test
+    fun goodDaysMarksEachDayWithDataInTheRange() {
+        // Nov 28..30 at 60 minutes, Dec 1 = 50 (good), Dec 2 = 70 (not good), Dec 3 has no data.
+        val history = days(LocalDate.of(2026, 11, 28), 60, 60, 60, 50, 70)
+
+        val marks = progress.goodDays(history, targets, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 4))
+
+        assertEquals(
+            mapOf(
+                LocalDate.of(2026, 11, 30) to false,
+                LocalDate.of(2026, 12, 1) to true,
+                LocalDate.of(2026, 12, 2) to false
+            ),
+            marks
+        )
+    }
+
+    @Test
     fun aZeroDayNeedsNoHistory() {
         assertEquals(1, progress.goodDaysThisMonth(days(LocalDate.of(2026, 12, 1), 0, 30), targets))
     }

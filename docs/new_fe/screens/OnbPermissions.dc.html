@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Permissions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:#16181D}
+a{color:#16181D}a:hover{color:#0E7C66}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.4px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:28px;background:#16181D;color:#fff;font:700 17px Figtree,sans-serif;text-decoration:none;border:0;width:100%;box-sizing:border-box;cursor:pointer}
+.btn:hover{color:#fff;background:#2B2F38}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:26px;background:#fff;color:#16181D;font:700 16px Figtree,sans-serif;text-decoration:none;border:2px solid #E3DED3;width:100%;box-sizing:border-box;cursor:pointer}
+.btn2:hover{background:#F3EFE6;color:#16181D}
+.btn[disabled]{background:#E7E3DA;color:#5A5F6B;cursor:default}
+.sel{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:2px solid #ECE7DC;border-radius:20px;position:relative;color:#16181D;font-family:Figtree,sans-serif}
+.sel:hover{border-color:#CFC7B6}
+.sel[aria-pressed="true"]{border-color:#16181D;background:#FFF1D6}
+.chk{display:none;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:11px;background:#16181D;align-items:center;justify-content:center}
+.sel[aria-pressed="true"] .chk{display:flex}
+.sw{width:52px;height:32px;border-radius:16px;border:0;padding:0;position:relative;cursor:pointer;flex:none;background:#A9AEB8}
+.sw[aria-checked="true"]{background:#0E7C66}
+.sw>span{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw[aria-checked="true"]>span{left:24px}
+.lbl{margin:0;font-size:13px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#5A5F6B}
+.dots{background-image:radial-gradient(#E2DACA 1.2px,transparent 1.2px);background-size:16px 16px}
+a:focus-visible,button:focus-visible{outline:3px solid #2E5BDB;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#FAF7F0;display:flex;flex-direction:column;position:relative;overflow:hidden">
+<div style="display:flex;align-items:center;gap:8px;padding:16px 24px 0 8px;height:48px;flex:none">
+<a href="Main.dc.html" aria-label="Back" style="width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:22px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div role="progressbar" aria-label="Step 1 of 4" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" style="flex:1;display:flex;gap:6px"><div style="flex:1;height:6px;border-radius:3px;background:#16181D"></div><div style="flex:1;height:6px;border-radius:3px;background:#E7E1D4"></div><div style="flex:1;height:6px;border-radius:3px;background:#E7E1D4"></div><div style="flex:1;height:6px;border-radius:3px;background:#E7E1D4"></div></div>
+</div>
+<div style="padding:18px 24px 0;display:flex;flex-direction:column;gap:8px;flex:none">
+<h1 class="serif" style="margin:0;font-size:32px;line-height:1.1">Two switches.<br>That's it.</h1>
+<p style="margin:0;font-size:16px;line-height:1.45;color:#3F4450">Android opens a settings page for each one. Come back here after.</p>
+</div>
+<div style="padding:18px 24px 0;display:flex;flex-direction:column;gap:12px">
+<div style="background:#fff;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;border:2px solid #EFEAE0">
+<div style="display:flex;align-items:center;gap:12px"><span style="width:44px;height:44px;border-radius:14px;background:#FFF1D6;display:flex;align-items:center;justify-content:center;flex:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span id="plu" style="font-size:17px;font-weight:800">Usage access</span><span style="font-size:13px;font-weight:700;color:#5A5F6B">Needed</span></span>
+<button type="button" role="switch" class="sw" aria-checked="{{su}}" aria-labelledby="plu" onClick="{{xu}}"><span></span></button></div>
+<p style="margin:0;font-size:15px;line-height:1.45;color:#3F4450">I see which app is open and for how long. Not what you watch or type.</p>
+</div>
+<div style="background:#fff;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;border:2px solid #EFEAE0">
+<div style="display:flex;align-items:center;gap:12px"><span style="width:44px;height:44px;border-radius:14px;background:#FFF1D6;display:flex;align-items:center;justify-content:center;flex:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="3" width="13" height="13" rx="2.5"/><rect x="8" y="8" width="13" height="13" rx="2.5"/></svg></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span id="plo" style="font-size:17px;font-weight:800">Display over other apps</span><span style="font-size:13px;font-weight:700;color:#5A5F6B">Needed</span></span>
+<button type="button" role="switch" class="sw" aria-checked="{{so}}" aria-labelledby="plo" onClick="{{xo}}"><span></span></button></div>
+<p style="margin:0;font-size:15px;line-height:1.45;color:#3F4450">So I can show the pause, the time bar and the colour fade on top of Instagram and TikTok.</p>
+</div>
+<div style="display:flex;align-items:center;gap:12px;padding:4px 4px 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5A5F6B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span id="pln" style="flex:1;font-size:15px;line-height:1.35;color:#3F4450"><b style="color:#16181D">Notifications</b> (optional) for your friends' cheers</span><button type="button" role="switch" class="sw" aria-checked="{{sn}}" aria-labelledby="pln" onClick="{{xn}}"><span></span></button></div>
+</div>
+<div style="margin-top:auto;padding:14px 24px 30px;display:flex;flex-direction:column;gap:10px;flex:none">
+<p style="margin:0;display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;color:#5A5F6B"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5F6B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>No Accessibility service. Nothing gets blocked.</p>
+<sc-if value="{{ready}}" hint-placeholder-val="{{ true }}"><a class="btn" href="OnbApps.dc.html">Continue</a></sc-if>
+<sc-if value="{{notReady}}" hint-placeholder-val="{{ false }}"><button class="btn" type="button" disabled>Turn on both to continue</button></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const on = Object.assign({"u": false, "o": false, "n": false}, st.on || {});
+const one = Object.assign({}, st.one || {});
+const N = {};
+const v = {};
+for (const k of Object.keys(on)) {
+v['s' + k] = on[k] ? 'true' : 'false';
+v['x' + k] = () => { const n = Object.assign({}, on); n[k] = !n[k]; this.setState({ on: n }); };
+}
+for (const g of Object.keys(N)) for (let i = 0; i < N[g]; i++) {
+v[g + i] = one[g] === i ? 'true' : 'false';
+v[g + 'p' + i] = () => { const n = Object.assign({}, one); n[g] = i; this.setState({ one: n }); };
+}
+v.ready = on.u && on.o; v.notReady = !v.ready;
+return v;
+}
+}
+</script>
+</body>
+</html>

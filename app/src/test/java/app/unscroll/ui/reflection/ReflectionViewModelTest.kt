@@ -14,6 +14,7 @@ import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.model.Session
 import app.unscroll.engine.time.FakeClock
+import app.unscroll.ui.today.DayMark
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -109,6 +110,38 @@ class ReflectionViewModelTest {
 
         assertEquals(emptyList(), state.insights)
         assertEquals("general", state.experiment?.id)
+    }
+
+    @Test
+    fun marksEveryDayOfTheMonth() = runTest {
+        // Three days of 60 minutes before 1 March, then a light 1st and a heavy 2nd.
+        history.sessions.value = listOf(3L, 2L, 1L).map {
+            val start = at(LocalDate.of(2026, 3, 1).minusDays(it), hour = 12)
+            Session(APP, start, start + Duration.ofMinutes(60))
+        } + listOf(1 to 10L, 2 to 90L).map { (day, minutes) ->
+            val start = at(LocalDate.of(2026, 3, day), hour = 12)
+            Session(APP, start, start + Duration.ofMinutes(minutes))
+        }
+
+        val state = viewModel().uiState.value
+
+        assertEquals(31, state.month.size)
+        assertEquals(DayMark.GOOD, state.month[0].mark)
+        assertEquals(DayMark.NOT_GOOD, state.month[1].mark)
+        assertEquals(DayMark.NO_DATA, state.month[2].mark)
+        assertEquals(DayMark.TODAY, state.month[17].mark)
+        assertEquals(DayMark.LATER, state.month[18].mark)
+        assertEquals(1, state.goodDays)
+    }
+
+    @Test
+    fun countsThePlanWeekFromTheInstallDate() = runTest {
+        settings.ensureInstallDate(today.minusDays(15))
+
+        val state = viewModel().uiState.value
+
+        assertEquals(3, state.planWeek)
+        assertEquals(AppConfig().plan.weeks, state.planWeeks)
     }
 
     @Test
