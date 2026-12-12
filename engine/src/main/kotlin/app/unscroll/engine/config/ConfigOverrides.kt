@@ -90,7 +90,8 @@ object ConfigOverrides {
             ),
             group = base.group.copy(maxMembers = int("group.maxMembers", base.group.maxMembers, min = 1)),
             goals = base.goals.copy(
-                maxActivePerGroup = int("goals.maxActivePerGroup", base.goals.maxActivePerGroup, min = 0)
+                maxActivePerGroup = int("goals.maxActivePerGroup", base.goals.maxActivePerGroup, min = 0),
+                evaluateDelayMinutes = int("goals.evaluateDelayMinutes", base.goals.evaluateDelayMinutes, min = 0)
             ),
             recap = base.recap.copy(minMembers = int("recap.minMembers", base.recap.minMembers, min = 1)),
             insights = base.insights.copy(

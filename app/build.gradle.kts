@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
+    implementation(libs.work.runtime.ktx)
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(platform(libs.supabase.bom))

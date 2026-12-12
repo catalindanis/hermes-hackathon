@@ -53,7 +53,7 @@ class AppConfigParserTest {
               "bandit.noveltyWindow": 20,
               "plan.weeks": 21, "plan.observationDays": 22, "plan.rampStart": 0.5,
               "zones.topN": 29, "zones.minPercentile": 0.6, "zones.historyDays": 36,
-              "group.maxMembers": 23, "goals.maxActivePerGroup": 24,
+              "group.maxMembers": 23, "goals.maxActivePerGroup": 24, "goals.evaluateDelayMinutes": 37,
               "recap.minMembers": 25,
               "insights.maxCount": 27, "insights.minSessionsPerHour": 28, "insights.minOpens": 29,
               "insights.minDaysPerWeek": 30, "insights.minImprovementMinutes": 31,
@@ -78,7 +78,7 @@ class AppConfigParserTest {
             plan = PlanConfig(21, 22, 0.5),
             zones = ZonesConfig(29, 0.6, 36),
             group = GroupConfig(23),
-            goals = GoalsConfig(24),
+            goals = GoalsConfig(24, 37),
             recap = RecapConfig(25),
             insights = InsightsConfig(
                 maxCount = 27,

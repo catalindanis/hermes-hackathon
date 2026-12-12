@@ -25,6 +25,7 @@
   "zones.historyDays": 28,
   "group.maxMembers": 6,
   "goals.maxActivePerGroup": 2,
+  "goals.evaluateDelayMinutes": 10,
   "recap.minMembers": 3,
   "insights.maxCount": 2,
   "insights.minSessionsPerHour": 2,

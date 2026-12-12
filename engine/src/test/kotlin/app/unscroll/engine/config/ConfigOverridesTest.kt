@@ -22,6 +22,24 @@ class ConfigOverridesTest {
     }
 
     @Test
+    fun theGoalEvaluationDelayCanBeOverriddenButNotMadeNegative() {
+        assertEquals(
+            30,
+            ConfigOverrides.merge(
+                base,
+                overrides("""{ "goals.evaluateDelayMinutes": 30 }""")
+            ).goals.evaluateDelayMinutes
+        )
+        assertEquals(
+            base.goals.evaluateDelayMinutes,
+            ConfigOverrides.merge(
+                base,
+                overrides("""{ "goals.evaluateDelayMinutes": -1 }""")
+            ).goals.evaluateDelayMinutes
+        )
+    }
+
+    @Test
     fun partialWeightsKeepTheOtherWeights() {
         val merged = ConfigOverrides.merge(base, overrides("""{ "friction.weights": { "opens": 0.5 } }"""))
 
