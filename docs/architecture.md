@@ -11,7 +11,7 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`) and onboarding (#23) exist.
+> `AppContainer`), onboarding (#23) and the intervention policy (#11) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -100,9 +100,10 @@ enum class InterventionId { TIME_BAR, HAPTIC_PULSE, TINT_FADE, SYSTEM_GRAYSCALE,
                             OPEN_PAUSE, WIND_DOWN, STOPPING_POINT, SOFT_LANDING }
 data class InterventionDecision(val id: InterventionId, val variantId: String, val params: Map<String, Double>)
 data class SessionContext(val pkg: String, val sessionStart: Instant, val inputs: FrictionInputs)
-class InterventionPolicy(config: AppConfig, bandit: VariantSelector, clock: Clock) {
+class InterventionPolicy(config: AppConfig, bandit: VariantSelector, prompts: PromptCatalog) {
   fun onOpen(ctx: SessionContext): List<InterventionDecision>
   fun onTick(ctx: SessionContext): List<InterventionDecision>   // called ~every second while in a target app
+  fun onDismissed(id: InterventionId, ctx: SessionContext): List<InterventionDecision> // OPEN_PAUSE, STOPPING_POINT
 }
 
 data class BanditArm(val interventionId: InterventionId, val variantId: String, val alpha: Int, val beta: Int)
@@ -162,6 +163,23 @@ target apps. Event times come from the injected `Clock`, and sensing sends `AppC
 weights.opens × min(opensToday / friction.opensFull, 1) + weights.dangerZone` (only in a danger zone),
 clamped to 0..1.
 
+**Interventions.** A decision with `TIME_BAR`, `TINT_FADE` or `SYSTEM_GRAYSCALE` is a layer: it is returned on
+every tick while it should be on. Every other decision is returned once and is shown when it arrives.
+
+| Intervention | When | Params |
+|---|---|---|
+| `TIME_BAR` | every tick, also in the observation week | `minutes`, `progress` (0..1 toward the stopping point) |
+| `HAPTIC_PULSE` | every `haptic.intervalMinutes`, also in the observation week | `pulse` |
+| `TINT_FADE` | from `fade.startMinutes`; `fade.maxAlpha` × fade progress × level | `alpha` |
+| `SYSTEM_GRAYSCALE` | from `fade.endMinutes` | |
+| `OPEN_PAUSE` | on every open; `openPause.seconds` interpolated by level | `seconds` |
+| `WIND_DOWN` | once, `windDown.leadMinutes` before the stopping point | `minutesLeft` |
+| `STOPPING_POINT` | once, at `stoppingPoint.minutes`, minus `stoppingPoint.dangerZoneEarlyMinutes` in a danger zone | `minutes` |
+| `SOFT_LANDING` | after every dismissed open pause, and once per session after the stopping point | |
+
+"Once" is per session, identified by `SessionContext.sessionStart`, and is kept in memory. An intervention
+without prompts in the catalog has the `variantId` `default`.
+
 **Variants.** `pick` leaves out up to `bandit.noveltyWindow` recently shown variants, but always keeps at
 least two eligible so that ratings still matter (with only two variants they alternate). The app can
 rebuild `recent` from `InterventionShow`.
@@ -200,7 +218,8 @@ and at most `zones.topN` of those. Opens only break ties, and running sessions a
 only the time bar and haptics. From week 2 to week `plan.weeks` (8) the friction multiplier ramps
 linearly from `plan.rampStart` to 1.0, so habits get the roughly 66 days they need to form. After
 week 8 the multiplier stays at 1.0 and the plan says "step one done". The final level is
-`FrictionModel.level × rampMultiplier`. Each intervention has a threshold on that level.
+`FrictionModel.level × rampMultiplier`. It sets the pause length and the tint's strength. There are no
+per-intervention thresholds: only the observation week holds interventions back.
 
 **Goal metric types (v1):**
 
@@ -367,7 +386,7 @@ friendly string.
   "fade.startMinutes": 15, "fade.endMinutes": 30, "fade.maxAlpha": 0.55,
   "haptic.intervalMinutes": 10,
   "openPause.seconds": [3, 8],
-  "stoppingPoint.minutes": 25, "windDown.leadMinutes": 2,
+  "stoppingPoint.minutes": 25, "stoppingPoint.dangerZoneEarlyMinutes": 5, "windDown.leadMinutes": 2,
   "bandit.noveltyWindow": 3,
   "plan.weeks": 8, "plan.observationDays": 7, "plan.rampStart": 0.2,
   "zones.topN": 5, "zones.minPercentile": 0.75,
