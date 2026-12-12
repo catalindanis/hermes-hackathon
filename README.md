@@ -37,7 +37,7 @@ the old one stays behind, so wipe both and start a new group instead.
 |---|---|---|---|
 | 1 | Phone | **Today** | Week by week the app adds friction. It never blocks. |
 | 2 | Phone | Open **Instagram**, then tap **Open anyway** | The breath pause: both answers are fine. |
-| 3 | Phone | Stay in Instagram for half a minute | A time bar, a vibration, a light colour fade, then a stopping point. |
+| 3 | Phone | Stay in Instagram for half a minute | A time bar, a vibration every 10 seconds, a light colour fade, then the wind-down and stopping-point cards. |
 | 4 | Phone | Clemio → **Reflect** | The insights are worked out on the phone. Usage never leaves it. |
 | 5 | Phone | **Group** | Night Owls: day 5 of 7, one good day to go. |
 | 6 | Friend | **Today → Settings → Load sample data again → Evaluate today now** | The friend kept the curfew. |
