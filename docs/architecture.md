@@ -154,8 +154,12 @@ week 8 the multiplier stays at 1.0 and the plan says "step one done". The final 
 | `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 |
 
 ## Sensing findings (spike #3)
-- **Latency:** an open is detected after 0.1 to 0.85 s on an API 37 emulator. That is the poll interval
-  plus the time the system takes to write the event. The phone numbers are in the #3 PR.
+- **Latency:** opens are detected after 0.14 to 0.6 s and exits after 0.72 to 0.75 s on a Galaxy S24+
+  (SM-S926B, Android 17, One UI 9). On an API 37 emulator, opens take 0.1 to 1.1 s. The time is the poll
+  interval (1.5 s while idle) plus the time the system takes to write the event.
+- **Samsung:** Samsung freezes the app's process in the background while no foreground service runs. Once
+  the service starts, polling worked through the whole test with no battery settings changed. Long runs
+  may still need "Never sleeping apps" (#13 checks this).
 - **Screen off:** the service listens for `ACTION_SCREEN_OFF`/`ON` (runtime receiver) and stops polling
   while the screen is off. The first poll after the screen comes back on covers the whole gap, and the
   tracker resets, so the next resume counts as a fresh open.
