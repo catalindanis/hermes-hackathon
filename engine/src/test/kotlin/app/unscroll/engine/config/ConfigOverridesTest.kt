@@ -92,4 +92,11 @@ class ConfigOverridesTest {
         assertEquals(8, merged.group.maxMembers)
         assertEquals(4, base.group.maxMembers)
     }
+
+    @Test
+    fun aNegativeDangerZoneLeadKeepsTheBase() {
+        val config = AppConfigParser.parse("""{ "stoppingPoint.dangerZoneEarlyMinutes": -1 }""")
+
+        assertEquals(AppConfig(), config)
+    }
 }

@@ -149,7 +149,8 @@ class WeeklyReflection(config: AppConfig, clock: Clock, catalog: InsightCatalog)
   fun build(days: List<DayUsage>, sessions: List<Session>, opens: List<OpenEvent>,
             targetPackages: Set<String>): Reflection   // pass at least 14 days; today is left out
 }
-object PlanSchedule { fun week(installDate: LocalDate, today: LocalDate): Int; fun rampMultiplier(week: Int, c: PlanConfig): Double }
+object PlanSchedule { fun week(installDate: LocalDate, today: LocalDate): Int; fun rampMultiplier(week: Int, c: PlanConfig): Double
+                      fun isObservation(week: Int, c: PlanConfig): Boolean }
 data class ZoneKey(val day: DayOfWeek, val hour: Int, val pkg: String)   // ZoneKey.of(pkg, at, zone)
 object DangerZones {
   fun compute(opens: List<OpenEvent>, sessions: List<Session>, config: ZonesConfig, zone: ZoneId): Set<ZoneKey>
@@ -177,6 +178,7 @@ every tick while it should be on. Every other decision is returned once and is s
 | `STOPPING_POINT` | once, at `stoppingPoint.minutes`, minus `stoppingPoint.dangerZoneEarlyMinutes` in a danger zone | `minutes` |
 | `SOFT_LANDING` | after every dismissed open pause, and once per session after the stopping point | |
 
+Within a session the stopping point only moves earlier: leaving a danger zone doesn't move it back.
 "Once" is per session, identified by `SessionContext.sessionStart`, and is kept in memory. An intervention
 without prompts in the catalog has the `variantId` `default`.
 

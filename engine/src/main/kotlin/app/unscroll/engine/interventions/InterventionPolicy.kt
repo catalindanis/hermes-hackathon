@@ -11,7 +11,8 @@ import java.time.Instant
  * Decides what to show in a target app. All time comes from the [SessionContext].
  *
  * A session is identified by [SessionContext.sessionStart]: once-per-session cues and variants are forgotten when
- * it changes. State is kept in memory. Safe to call from several threads.
+ * it changes. The stopping point only moves earlier within a session, so a danger zone that comes and goes (another
+ * app, a new hour) can't move it back. State is kept in memory. Safe to call from several threads.
  */
 class InterventionPolicy(
     private val config: AppConfig,
@@ -21,6 +22,9 @@ class InterventionPolicy(
     private val interventions = InterventionRegistry.create(config)
 
     private var sessionStart: Instant? = null
+
+    /** The earliest stopping point of the session so far. */
+    private var stoppingMinute = Int.MAX_VALUE
     private val shownOnce = HashSet<Pair<InterventionId, Int>>()
 
     /** The variant of each layer (a tick cue without a once key), so it doesn't change between ticks. */
@@ -43,6 +47,7 @@ class InterventionPolicy(
     ): List<InterventionDecision> {
         if (ctx.sessionStart != sessionStart) {
             sessionStart = ctx.sessionStart
+            stoppingMinute = Int.MAX_VALUE
             shownOnce.clear()
             layerVariants.clear()
         }
@@ -71,7 +76,8 @@ class InterventionPolicy(
         val level = FrictionModel.level(inputs, config.friction) *
             PlanSchedule.rampMultiplier(inputs.planWeek, config.plan)
         val early = if (inputs.inDangerZone) config.stoppingPoint.dangerZoneEarlyMinutes else 0
-        return Moment(inputs, level, stoppingMinute = (config.stoppingPoint.minutes - early).coerceAtLeast(1))
+        stoppingMinute = minOf(stoppingMinute, (config.stoppingPoint.minutes - early).coerceAtLeast(1))
+        return Moment(inputs, level, stoppingMinute)
     }
 
     private fun pickVariant(id: InterventionId): String {

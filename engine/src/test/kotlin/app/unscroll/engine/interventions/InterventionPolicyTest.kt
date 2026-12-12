@@ -208,6 +208,24 @@ class InterventionPolicyTest {
         assertEquals(listOf(3.0), decisions.filter { it.id == HAPTIC_PULSE }.map { it.params["pulse"] })
     }
 
+    @Test
+    fun leavingADangerZoneKeepsTheEarlierStoppingPoint() {
+        val policy = policy()
+        fun cards(minutes: Double, dangerZone: Boolean) =
+            policy.onTick(context(inputs(minutes, dangerZone = dangerZone))).map { it.id }
+                .filter { it == WIND_DOWN || it == STOPPING_POINT }
+
+        assertEquals(listOf(WIND_DOWN), cards(18.0, dangerZone = true))
+        assertEquals(listOf(STOPPING_POINT), cards(20.0, dangerZone = false))
+    }
+
+    @Test
+    fun noSoftLandingInTheObservationWeek() {
+        val context = context(inputs().copy(planWeek = 1))
+
+        assertEquals(emptyList(), policy().onDismissed(OPEN_PAUSE, context))
+    }
+
     private fun inputs(minutes: Double = 0.0, opens: Double = 0.0, dangerZone: Boolean = false) =
         FrictionInputs(minutes, opens, planWeek = 5, inDangerZone = dangerZone)
 
