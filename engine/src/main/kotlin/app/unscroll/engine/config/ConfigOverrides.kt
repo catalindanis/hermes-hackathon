@@ -33,6 +33,13 @@ object ConfigOverrides {
             maxAlpha = fraction("fade.maxAlpha", base.fade.maxAlpha)
         )
 
+        fun text(key: String, current: String) = overrides[key].asText() ?: current
+
+        val mandarin = base.mandarin.copy(
+            stageGoodDays = overrides["mandarin.stageGoodDays"].asIntList() ?: base.mandarin.stageGoodDays,
+            stageMinWeek = overrides["mandarin.stageMinWeek"].asIntList() ?: base.mandarin.stageMinWeek
+        )
+
         // copy() rather than constructors: a field missing here then keeps the base value.
         return base.copy(
             targets = base.targets.copy(
@@ -116,8 +123,35 @@ object ConfigOverrides {
                 ),
                 joinTimeoutSeconds = int("friends.joinTimeoutSeconds", base.friends.joinTimeoutSeconds, min = 1)
             ),
-            demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1))
+            demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1)),
+            mandarin = if (mandarin.isValid()) mandarin else base.mandarin,
+            gift = base.gift.copy(
+                weekStage = int("gift.weekStage", base.gift.weekStage, min = 0),
+                weekDays = int("gift.weekDays", base.gift.weekDays, min = 1),
+                monthStage = int("gift.monthStage", base.gift.monthStage, min = 0),
+                monthDays = int("gift.monthDays", base.gift.monthDays, min = 1)
+            ),
+            plus = base.plus.copy(
+                price = text("plus.price", base.plus.price),
+                orgPricePerMember = text("plus.orgPricePerMember", base.plus.orgPricePerMember),
+                days = int("plus.days", base.plus.days, min = 1)
+            )
         )
+    }
+
+    private fun MandarinConfig.isValid(): Boolean = stageGoodDays.size == stageMinWeek.size &&
+        stageGoodDays.firstOrNull() == 0 &&
+        stageMinWeek.firstOrNull() == 1 &&
+        stageGoodDays == stageGoodDays.sorted() &&
+        stageMinWeek == stageMinWeek.sorted()
+
+    private fun JsonElement?.asText(): String? =
+        (this as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
+    private fun JsonElement?.asIntList(): List<Int>? {
+        val array = this as? JsonArray ?: return null
+        val ints = array.mapNotNull { it.asInt() }
+        return ints.takeIf { it.size == array.size }
     }
 
     /** JSON strings such as `"5"` don't count as numbers. */

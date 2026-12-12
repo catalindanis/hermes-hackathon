@@ -362,16 +362,23 @@ amber Clemi, big and happy.
 data class MandarinState(
     val stage: Int,               // 0..lastStage, already max(stored, computed)
     val goodDays: Int,            // good days since install, today excluded
-    val goodDaysToNext: Int?,     // null when ripe or when the plan week is what holds it back
-    val nextStageWeek: Int?,      // the plan week that allows the next stage, when that's what holds it back
+    val goodDaysToNext: Int?,     // null when ripe or when only the plan week holds it back
+    val nextStageWeek: Int?,      // the plan week that allows the next stage, once the good days are there
     val grew: Boolean,            // computed stage > storedMaxStage: play the animation, then save
-) { val ripe: Boolean }
+    val ripe: Boolean             // at the last stage
+)
 object MandarinGrowth {
     fun state(goodDays: Int, planWeek: Int, storedMaxStage: Int, c: MandarinConfig): MandarinState
 }
 enum class GiftKind { WEEK, MONTH }   // server value: lowercase name
-object GiftRules { fun unlocked(stage: Int, c: GiftConfig): Set<GiftKind>; fun days(kind: GiftKind, c: GiftConfig): Int }
+object GiftRules {
+    fun unlocked(stage: Int, c: GiftConfig): Set<GiftKind>
+    fun stageFor(kind: GiftKind, c: GiftConfig): Int
+    fun days(kind: GiftKind, c: GiftConfig): Int
+}
 ```
+- The stage lists must be the same length, ascending and start at 0 good days and week 1, or `ConfigOverrides`
+  keeps both.
 - Computed stage = `min(the highest i with goodDays ≥ stageGoodDays[i], the highest i with planWeek ≥ stageMinWeek[i])`.
   Good days use `ForgivingProgress.goodDays(days, targets, installDate, today)`, so the rule matches "good days this
   month". Days without data don't count.
@@ -725,7 +732,7 @@ class FeedRepository {
   "demo.timeScale": 60
 }
 ```
-Planned keys (added by the first issue of the extension; prices set by the team, per month: Plus €3.99, Organisation €2 per member):
+Keys of the extension (#76; prices set by the team, per month: Plus €3.99, Organisation €2 per member):
 ```json
 {
   "mandarin.stageGoodDays": [0, 4, 10, 18, 28], "mandarin.stageMinWeek": [1, 2, 4, 6, 8],

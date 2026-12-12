@@ -59,7 +59,10 @@ class AppConfigParserTest {
               "insights.minDaysPerWeek": 30, "insights.minImprovementMinutes": 31,
               "insights.minExtraOpens": 32, "insights.minExtraMinutes": 33,
               "progress.minHistoryDays": 34, "progress.minDaysPerWeek": 35,
-              "demo.timeScale": 26
+              "demo.timeScale": 26,
+              "mandarin.stageGoodDays": [0, 2, 3], "mandarin.stageMinWeek": [1, 3, 4],
+              "gift.weekStage": 1, "gift.weekDays": 38, "gift.monthStage": 2, "gift.monthDays": 39,
+              "plus.price": "a", "plus.orgPricePerMember": "b", "plus.days": 40
             }
             """
         )
@@ -90,7 +93,10 @@ class AppConfigParserTest {
                 minExtraMinutes = 33
             ),
             progress = ProgressConfig(minHistoryDays = 34, minDaysPerWeek = 35),
-            demo = DemoConfig(26)
+            demo = DemoConfig(26),
+            mandarin = MandarinConfig(listOf(0, 2, 3), listOf(1, 3, 4)),
+            gift = GiftConfig(1, 38, 2, 39),
+            plus = PlusConfig("a", "b", 40)
         )
         assertEquals(expected, config)
     }

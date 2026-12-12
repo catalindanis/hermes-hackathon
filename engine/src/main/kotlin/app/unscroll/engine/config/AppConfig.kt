@@ -22,7 +22,10 @@ data class AppConfig(
     val insights: InsightsConfig = InsightsConfig(),
     val progress: ProgressConfig = ProgressConfig(),
     val friends: FriendsConfig = FriendsConfig(),
-    val demo: DemoConfig = DemoConfig()
+    val demo: DemoConfig = DemoConfig(),
+    val mandarin: MandarinConfig = MandarinConfig(),
+    val gift: GiftConfig = GiftConfig(),
+    val plus: PlusConfig = PlusConfig()
 )
 
 data class TargetsConfig(
@@ -91,3 +94,18 @@ data class ProgressConfig(val minHistoryDays: Int = 3, val minDaysPerWeek: Int =
 data class FriendsConfig(val reconnectDelaySeconds: Int = 30, val joinTimeoutSeconds: Int = 20)
 
 data class DemoConfig(val timeScale: Int = 60)
+
+/**
+ * What each mandarin stage needs: at least `stageGoodDays[i]` good days since install and plan week
+ * `stageMinWeek[i]`. Both lists have one entry per stage, start at 0 good days and week 1, and never go down.
+ */
+data class MandarinConfig(
+    val stageGoodDays: List<Int> = listOf(0, 4, 10, 18, 28),
+    val stageMinWeek: List<Int> = listOf(1, 2, 4, 6, 8)
+)
+
+/** The mandarin stage that unlocks each gift, and how many days of Plus it gives. */
+data class GiftConfig(val weekStage: Int = 2, val weekDays: Int = 7, val monthStage: Int = 4, val monthDays: Int = 30)
+
+/** Prices are only shown (no payment is taken); [days] is what one demo purchase gives. */
+data class PlusConfig(val price: String = "€3.99", val orgPricePerMember: String = "€2.00", val days: Int = 30)
