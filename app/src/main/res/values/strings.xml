@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Unscroll</string>
-    <string name="hello_unscroll">Hello Unscroll</string>
+
+    <string name="tab_today">Today</string>
+    <string name="tab_quests">Quests</string>
+    <string name="tab_groups">Groups</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="onboarding_title">Welcome</string>
+    <string name="reflection_title">Reflection</string>
+    <string name="group_title">Group</string>
+    <string name="group_body">Group ID: %1$s</string>
+    <string name="join_title">Join a group</string>
+    <string name="join_body">Invite code: %1$s</string>
+    <string name="placeholder_body">This screen is coming soon.</string>
 </resources>
