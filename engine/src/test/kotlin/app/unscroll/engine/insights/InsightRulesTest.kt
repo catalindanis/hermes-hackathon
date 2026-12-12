@@ -7,8 +7,8 @@ import kotlin.test.assertNull
 import org.junit.Test
 
 class InsightRulesTest {
-    private val longestScroll = LongestScrollTimeRule(minSessionsPerHour = 2)
-    private val mostOpened = MostOpenedDayRule(minOpens = 5)
+    private val longestScroll = LongestScrollTimeRule(minSessionsPerHour = 2, minExtraMinutes = 5)
+    private val mostOpened = MostOpenedDayRule(minOpens = 5, minExtraOpens = 2)
     private val improvement = ImprovementRule(minDaysPerWeek = 3, minImprovementMinutes = 5)
 
     @Test
@@ -48,6 +48,14 @@ class InsightRulesTest {
     }
 
     @Test
+    fun longestScrollIsSilentForASmallDifference() {
+        val sessions = List(3) { session(it, hour = 9, minutes = 10) } +
+            List(3) { session(it, hour = 18, minutes = 14) }
+
+        assertNull(longestScroll.evaluate(weekData(sessions = sessions)))
+    }
+
+    @Test
     fun longestScrollIgnoresRunningSessions() {
         val running = List(3) { Session(APP, at(it, hour = 18), end = null) }
 
@@ -67,9 +75,9 @@ class InsightRulesTest {
 
     @Test
     fun mostOpenedDayNeedsEnoughOpens() {
-        val opens = opens(day = 0, count = 3) + opens(day = 1, count = 1)
+        val days = List(4) { usage(it, minutes = 10) }
 
-        assertNull(mostOpened.evaluate(weekData(opens = opens)))
+        assertNull(mostOpened.evaluate(weekData(days = days, opens = opens(day = 0, count = 4))))
     }
 
     @Test
@@ -77,6 +85,23 @@ class InsightRulesTest {
         val opens = (0..6).flatMap { opens(day = it, count = 3) }
 
         assertNull(mostOpened.evaluate(weekData(opens = opens)))
+    }
+
+    @Test
+    fun mostOpenedDayIsSilentForASmallDifference() {
+        val oneMore = (0..5).flatMap { opens(day = it, count = 3) } + opens(day = 6, count = 4)
+        val fewOpens = opens(0, count = 2) + opens(1, count = 1) + opens(2, count = 1) + opens(3, count = 1)
+
+        assertNull(mostOpened.evaluate(weekData(days = List(7) { usage(it, minutes = 10) }, opens = oneMore)))
+        assertNull(mostOpened.evaluate(weekData(days = List(7) { usage(it, minutes = 10) }, opens = fewOpens)))
+    }
+
+    @Test
+    fun mostOpenedDayIsSilentForATie() {
+        val days = List(5) { usage(it, minutes = 10) }
+        val opens = opens(day = 0, count = 6) + opens(day = 1, count = 6)
+
+        assertNull(mostOpened.evaluate(weekData(days = days, opens = opens)))
     }
 
     @Test

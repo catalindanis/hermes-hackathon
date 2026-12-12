@@ -22,6 +22,8 @@
   "insights.maxCount": 2,
   "insights.minSessionsPerHour": 2,
   "insights.minOpens": 5,
+  "insights.minExtraOpens": 2,
+  "insights.minExtraMinutes": 5,
   "insights.minDaysPerWeek": 3,
   "insights.minImprovementMinutes": 5,
   "demo.timeScale": 60

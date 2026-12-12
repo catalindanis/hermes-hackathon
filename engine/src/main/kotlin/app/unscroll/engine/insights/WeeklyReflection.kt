@@ -53,7 +53,10 @@ class WeeklyReflection(
         return Reflection(insights, experimentFor(insights.firstOrNull(), today))
     }
 
-    /** Changes once a week, not each time the screen opens. */
+    /**
+     * Rotates on Mondays among the experiments that fit. It also changes on another day if the strongest
+     * insight does, so whoever lets the person try an experiment has to save which one it was.
+     */
     private fun experimentFor(strongest: Insight?, today: LocalDate): Experiment {
         val matching = catalog.experiments.filter { strongest != null && it.insightId == strongest.ruleId }
         val candidates = matching.ifEmpty { catalog.experiments.filter { it.insightId == null } }

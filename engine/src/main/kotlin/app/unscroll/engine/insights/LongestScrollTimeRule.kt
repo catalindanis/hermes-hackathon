@@ -3,7 +3,7 @@ package app.unscroll.engine.insights
 import java.time.Duration
 
 /** The hour of the day where sessions that start in it last longest on average. */
-class LongestScrollTimeRule(private val minSessionsPerHour: Int) : InsightRule {
+class LongestScrollTimeRule(private val minSessionsPerHour: Int, private val minExtraMinutes: Int) : InsightRule {
     override val id = ID
 
     override fun evaluate(data: WeekData): Insight? {
@@ -21,8 +21,10 @@ class LongestScrollTimeRule(private val minSessionsPerHour: Int) : InsightRule {
             .maxByOrNull { it.value }
             ?: return null
 
-        val strength = 1 - overallAverage / peak.value
-        return if (strength > 0) Insight(id, strength, mapOf(ARG_HOUR to peak.key)) else null
+        val extraMillis = peak.value - overallAverage
+        if (extraMillis <= 0 || extraMillis < Duration.ofMinutes(minExtraMinutes.toLong()).toMillis()) return null
+
+        return Insight(id, 1 - overallAverage / peak.value, mapOf(ARG_HOUR to peak.key))
     }
 
     companion object {

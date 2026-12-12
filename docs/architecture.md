@@ -131,8 +131,10 @@ clamped to 0..1.
 
 **Weekly insights.** This week is the seven full days before today, last week the seven before those. The
 rules are the hour with the longest sessions, the weekday with the most opens, and less time per day than
-last week (a worse week says nothing). The experiment follows the strongest insight, or is a general one,
-and changes on Mondays. The app renders text from `ruleId` + `args` and from the experiment's `textKey`.
+last week (a worse week says nothing). Small differences and ties are left out (`insights.min*`). The
+experiment follows the strongest insight, or is a general one, and rotates on Mondays. It can also change
+on another day when the strongest insight does, so save the one the person tries. The app renders text from
+`ruleId` + `args` and from the experiment's `textKey`.
 
 **The 8-week model.** `week = floor(daysSinceInstall / 7) + 1`. Week 1 (`plan.observationDays`) shows
 only the time bar and haptics. From week 2 to week `plan.weeks` (8) the friction multiplier ramps
@@ -255,6 +257,7 @@ renders text from the string templates in `FeedRenderers`.
   "group.maxMembers": 6, "goals.maxActivePerGroup": 2,
   "recap.minMembers": 3,
   "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
+  "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
   "insights.minDaysPerWeek": 3, "insights.minImprovementMinutes": 5,
   "demo.timeScale": 60
 }

@@ -84,6 +84,8 @@ object ConfigOverrides {
                 maxCount = int("insights.maxCount", base.insights.maxCount, min = 1),
                 minSessionsPerHour = int("insights.minSessionsPerHour", base.insights.minSessionsPerHour, min = 1),
                 minOpens = int("insights.minOpens", base.insights.minOpens, min = 1),
+                minExtraOpens = int("insights.minExtraOpens", base.insights.minExtraOpens, min = 0),
+                minExtraMinutes = int("insights.minExtraMinutes", base.insights.minExtraMinutes, min = 0),
                 minDaysPerWeek = int("insights.minDaysPerWeek", base.insights.minDaysPerWeek, min = 1),
                 minImprovementMinutes =
                 int("insights.minImprovementMinutes", base.insights.minImprovementMinutes, min = 0)

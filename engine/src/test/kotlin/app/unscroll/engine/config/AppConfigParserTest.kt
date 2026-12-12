@@ -54,6 +54,7 @@ class AppConfigParserTest {
               "recap.minMembers": 25,
               "insights.maxCount": 27, "insights.minSessionsPerHour": 28, "insights.minOpens": 29,
               "insights.minDaysPerWeek": 30, "insights.minImprovementMinutes": 31,
+              "insights.minExtraOpens": 32, "insights.minExtraMinutes": 33,
               "demo.timeScale": 26
             }
             """
@@ -73,7 +74,15 @@ class AppConfigParserTest {
             group = GroupConfig(23),
             goals = GoalsConfig(24),
             recap = RecapConfig(25),
-            insights = InsightsConfig(27, 28, 29, 30, 31),
+            insights = InsightsConfig(
+                maxCount = 27,
+                minSessionsPerHour = 28,
+                minOpens = 29,
+                minDaysPerWeek = 30,
+                minImprovementMinutes = 31,
+                minExtraOpens = 32,
+                minExtraMinutes = 33
+            ),
             demo = DemoConfig(26)
         )
         assertEquals(expected, config)

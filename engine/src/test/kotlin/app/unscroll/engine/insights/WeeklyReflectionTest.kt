@@ -47,15 +47,30 @@ class WeeklyReflectionTest {
     }
 
     @Test
-    fun countsOnlyTheTargetAppsAndTheTwoWeeksBeforeToday() {
+    fun countsOnlyTheTargetAppsInSessionsOpensAndMinutes() {
         val result = reflection().build(
-            days = (0..6).map { usage(it, minutes = 90, pkg = OTHER_APP) } +
-                (-7..-1).map { usage(it, minutes = 1, pkg = OTHER_APP) },
+            // Would be a large improvement if the other app counted.
+            days = (0..6).map { usage(it, minutes = 1, pkg = OTHER_APP) } +
+                (-7..-1).map { usage(it, minutes = 90, pkg = OTHER_APP) },
             sessions = List(3) { session(day = 7, hour = 9, minutes = 50) } +
                 List(3) { session(day = -1, hour = 11, minutes = 50) } +
                 List(3) { session(day = 1, hour = 12, minutes = 50, pkg = OTHER_APP) } +
                 session(day = 1, hour = 13, minutes = 1),
             opens = opens(day = 7, count = 20) + opens(day = -1, count = 20) + opens(1, count = 20, pkg = OTHER_APP),
+            targetPackages = setOf(APP)
+        )
+
+        assertEquals(emptyList(), result.insights)
+    }
+
+    @Test
+    fun leavesOutTodayAndDaysBeforeLastWeek() {
+        val result = reflection().build(
+            // Counting day 7 (today) or days -10..-8 would turn two equal weeks into an improvement.
+            days = (-7..6).map { usage(it, minutes = 60) } + usage(7, minutes = 0) +
+                (-10..-8).map { usage(it, minutes = 1000) },
+            sessions = emptyList(),
+            opens = emptyList(),
             targetPackages = setOf(APP)
         )
 

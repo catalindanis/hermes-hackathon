@@ -60,6 +60,9 @@ data class InsightsConfig(
     val maxCount: Int = 2,
     val minSessionsPerHour: Int = 2,
     val minOpens: Int = 5,
+    /** How far above the average the busiest day or the longest hour has to be to stand out. */
+    val minExtraOpens: Int = 2,
+    val minExtraMinutes: Int = 5,
     val minDaysPerWeek: Int = 3,
     val minImprovementMinutes: Int = 5
 )
