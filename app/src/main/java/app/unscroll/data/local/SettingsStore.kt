@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -27,6 +28,8 @@ data class Settings(
     val demoMode: Boolean,
     /** The person's own config values, in the flat-key format of `ConfigOverrides.merge`. */
     val configOverrides: Map<String, JsonElement>,
+    /** The real time demo mode was turned on, which the demo clock counts from. */
+    val demoStartedAt: Instant? = null,
     /** True once the first-run usage history backfill has been saved. */
     val historyImported: Boolean = false
 )
@@ -43,6 +46,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             hobby = prefs[HOBBY],
             demoMode = prefs[DEMO_MODE] ?: false,
             configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty(),
+            demoStartedAt = prefs[DEMO_STARTED_AT]?.let(Instant::ofEpochMilli),
             historyImported = prefs[HISTORY_IMPORTED] ?: false
         )
     }
@@ -65,8 +69,29 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         dataStore.edit { if (hobby == null) it.remove(HOBBY) else it[HOBBY] = hobby }
     }
 
-    suspend fun setDemoMode(enabled: Boolean) {
-        dataStore.edit { it[DEMO_MODE] = enabled }
+    /** Turns demo mode on with its own [installDate], keeping the real one for [stopDemo]. */
+    suspend fun startDemo(startedAt: Instant, installDate: LocalDate) {
+        dataStore.edit { prefs ->
+            if (prefs[DEMO_MODE] != true) {
+                val real = prefs[INSTALL_DATE]
+                if (real == null) prefs.remove(REAL_INSTALL_DATE) else prefs[REAL_INSTALL_DATE] = real
+            }
+            prefs[DEMO_MODE] = true
+            prefs[DEMO_STARTED_AT] = startedAt.toEpochMilli()
+            prefs[INSTALL_DATE] = installDate.toEpochDay()
+        }
+    }
+
+    /** Turns demo mode off and puts the real install date back. Does nothing outside demo mode. */
+    suspend fun stopDemo() {
+        dataStore.edit { prefs ->
+            if (prefs[DEMO_MODE] != true) return@edit
+            val real = prefs[REAL_INSTALL_DATE]
+            if (real == null) prefs.remove(INSTALL_DATE) else prefs[INSTALL_DATE] = real
+            prefs.remove(REAL_INSTALL_DATE)
+            prefs.remove(DEMO_STARTED_AT)
+            prefs[DEMO_MODE] = false
+        }
     }
 
     suspend fun setHistoryImported(imported: Boolean) {
@@ -82,6 +107,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val TARGET_PACKAGES = stringSetPreferencesKey("target_packages")
         val HOBBY = stringPreferencesKey("hobby")
         val DEMO_MODE = booleanPreferencesKey("demo_mode")
+        val DEMO_STARTED_AT = longPreferencesKey("demo_started_at")
+        val REAL_INSTALL_DATE = longPreferencesKey("real_install_date")
         val CONFIG_OVERRIDES = stringPreferencesKey("config_overrides")
         val HISTORY_IMPORTED = booleanPreferencesKey("history_imported")
 
