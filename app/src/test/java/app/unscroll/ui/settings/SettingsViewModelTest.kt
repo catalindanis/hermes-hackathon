@@ -48,6 +48,7 @@ class SettingsViewModelTest {
 
     private var report = SyncReport()
     private var evaluations = 0
+    private val jumps = mutableListOf<Int>()
     private var demoGroup: Result<Group> = Result.success(group("g1"))
 
     private fun viewModel() = SettingsViewModel(
@@ -55,6 +56,7 @@ class SettingsViewModelTest {
         AppConfig(),
         { enable() },
         { disables++ },
+        { jumps += it },
         {
             evaluations++
             report
@@ -250,9 +252,20 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun jumpingToAWeekReloadsTheDemoWithIt() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onJumpToWeek(4)
+        viewModel.onJumpToWeek(8)
+
+        assertEquals(listOf(4, 8), jumps)
+        assertFalse(viewModel.uiState.value.busy)
+    }
+
+    @Test
     fun evaluatingTodayIgnoresTapsWhileWorking() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val viewModel = SettingsViewModel(settings, AppConfig(), {}, {}, {
+        val viewModel = SettingsViewModel(settings, AppConfig(), {}, {}, {}, {
             evaluations++
             gate.await()
             SyncReport(resultsSent = 1)
@@ -270,7 +283,7 @@ class SettingsViewModelTest {
     @Test
     fun evaluatingTodayShowsAMessageWhenItBreaks() = runTest {
         val viewModel =
-            SettingsViewModel(settings, AppConfig(), {}, {}, { throw IOException("disk full") }, { demoGroup })
+            SettingsViewModel(settings, AppConfig(), {}, {}, {}, { throw IOException("disk full") }, { demoGroup })
 
         viewModel.onEvaluateToday()
 

@@ -415,10 +415,13 @@ then share it through the `ACTION_SEND` share sheet with the text and the link `
 `gift/{code}` (redeem, opened from the link through a new intent filter, or with a code typed in). There are no card,
 billing or payment fields anywhere.
 
-**Demo week jump.** In the demo section of Settings, chips **Week 1 / 4 / 8** call `DemoController.jumpToWeek(n)`. It
-sets the demo install date to `today - 7 × (n - 1)`, clears the history and seeds `n - 1` weeks of history. The older
-weeks are mostly good days, and the last 7 days are exactly today's seed, so demo steps 1–5 look the same. It also
-resets the demo's mandarin max stage. The default seeded week stays at week 3, as before.
+**Demo week jump (#81).** In the demo section of Settings, with demo mode on, the buttons **Week 1 / 4 / 8** call
+`DemoController.jumpToWeek(n)`. It sets the demo install date to `today - 7 × (n - 1)`, clears the history and seeds
+`n - 1` weeks, so week 1 has no history. The last 7 days are always the usual `DemoSeeder` week. Older days repeat it
+by weekday with 2 extra minutes per day further back, split over the morning and afternoon, so most are good days, the
+evening stays the danger zone and the Today screen shows a downward trend. The jump goes through
+`SettingsStore.startDemo`, which is where the demo's mandarin max stage is reset (#78). "Load sample data again" goes
+back to week 3.
 
 ## Data model
 
@@ -811,7 +814,7 @@ not read by the build. Never commit real values.
   `SUPABASE_URL` runs with no notifications and no crash.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
-  the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**
+  the phone and sets the plan to week 3 (the **Week 1 / 4 / 8** buttons jump to another week). One demo day is 24 real minutes, so tap **Load sample data again**
   right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
   two demo days.
 - Goal sync check (#21): with Supabase configured and a group goal running, turn on demo mode, tap **Evaluate today now**
