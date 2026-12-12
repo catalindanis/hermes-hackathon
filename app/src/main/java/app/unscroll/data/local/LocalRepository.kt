@@ -1,5 +1,6 @@
 package app.unscroll.data.local
 
+import androidx.room.withTransaction
 import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.data.local.model.BanditArm
 import app.unscroll.data.local.model.DailySummary
@@ -26,7 +27,15 @@ import kotlinx.coroutines.flow.map
 class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock) {
     suspend fun recordOpen(event: OpenEvent): Long = db.openEvents().insert(event.toEntity())
 
-    suspend fun recordOpens(events: List<OpenEvent>) = db.openEvents().insertAll(events.map { it.toEntity() })
+    /**
+     * Saves backfilled history in one transaction. An open already saved at the same (pkg, at) is skipped, so a
+     * repeated import adds nothing.
+     */
+    suspend fun saveHistory(sessions: List<Session>, opens: List<OpenEvent>) = db.withTransaction {
+        sessions.forEach { db.sessions().upsert(it.toEntity()) }
+        val dao = db.openEvents()
+        dao.insertAll(opens.filterNot { dao.exists(it.pkg, it.at.toEpochMilli()) }.map { it.toEntity() })
+    }
 
     suspend fun opensBetween(from: Instant, to: Instant): List<OpenEvent> =
         db.openEvents().between(from.toEpochMilli(), to.toEpochMilli()).map { it.toDomain() }

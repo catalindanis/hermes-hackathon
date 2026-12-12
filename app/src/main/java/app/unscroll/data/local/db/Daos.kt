@@ -18,6 +18,9 @@ interface OpenEventDao {
     @Insert
     suspend fun insertAll(events: List<OpenEventEntity>)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM open_events WHERE pkg = :pkg AND at = :at)")
+    suspend fun exists(pkg: String, at: Long): Boolean
+
     @Query("SELECT * FROM open_events WHERE at >= :from AND at < :to ORDER BY at")
     suspend fun between(from: Long, to: Long): List<OpenEventEntity>
 

@@ -254,9 +254,13 @@ evening before.
   opens since local midnight, the plan week (`PlanSchedule.week` from the install date, week 1 without one) and
   whether now is in a danger zone. The flow is hot and drops the oldest events when a collector falls 64 behind.
 - **Danger zones** come from the last `zones.historyDays` days, on start and at each day rollover.
-- **Start:** close orphaned running sessions (end = the first screen off or other app after their start in the
-  usage events, else their start), import the history once (`Settings.historyImported`: `queryEvents` from 0,
-  replayed by `HistoryReplay` with the targets of that moment), then roll over.
+- **Start** (each time the service starts; safe to repeat): close orphaned running sessions (end = the first
+  screen off or other app after their start in the usage events, else now), import the history once
+  (`Settings.historyImported`: `queryEvents` from 0, replayed by `HistoryReplay` with the targets of that moment,
+  saved in one transaction that skips opens already saved), roll over, then pick up a target already in front
+  (the newest resume of the last day). **Contract:** start the service only after onboarding saved the targets,
+  or the backfill covers the default targets. Monitor calls finish even when the poll is cancelled
+  (`NonCancellable`), so Room and the in-memory state agree.
 - **Day rollover** is checked on every poll. It writes a `DailySummary` (`DailySummaries.build`) for each finished
   day after the newest saved one (or from the oldest session), and reloads danger zones and today's opens.
 - **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is

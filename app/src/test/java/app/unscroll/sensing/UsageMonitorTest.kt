@@ -168,7 +168,7 @@ class UsageMonitorTest {
         assertEquals(emptyList(), repo.runningSessions())
         val sessions = repo.sessionsBetween(at(10, 0), at(11, 0)).associate { it.pkg to it.end }
         assertEquals(at(10, 11, 20), sessions[insta]) // first screen off after its start
-        assertEquals(at(10, 11, 30), sessions[tiktok]) // no exit found: zero length
+        assertEquals(at(10, 12), sessions[tiktok]) // no exit found: it may still be in front, so it ends now
     }
 
     @Test
@@ -194,7 +194,8 @@ class UsageMonitorTest {
 
         val queriesAfterImport = queries
         monitor(store).start()
-        assertEquals(queriesAfterImport, queries) // no second import, and no orphans to look up
+        // Only the look-up of the app in front: no second import, and no orphans to look up.
+        assertEquals(queriesAfterImport + 1, queries)
         assertEquals(2, repo.opensBetween(at(8, 0), at(11, 0)).size)
     }
 
@@ -215,6 +216,37 @@ class UsageMonitorTest {
         assertEquals(1, summary.totalOpens)
         // The session keeps running across midnight.
         assertTrue(monitor.inTarget)
+    }
+
+    @Test
+    fun startPicksUpATargetAlreadyInFront() = runTest {
+        val store = settings()
+        store.setHistoryImported(true)
+        history = listOf(ResumeEvent(insta, at(10, 11, 40).toEpochMilli()))
+        val monitor = monitor(store)
+        val events = collect(monitor)
+
+        monitor.start()
+
+        assertTrue(monitor.inTarget)
+        assertEquals(insta, assertIs<SensingEvent.Opened>(events.single()).context.pkg)
+    }
+
+    @Test
+    fun aRepeatedImportAddsNoOpens() = runTest {
+        val store = settings()
+        history = listOf(ResumeEvent(insta, at(9, 21).toEpochMilli()), ScreenOffEvent(at(9, 21, 10).toEpochMilli()))
+        val importer =
+            UsageHistoryImporter({ from, to ->
+                history.filter { it.timeMillis in from until to }
+            }, repo, store, config.session, clock)
+
+        importer.importIfFirstRun(setOf(insta))
+        store.setHistoryImported(false) // as if the process died before the flag was written
+        importer.importIfFirstRun(setOf(insta))
+
+        assertEquals(1, repo.opensBetween(at(9, 0), at(10, 0)).size)
+        assertEquals(1, repo.sessionsBetween(at(9, 0), at(10, 0)).size)
     }
 
     @Test

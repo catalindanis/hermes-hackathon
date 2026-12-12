@@ -19,6 +19,8 @@ import app.unscroll.engine.zones.DangerZones
 import app.unscroll.engine.zones.ZoneKey
 import java.time.Duration
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The sensing logic behind `UsageMonitorService`: turns foreground changes of the target apps into opens and
@@ -50,44 +53,60 @@ class UsageMonitor(
     private val mutex = Mutex()
     private val halfLife = Duration.ofMinutes(config.friction.opensHalfLifeMinutes.toLong())
     private val sessions = SessionTracker(config.session, clock)
-    private var targetEvents = TargetEvents(config.targets.defaultPackages.toSet())
+    private val targetEvents = TargetEvents(config.targets.defaultPackages.toSet())
     private var installDate: LocalDate? = null
     private var today: LocalDate? = null
     private var opensToday: List<OpenEvent> = emptyList()
     private var zones: Set<ZoneKey> = emptySet()
 
-    /** True while a target app is in front (the service then polls faster). */
+    /** True while a target app is in front (the service then polls faster). Read without the lock: a hint only. */
     val inTarget: Boolean get() = targetEvents.openPackage != null
 
     /**
-     * Closes sessions left running by a dead process, imports the usage history on the first run, then catches up
-     * on daily summaries and loads danger zones. Call it once, before any other call.
+     * Closes sessions left running by a dead process, imports the usage history on the first run, catches up on
+     * daily summaries, loads danger zones and picks up a target app that is already in front. Call it before the
+     * other calls each time the service starts; repeating it is safe. The history uses the targets saved now, so
+     * start the service only after onboarding saved them.
      */
-    suspend fun start() = mutex.withLock {
+    suspend fun start() = locked {
         val settings = settingsStore.settings.first()
         applySettings(settings)
-        importer.closeOrphans()
-        importer.importIfFirstRun(settings.targetPackages)
-        rollOverIfNeeded()
+        if (targetEvents.openPackage == null) {
+            withContext(Dispatchers.IO) {
+                importer.closeOrphans()
+                importer.importIfFirstRun(settings.targetPackages)
+            }
+            rollOverIfNeeded()
+            withContext(Dispatchers.IO) { importer.currentForeground() }?.let {
+                handle(targetEvents.onResumes(listOf(it), clock.now()))
+            }
+        }
     }
 
     /** New target apps or install date (onboarding, settings). */
-    suspend fun onSettings(settings: Settings) = mutex.withLock { applySettings(settings) }
+    suspend fun onSettings(settings: Settings) = locked { applySettings(settings) }
 
     /** One poll's new resume events. */
-    suspend fun onResumes(events: List<ResumeEvent>) = mutex.withLock {
+    suspend fun onResumes(events: List<ResumeEvent>) = locked {
         rollOverIfNeeded()
         handle(targetEvents.onResumes(events, clock.now()))
     }
 
     /** The screen turned off or the service is stopping: the open session ends now. */
-    suspend fun onScreenOff() = mutex.withLock { handle(targetEvents.onScreenOff(clock.now())) }
+    suspend fun onScreenOff() = locked { handle(targetEvents.onScreenOff(clock.now())) }
 
     /** Called on every poll. Rolls the day over and, while a target app is in front, emits a [SensingEvent.Tick]. */
-    suspend fun tick() = mutex.withLock {
+    suspend fun tick() = locked {
         rollOverIfNeeded()
         targetEvents.openPackage?.let { _events.emit(SensingEvent.Tick(context(it))) }
     }
+
+    /**
+     * Serializes the calls, and finishes a state change even when the caller is cancelled (screen off cancels the
+     * poll), so the in-memory state and Room never disagree.
+     */
+    private suspend fun <T> locked(block: suspend () -> T): T =
+        withContext(NonCancellable) { mutex.withLock { block() } }
 
     private suspend fun applySettings(settings: Settings) {
         installDate = settings.installDate
@@ -150,6 +169,7 @@ class UsageMonitor(
     private fun dayStart(date: LocalDate) = date.atStartOfDay(clock.zone).toInstant()
 
     private companion object {
+        /** Implementation detail, not a tunable: a slow collector loses the oldest events, sensing never waits. */
         const val EVENT_BUFFER = 64
     }
 }
