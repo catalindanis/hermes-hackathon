@@ -458,6 +458,7 @@ class GoalRepository {
   suspend fun templates(): Result<List<GoalTemplate>>                 // active ones; params are catalog data
   suspend fun startGoal(groupId, templateId, params: Map<String, Int>? = null, durationDays: Int? = null, requiredDays: Int? = null): Result<Goal>
   suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> // status active; use Goal.lastDay, metricType null = template off
+  suspend fun activeAndReachedGoals(groupId): Result<List<Goal>>       // active or succeeded, for the group screen
   suspend fun goalProgress(groupId): Result<Map<String, Int>>          // days counted per goal id, from the feed's progress events
   suspend fun submitDailyResult(goalId, day: LocalDate, met: Boolean, showName: Boolean): Result<Unit>
   suspend fun submitWeeklyGain(groupId, weekStart: LocalDate, halfHours: Int): Result<Unit>
@@ -545,7 +546,9 @@ class FeedRepository {
 - **Invite.** The group screen shares `unscroll://join/{code}` and the code itself. A link only fills in the code:
   joining always takes a tap.
 - **Goals.** `GoalThreshold.kt` maps each metric type to what the screen says about it: a new metric type adds one
-  entry there and a string. Goal days are compared with the real clock, because their dates come from the server.
+  entry there and a string. A reached goal stays until
+  its window is over, and a goal already running isn't offered again. Goal days are compared with the real clock in
+  UTC, because their dates come from the server.
 
 ## Directory layout
 ```

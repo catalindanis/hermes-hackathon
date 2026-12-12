@@ -13,6 +13,7 @@ import app.unscroll.data.remote.model.GoalTemplate
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import io.github.jan.supabase.postgrest.rpc
 import java.time.LocalDate
 import kotlinx.serialization.json.Json
@@ -69,18 +70,30 @@ class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
      * has passed stays `active` until the group starts another one, so use [Goal.lastDay]: the last day still has to be
      * evaluated after midnight. [Goal.metricType] is null when its template has been switched off.
      */
-    suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> = remote.run { client, _ ->
-        client.postgrest.from("group_goals")
-            .select(Columns.raw("*,goal_templates(metric_type)")) {
-                filter {
-                    eq("status", "active")
-                    if (groupId != null) eq("group_id", groupId)
-                }
-                order("start_date", Order.ASCENDING)
-            }
-            .decodeList<GroupGoalDto>()
-            .map { it.toDomain() }
+    suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> = goals {
+        eq("status", "active")
+        if (groupId != null) eq("group_id", groupId)
     }
+
+    /**
+     * The goals of [groupId] that are `active` or already `succeeded`, oldest first, so a screen can still show a goal
+     * the group has just reached. Old succeeded goals are included: check [Goal.lastDay].
+     */
+    suspend fun activeAndReachedGoals(groupId: String): Result<List<Goal>> = goals {
+        eq("group_id", groupId)
+        isIn("status", listOf("active", "succeeded"))
+    }
+
+    private suspend fun goals(matching: PostgrestFilterBuilder.() -> Unit): Result<List<Goal>> =
+        remote.run { client, _ ->
+            client.postgrest.from("group_goals")
+                .select(Columns.raw("*,goal_templates(metric_type)")) {
+                    filter { matching() }
+                    order("start_date", Order.ASCENDING)
+                }
+                .decodeList<GroupGoalDto>()
+                .map { it.toDomain() }
+        }
 
     /**
      * The days each goal of [groupId] has counted so far, by goal id. `daily_results` are private, so this reads the

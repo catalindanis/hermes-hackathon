@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.unscroll.AppContainer
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.model.Goal
+import app.unscroll.data.remote.model.GoalStatus
 import app.unscroll.data.remote.model.GoalTemplate
 import app.unscroll.data.remote.model.Group
 import app.unscroll.data.remote.model.Member
@@ -15,6 +16,7 @@ import app.unscroll.data.remote.remoteCall
 import app.unscroll.data.remote.toRemoteError
 import app.unscroll.engine.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -25,17 +27,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [titleKey] is a string key. [hasEnded] means the window has passed but the server hasn't closed the goal yet. */
+/**
+ * [titleKey] is a string key. [reached] means the group met the goal; [hasEnded] means the window has passed without
+ * that and the server hasn't closed the goal yet.
+ */
 data class GoalItem(
     val id: String,
+    val templateId: String,
     val titleKey: String,
     val threshold: GoalThreshold?,
     val daysDone: Int,
     val daysNeeded: Int,
     val dayNumber: Int,
     val durationDays: Int,
+    val reached: Boolean,
     val hasEnded: Boolean
-)
+) {
+    val isRunning: Boolean get() = !reached && !hasEnded
+}
 
 data class TemplateItem(
     val id: String,
@@ -53,12 +62,21 @@ data class GroupDetailUiState(
     val templates: List<TemplateItem> = emptyList(),
     val maxActiveGoals: Int = 0,
     val picking: Boolean = false,
-    val starting: Boolean = false,
+    /** The template being started. */
+    val startingId: String? = null,
     val loadError: RemoteError? = null,
+    /** The template that could not be started, and why. */
+    val failedId: String? = null,
     val startError: RemoteError? = null
 ) {
+    val starting: Boolean get() = startingId != null
+
+    /** The templates the group isn't already working on. */
+    val openTemplates: List<TemplateItem>
+        get() = templates.filter { template -> goals.none { it.isRunning && it.templateId == template.id } }
+
     val canStartGoal: Boolean
-        get() = group != null && templates.isNotEmpty() && goals.count { !it.hasEnded } < maxActiveGoals
+        get() = group != null && openTemplates.isNotEmpty() && goals.count { it.isRunning } < maxActiveGoals
 }
 
 private data class GroupContent(
@@ -86,20 +104,44 @@ class GroupDetailViewModel(
         loading = viewModelScope.launch { load() }
     }
 
-    fun openPicker() = state.update { it.copy(picking = true, startError = null) }
+    fun openPicker() = state.update { it.copy(picking = true, failedId = null, startError = null) }
 
-    fun closePicker() = state.update { it.copy(picking = false, startError = null) }
+    fun closePicker() = state.update { it.copy(picking = false, failedId = null, startError = null) }
 
     fun startGoal(templateId: String) {
         if (state.value.starting) return
-        state.update { it.copy(starting = true, startError = null) }
+        state.update { it.copy(startingId = templateId, failedId = null, startError = null) }
         viewModelScope.launch {
-            val error = data.startGoal(groupId, templateId).exceptionOrNull()?.toRemoteError()
+            val result = data.startGoal(groupId, templateId)
+            // Shown right away, so it isn't missing (and started again) if reading the group fails.
+            result.onSuccess { add(it) }
+            val error = result.exceptionOrNull()?.toRemoteError()
             // Read again either way: another member may have started a goal in the meantime.
             refresh()
-            loading?.join()
-            state.update { it.copy(starting = false, picking = error != null, startError = error) }
+            awaitLoad()
+            state.update {
+                it.copy(
+                    startingId = null,
+                    picking = error != null,
+                    failedId = templateId.takeIf { error != null },
+                    startError = error
+                )
+            }
         }
+    }
+
+    private fun add(goal: Goal) = state.update {
+        val titleKey = it.templates.firstOrNull { template -> template.id == goal.templateId }?.titleKey
+        val item = goalItem(goal, titleKey, daysDone = null, today = today())
+        it.copy(goals = it.goals.filterNot { old -> old.id == item.id } + item)
+    }
+
+    /** Waits for the newest read: a later [refresh] replaces the one in flight. */
+    private suspend fun awaitLoad() {
+        do {
+            val job = loading
+            job?.join()
+        } while (loading !== job)
     }
 
     private suspend fun load() {
@@ -113,7 +155,7 @@ class GroupDetailViewModel(
         val groups = async { data.myGroups().getOrThrow() }
         val members = async { data.members(groupId).getOrThrow() }
         val templates = async { data.templates().getOrThrow() }
-        val goals = async { data.activeGoals(groupId).getOrThrow() }
+        val goals = async { data.goals(groupId).getOrThrow() }
         val progress = async { data.goalProgress(groupId).getOrThrow() }
         GroupContent(
             group = groups.await().firstOrNull { it.id == groupId },
@@ -125,16 +167,19 @@ class GroupDetailViewModel(
     }
 
     private fun show(content: GroupContent) {
-        val today = clock.now().atZone(clock.zone).toLocalDate()
+        val today = today()
         val titles = content.templates.associate { it.id to it.titleKey }
         state.update {
             it.copy(
                 isLoading = false,
                 group = content.group,
                 members = content.members,
-                goals = content.goals.map { goal ->
+                goals = content.goals.filter { goal -> isShown(goal, today) }.map { goal ->
                     goalItem(goal, titles[goal.templateId], content.progress[goal.id], today)
                 },
+                // An older start failure is stale once the group has been read again.
+                failedId = it.failedId.takeIf { _ -> it.starting },
+                startError = it.startError.takeIf { _ -> it.starting },
                 templates = content.templates.map(::templateItem),
                 // A group that is no longer in the list is one the person isn't a member of.
                 loadError = if (content.group == null) RemoteError(RemoteError.Kind.NOT_MEMBER) else null
@@ -142,18 +187,31 @@ class GroupDetailViewModel(
         }
     }
 
+    /** The server's date: goals start and end by it. */
+    private fun today(): LocalDate = clock.now().atZone(ZoneOffset.UTC).toLocalDate()
+
+    /** A reached goal stays on screen until its window is over. */
+    private fun isShown(goal: Goal, today: LocalDate): Boolean = goal.status == GoalStatus.ACTIVE ||
+        (goal.status == GoalStatus.SUCCEEDED && !today.isAfter(goal.lastDay))
+
     private fun goalItem(goal: Goal, titleKey: String?, daysDone: Int?, today: LocalDate): GoalItem {
         val day = ChronoUnit.DAYS.between(goal.startDate, today) + 1
         return GoalItem(
             id = goal.id,
+            templateId = goal.templateId,
             // A switched-off template isn't listed any more, but its key follows the same pattern.
             titleKey = titleKey ?: "goal_title_${goal.templateId}",
             threshold = goalThreshold(goal.metricType, goal.params),
-            daysDone = minOf(daysDone ?: 0, goal.requiredDays),
+            daysDone = if (goal.status == GoalStatus.SUCCEEDED) {
+                goal.requiredDays
+            } else {
+                minOf(daysDone ?: 0, goal.requiredDays)
+            },
             daysNeeded = goal.requiredDays,
             dayNumber = day.coerceIn(1L, goal.durationDays.toLong()).toInt(),
             durationDays = goal.durationDays,
-            hasEnded = today.isAfter(goal.lastDay)
+            reached = goal.status == GoalStatus.SUCCEEDED,
+            hasEnded = goal.status != GoalStatus.SUCCEEDED && today.isAfter(goal.lastDay)
         )
     }
 

@@ -202,7 +202,8 @@ private fun JoinRoute(container: AppContainer, code: String, onEntered: (String)
 /** Back from the new group goes to where the form was opened from, not to the form. */
 private fun NavHostController.replaceWithGroup(groupId: String) {
     popBackStack()
-    navigate(Routes.group(groupId))
+    // Single top: a link to the group already on screen must not stack it twice.
+    navigate(Routes.group(groupId), navOptions { launchSingleTop = true })
 }
 
 // The work runs in the app scope, so leaving the screen doesn't stop a half-written seed.

@@ -17,7 +17,9 @@ interface GroupsData {
     suspend fun joinGroup(code: String): Result<String>
     suspend fun members(groupId: String): Result<List<Member>>
     suspend fun templates(): Result<List<GoalTemplate>>
-    suspend fun activeGoals(groupId: String): Result<List<Goal>>
+
+    /** The running goals and the reached ones. */
+    suspend fun goals(groupId: String): Result<List<Goal>>
     suspend fun goalProgress(groupId: String): Result<Map<String, Int>>
     suspend fun startGoal(groupId: String, templateId: String): Result<Goal>
 }
@@ -41,7 +43,7 @@ class RemoteGroupsData(
 
     override suspend fun templates() = goals.templates()
 
-    override suspend fun activeGoals(groupId: String) = goals.activeGoals(groupId)
+    override suspend fun goals(groupId: String) = goals.activeAndReachedGoals(groupId)
 
     override suspend fun goalProgress(groupId: String) = goals.goalProgress(groupId)
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
+import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.model.Member
 import app.unscroll.ui.nav.Routes
 import app.unscroll.ui.onboarding.appName
@@ -65,7 +67,13 @@ fun GroupDetailScreen(
             item { Text(stringResource(R.string.group_no_goals), style = MaterialTheme.typography.bodyMedium) }
         }
         items(uiState.goals, key = { "goal_${it.id}" }) { GoalCard(it) }
-        uiState.startError?.let { item { ErrorMessage(it) } }
+        // A failure is shown on the card that was tapped; here only when that card isn't on screen.
+        val failedCardShown = uiState.picking &&
+            uiState.canStartGoal &&
+            uiState.openTemplates.any { it.id == uiState.failedId }
+        if (!failedCardShown) {
+            uiState.startError?.let { item { ErrorMessage(it) } }
+        }
 
         if (!uiState.canStartGoal) return@LazyColumn
         if (!uiState.picking) {
@@ -76,8 +84,14 @@ fun GroupDetailScreen(
             }
         } else {
             item { SectionTitle(stringResource(R.string.group_pick_goal)) }
-            items(uiState.templates, key = { "template_${it.id}" }) {
-                TemplateCard(it, enabled = !uiState.starting, onStart = onStartGoal)
+            items(uiState.openTemplates, key = { "template_${it.id}" }) {
+                TemplateCard(
+                    it,
+                    enabled = !uiState.starting,
+                    busy = uiState.startingId == it.id,
+                    error = uiState.startError.takeIf { _ -> uiState.failedId == it.id },
+                    onStart = onStartGoal
+                )
             }
             item { TextButton(onClick = onCancelPick) { Text(stringResource(R.string.group_cancel)) } }
         }
@@ -134,10 +148,10 @@ private fun GoalCard(goal: GoalItem) {
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = if (goal.hasEnded) {
-                    stringResource(R.string.group_goal_ended)
-                } else {
-                    stringResource(R.string.group_goal_day, goal.dayNumber, goal.durationDays)
+                text = when {
+                    goal.reached -> stringResource(R.string.group_goal_reached)
+                    goal.hasEnded -> stringResource(R.string.group_goal_ended)
+                    else -> stringResource(R.string.group_goal_day, goal.dayNumber, goal.durationDays)
                 },
                 style = MaterialTheme.typography.bodySmall
             )
@@ -146,7 +160,13 @@ private fun GoalCard(goal: GoalItem) {
 }
 
 @Composable
-private fun TemplateCard(template: TemplateItem, enabled: Boolean, onStart: (String) -> Unit) {
+private fun TemplateCard(
+    template: TemplateItem,
+    enabled: Boolean,
+    busy: Boolean,
+    error: RemoteError?,
+    onStart: (String) -> Unit
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(catalogString(template.titleKey), style = MaterialTheme.typography.titleMedium)
@@ -155,8 +175,9 @@ private fun TemplateCard(template: TemplateItem, enabled: Boolean, onStart: (Str
                 text = stringResource(R.string.group_template_days, template.requiredDays, template.durationDays),
                 style = MaterialTheme.typography.bodyMedium
             )
+            error?.let { ErrorMessage(it) }
             Button(onClick = { onStart(template.id) }, enabled = enabled) {
-                Text(stringResource(R.string.group_template_start))
+                if (busy) CircularProgressIndicator() else Text(stringResource(R.string.group_template_start))
             }
         }
     }

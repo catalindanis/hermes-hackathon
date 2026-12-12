@@ -27,6 +27,9 @@ class FakeGroupsData : GroupsData {
     /** Holds back writes until completed, like a slow network. */
     var writeGate: CompletableDeferred<Unit>? = null
 
+    /** Runs after a goal was started, to fail what comes next. */
+    var afterStart: () -> Unit = {}
+
     private fun <T> answer(call: String, value: () -> T): Result<T> =
         failures[call]?.let { Result.failure(RemoteError(it)) } ?: Result.success(value())
 
@@ -52,13 +55,16 @@ class FakeGroupsData : GroupsData {
 
     override suspend fun templates() = answer("templates") { templates.toList() }
 
-    override suspend fun activeGoals(groupId: String) = answer("activeGoals") { goals.toList() }
+    override suspend fun goals(groupId: String) = answer("goals") { goals.toList() }
 
     override suspend fun goalProgress(groupId: String) = answer("goalProgress") { progress.toMap() }
 
     override suspend fun startGoal(groupId: String, templateId: String) =
         write("startGoal", "startGoal:$groupId:$templateId") {
-            goal("goal_${goals.size}", templateId, LocalDate.of(2026, 12, 12)).also { goals += it }
+            goal("goal_${goals.size}", templateId, LocalDate.of(2026, 12, 12)).also {
+                goals += it
+                afterStart()
+            }
         }
 }
 
@@ -74,7 +80,7 @@ fun template(id: String = "instagram_max_1h") = GoalTemplate(
     defaultRequiredDays = 5
 )
 
-fun goal(id: String, templateId: String, startDate: LocalDate) = Goal(
+fun goal(id: String, templateId: String, startDate: LocalDate, status: GoalStatus = GoalStatus.ACTIVE) = Goal(
     id = id,
     groupId = "g1",
     templateId = templateId,
@@ -84,7 +90,7 @@ fun goal(id: String, templateId: String, startDate: LocalDate) = Goal(
     durationDays = 7,
     requiredDays = 5,
     successRule = "all_members_same_day",
-    status = GoalStatus.ACTIVE
+    status = status
 )
 
 private fun instagramParams(): JsonObject = buildJsonObject {

@@ -65,6 +65,7 @@
     <string name="group_cancel">Cancel</string>
     <string name="group_goal_progress">%1$d of %2$d days needed</string>
     <string name="group_goal_day">Day %1$d of %2$d</string>
+    <string name="group_goal_reached">Goal reached. Well done, everyone!</string>
     <string name="group_goal_ended">This goal has ended.</string>
     <string name="group_template_days">%1$d good days out of %2$d</string>
     <string name="group_template_start">Start this goal</string>

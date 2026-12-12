@@ -34,6 +34,18 @@ class GoalRepositoryTest {
     private fun errorKind(result: Result<*>): RemoteError.Kind = (result.exceptionOrNull() as RemoteError).kind
 
     @Test
+    fun activeAndReachedGoalsReadsBothStatusesOfTheGroup() = runTest {
+        val remote = Remote { json("[$goalJson]") }
+
+        val goals = repository(remote).activeAndReachedGoals(groupId).getOrThrow()
+
+        assertEquals(goalId, goals.single().id)
+        val call = remote.backend.restCalls().single()
+        assertTrue(call.query.contains("group_id=eq.$groupId"), "query=${call.query}")
+        assertTrue(call.query.contains("active") && call.query.contains("succeeded"), "query=${call.query}")
+    }
+
+    @Test
     fun goalProgressTakesTheHighestCountOfEachGoalFromTheFeed() = runTest {
         val remote = Remote {
             json(

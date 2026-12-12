@@ -1,6 +1,7 @@
 package app.unscroll.ui.groups
 
 import app.unscroll.data.remote.RemoteError
+import app.unscroll.data.remote.model.GoalStatus
 import app.unscroll.data.remote.model.Member
 import app.unscroll.engine.time.FakeClock
 import java.time.Instant
@@ -93,8 +94,10 @@ class GroupDetailViewModelTest {
 
     @Test
     fun aFullGroupCannotStartMoreGoalsButEndedOnesDoNotCount() = runTest {
+        data.templates += template("no_phone_after_11pm")
+        data.templates += template("social_max_3h")
         data.goals += goal("a", "instagram_max_1h", LocalDate.of(2026, 12, 10))
-        data.goals += goal("b", "instagram_max_1h", LocalDate.of(2026, 12, 11))
+        data.goals += goal("b", "no_phone_after_11pm", LocalDate.of(2026, 12, 11))
         val viewModel = viewModel()
         assertFalse(viewModel.uiState.value.canStartGoal)
 
@@ -106,6 +109,56 @@ class GroupDetailViewModelTest {
     }
 
     @Test
+    fun aReachedGoalStaysUntilItsWindowIsOverAndFreesItsPlace() = runTest {
+        data.goals += goal("a", "instagram_max_1h", LocalDate.of(2026, 12, 7), GoalStatus.SUCCEEDED)
+        data.goals += goal("old", "instagram_max_1h", LocalDate.of(2026, 11, 1), GoalStatus.SUCCEEDED)
+
+        val state = viewModel().uiState.value
+
+        val item = state.goals.single()
+        assertEquals("a", item.id)
+        assertTrue(item.reached)
+        assertEquals(5 to 5, item.daysDone to item.daysNeeded)
+        assertTrue(state.canStartGoal)
+    }
+
+    @Test
+    fun aRunningGoalIsNotOfferedAgain() = runTest {
+        data.templates += template("no_phone_after_11pm")
+        data.goals += goal("a", "instagram_max_1h", LocalDate.of(2026, 12, 10))
+
+        val state = viewModel().uiState.value
+
+        assertEquals(listOf("no_phone_after_11pm"), state.openTemplates.map { it.id })
+    }
+
+    @Test
+    fun aStartedGoalIsShownEvenIfReadingTheGroupThenFails() = runTest {
+        data.afterStart = { data.failures["members"] = RemoteError.Kind.NETWORK }
+        val viewModel = viewModel()
+
+        viewModel.startGoal("instagram_max_1h")
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("goal_title_instagram_max_1h"), state.goals.map { it.titleKey })
+        assertEquals(RemoteError.Kind.NETWORK, state.loadError?.kind)
+        assertNull(state.startError)
+        assertFalse(state.canStartGoal)
+    }
+
+    @Test
+    fun goalDaysFollowTheServerDateNotTheLocalOne() = runTest {
+        // Already the 14th in Bucharest, still the 13th for the server: the last day of this goal.
+        clock.set(Instant.parse("2026-12-13T23:00:00Z"))
+        data.goals += goal("a", "instagram_max_1h", LocalDate.of(2026, 12, 7))
+
+        val item = viewModel().uiState.value.goals.single()
+
+        assertFalse(item.hasEnded)
+        assertEquals(7, item.dayNumber)
+    }
+
+    @Test
     fun aRefusedGoalKeepsItsErrorThroughTheReload() = runTest {
         data.failures["startGoal"] = RemoteError.Kind.TOO_MANY_GOALS
         val viewModel = viewModel()
@@ -113,7 +166,12 @@ class GroupDetailViewModelTest {
         viewModel.startGoal("instagram_max_1h")
 
         assertEquals(RemoteError.Kind.TOO_MANY_GOALS, viewModel.uiState.value.startError?.kind)
+        assertEquals("instagram_max_1h", viewModel.uiState.value.failedId)
         assertFalse(viewModel.uiState.value.starting)
+
+        // The next read of the group clears the old failure.
+        viewModel.refresh()
+        assertNull(viewModel.uiState.value.startError)
     }
 
     @Test
