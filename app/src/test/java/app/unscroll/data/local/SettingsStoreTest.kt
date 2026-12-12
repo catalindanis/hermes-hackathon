@@ -7,6 +7,7 @@ import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -62,6 +63,43 @@ class SettingsStoreTest {
             ),
             settings
         )
+    }
+
+    @Test
+    fun savesThePlusAndReferralCache() = runTest {
+        val store = store()
+        val empty = store.settings.first()
+        assertNull(empty.plusUntil)
+        assertEquals(0, empty.bonusDays)
+        assertFalse(empty.inviteCodeUsed)
+        assertFalse(empty.qualificationReported)
+
+        store.setPlusUntil(Instant.ofEpochMilli(9_000))
+        store.setBonusDays(14)
+        store.setInviteCodeUsed()
+        store.setQualificationReported()
+
+        val saved = store.settings.first()
+        assertEquals(Instant.ofEpochMilli(9_000), saved.plusUntil)
+        assertEquals(14, saved.bonusDays)
+        assertTrue(saved.inviteCodeUsed)
+        assertTrue(saved.qualificationReported)
+
+        store.setPlusUntil(null)
+        assertNull(store.settings.first().plusUntil)
+    }
+
+    @Test
+    fun theDemoKeepsThePlusAndReferralCache() = runTest {
+        val store = store()
+        store.setPlusUntil(Instant.ofEpochMilli(9_000))
+        store.setBonusDays(7)
+
+        store.startDemo(Instant.ofEpochMilli(1_000), LocalDate.of(2026, 10, 1))
+        store.stopDemo()
+
+        assertEquals(Instant.ofEpochMilli(9_000), store.settings.first().plusUntil)
+        assertEquals(7, store.settings.first().bonusDays)
     }
 
     @Test

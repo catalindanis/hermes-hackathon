@@ -125,22 +125,24 @@ class ConfigOverridesTest {
     }
 
     @Test
-    fun overridesTheMandarinGiftAndPlusKeys() {
+    fun overridesTheMandarinAccessAndPlusKeys() {
         val merged = ConfigOverrides.merge(
             base,
             overrides(
                 """
                 {
                   "mandarin.stageGoodDays": [0, 1, 2], "mandarin.stageMinWeek": [1, 1, 2],
-                  "gift.weekStage": 1, "plus.price": "4 lei", "plus.days": 14
+                  "access.freeDays": 14, "referral.bonusDays": 0, "plus.price": "4 lei", "plus.days": 14,
+                  "plus.yearlyPrice": "40 lei", "plus.yearlyDays": 360
                 }
                 """
             )
         )
 
         assertEquals(MandarinConfig(listOf(0, 1, 2), listOf(1, 1, 2)), merged.mandarin)
-        assertEquals(GiftConfig(weekStage = 1), merged.gift)
-        assertEquals(PlusConfig(price = "4 lei", days = 14), merged.plus)
+        assertEquals(AccessConfig(freeDays = 14), merged.access)
+        assertEquals(ReferralConfig(bonusDays = 0), merged.referral)
+        assertEquals(PlusConfig(price = "4 lei", days = 14, yearlyPrice = "40 lei", yearlyDays = 360), merged.plus)
     }
 
     @Test
@@ -158,13 +160,13 @@ class ConfigOverridesTest {
     }
 
     @Test
-    fun badGiftAndPlusValuesKeepTheBase() {
+    fun badAccessAndPlusValuesKeepTheBase() {
         val merged = ConfigOverrides.merge(
             base,
             overrides(
                 """
-                { "gift.weekStage": -1, "gift.weekDays": 0, "gift.monthDays": 0, "plus.price": " ",
-                  "plus.orgPricePerMember": 2, "plus.days": 0 }
+                { "access.freeDays": 0, "referral.bonusDays": -1, "plus.price": " ",
+                  "plus.orgPricePerMember": 2, "plus.days": 0, "plus.yearlyPrice": 30, "plus.yearlyDays": 0 }
                 """
             )
         )

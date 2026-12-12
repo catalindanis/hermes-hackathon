@@ -125,17 +125,15 @@ object ConfigOverrides {
             ),
             demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1)),
             mandarin = if (mandarin.isValid()) mandarin else base.mandarin,
-            gift = base.gift.copy(
-                weekStage = int("gift.weekStage", base.gift.weekStage, min = 0),
-                weekDays = int("gift.weekDays", base.gift.weekDays, min = 1),
-                monthStage = int("gift.monthStage", base.gift.monthStage, min = 0),
-                monthDays = int("gift.monthDays", base.gift.monthDays, min = 1)
-            ),
             plus = base.plus.copy(
                 price = text("plus.price", base.plus.price),
                 orgPricePerMember = text("plus.orgPricePerMember", base.plus.orgPricePerMember),
-                days = int("plus.days", base.plus.days, min = 1)
-            )
+                days = int("plus.days", base.plus.days, min = 1),
+                yearlyPrice = text("plus.yearlyPrice", base.plus.yearlyPrice),
+                yearlyDays = int("plus.yearlyDays", base.plus.yearlyDays, min = 1)
+            ),
+            access = base.access.copy(freeDays = int("access.freeDays", base.access.freeDays, min = 1)),
+            referral = base.referral.copy(bonusDays = int("referral.bonusDays", base.referral.bonusDays, min = 0))
         )
     }
 

@@ -23,24 +23,29 @@ class MandarinGrowthTest {
         val state = state(goodDays = 0, week = 1)
 
         assertEquals(0, state.stage)
-        assertEquals(4, state.goodDaysToNext)
+        assertEquals(3, state.goodDaysToNext)
         assertNull(state.nextStageWeek)
         assertFalse(state.grew)
         assertFalse(state.ripe)
     }
 
     @Test
+    fun theFirstWeekAlreadyAllowsStageOne() {
+        assertEquals(1, state(goodDays = 3, week = 1).stage)
+    }
+
+    @Test
     fun enoughGoodDaysStillWaitForTheWeek() {
         val state = state(goodDays = 20, week = 3)
 
-        assertEquals(1, state.stage)
+        assertEquals(3, state.stage)
         assertNull(state.goodDaysToNext)
         assertEquals(4, state.nextStageWeek)
     }
 
     @Test
     fun aLateWeekWithoutGoodDaysDoesNotGrow() {
-        val state = state(goodDays = 3, week = 8)
+        val state = state(goodDays = 2, week = 8)
 
         assertEquals(0, state.stage)
         assertEquals(1, state.goodDaysToNext)
@@ -52,7 +57,7 @@ class MandarinGrowthTest {
         val state = state(goodDays = 2, week = 5, stored = 2)
 
         assertEquals(2, state.stage)
-        assertEquals(16, state.goodDaysToNext)
+        assertEquals(11, state.goodDaysToNext)
         assertFalse(state.grew)
     }
 
@@ -63,10 +68,11 @@ class MandarinGrowthTest {
     }
 
     @Test
-    fun ripeOnlyFromWeekEight() {
-        assertFalse(state(goodDays = 50, week = 7).ripe)
+    fun ripeOnlyFromWeekFourWithTwentyGoodDays() {
+        assertFalse(state(goodDays = 50, week = 3).ripe)
+        assertFalse(state(goodDays = 19, week = 4).ripe)
 
-        val ripe = state(goodDays = 28, week = 8)
+        val ripe = state(goodDays = 20, week = 4)
 
         assertTrue(ripe.ripe)
         assertEquals(4, ripe.stage)

@@ -6,6 +6,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.unscroll.access.AccessGate
 import app.unscroll.config.ConfigLoader
 import app.unscroll.config.RemoteConfigCache
 import app.unscroll.data.local.LocalRepository
@@ -117,6 +118,9 @@ class AppContainer(val context: Context) {
             defaultTargets = baseConfig.targets.defaultPackages.toSet()
         )
     }
+
+    /** May the app work: free days, bonus days or Plus (ADR 0007). */
+    val accessGate: AccessGate by lazy { AccessGate(settingsStore, clock, wallClock, config.access) }
 
     val usageEventSource: UsageEventSource by lazy { AndroidUsageEventSource(context) }
 

@@ -24,8 +24,9 @@ data class AppConfig(
     val friends: FriendsConfig = FriendsConfig(),
     val demo: DemoConfig = DemoConfig(),
     val mandarin: MandarinConfig = MandarinConfig(),
-    val gift: GiftConfig = GiftConfig(),
-    val plus: PlusConfig = PlusConfig()
+    val plus: PlusConfig = PlusConfig(),
+    val access: AccessConfig = AccessConfig(),
+    val referral: ReferralConfig = ReferralConfig()
 )
 
 data class TargetsConfig(
@@ -100,12 +101,24 @@ data class DemoConfig(val timeScale: Int = 60)
  * `stageMinWeek[i]`. Both lists have one entry per stage, start at 0 good days and week 1, and never go down.
  */
 data class MandarinConfig(
-    val stageGoodDays: List<Int> = listOf(0, 4, 10, 18, 28),
-    val stageMinWeek: List<Int> = listOf(1, 2, 4, 6, 8)
+    val stageGoodDays: List<Int> = listOf(0, 3, 7, 13, 20),
+    val stageMinWeek: List<Int> = listOf(1, 1, 2, 3, 4)
 )
 
-/** The mandarin stage that unlocks each gift, and how many days of Plus it gives. */
-data class GiftConfig(val weekStage: Int = 2, val weekDays: Int = 7, val monthStage: Int = 4, val monthDays: Int = 30)
+/**
+ * Prices are only shown (no payment is taken). [price] is per month, [yearlyPrice] per year and [orgPricePerMember]
+ * per user per year; [days] and [yearlyDays] are what one demo purchase gives.
+ */
+data class PlusConfig(
+    val price: String = "€3.99",
+    val orgPricePerMember: String = "€2.00",
+    val days: Int = 30,
+    val yearlyPrice: String = "€29.99",
+    val yearlyDays: Int = 365
+)
 
-/** Prices are only shown (no payment is taken); [days] is what one demo purchase gives. */
-data class PlusConfig(val price: String = "€3.99", val orgPricePerMember: String = "€2.00", val days: Int = 30)
+/** [freeDays]: how long the app works without Plus, counted from the install date (ADR 0007). */
+data class AccessConfig(val freeDays: Int = 28)
+
+/** [bonusDays]: what one qualified friend earns. The server keeps its own copy. */
+data class ReferralConfig(val bonusDays: Int = 7)

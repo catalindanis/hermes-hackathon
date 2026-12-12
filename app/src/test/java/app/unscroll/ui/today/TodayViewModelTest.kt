@@ -298,8 +298,8 @@ class TodayViewModelTest {
     }
 
     /** Installed in [week], with three heavy days before that and then [good] lighter days. */
-    private fun mandarinHistory(week: Int, good: Int) {
-        val installDate = today.minusWeeks(week - 1L)
+    private fun mandarinHistory(week: Int, good: Int, installDaysAgo: Long = 7L * (week - 1)) {
+        val installDate = today.minusDays(installDaysAgo)
         settings.value = settings.value.copy(installDate = installDate)
         repository.sessions.value = (1L..3L).map { session(installDate.minusDays(it), minutes = 120) } +
             (0 until good).map { session(installDate.plusDays(it.toLong()), minutes = 60L - it) }
@@ -314,19 +314,20 @@ class TodayViewModelTest {
 
         assertEquals(12, mandarin.goodDays)
         assertEquals(2, mandarin.stage)
-        assertEquals(6, mandarin.goodDaysToNext)
+        assertEquals(1, mandarin.goodDaysToNext)
         assertNull(mandarin.nextStageWeek)
     }
 
     @Test
     fun saysWhenOnlyThePlanWeekHoldsTheMandarinBack() = runTest {
-        mandarinHistory(week = 3, good = 12)
+        // The last day of week 2 already has the 13 good days that stage 3 asks for.
+        mandarinHistory(week = 2, good = 13, installDaysAgo = 13)
 
         val mandarin = viewModel().uiState.value.mandarin!!
 
-        assertEquals(1, mandarin.stage)
+        assertEquals(2, mandarin.stage)
         assertNull(mandarin.goodDaysToNext)
-        assertEquals(4, mandarin.nextStageWeek)
+        assertEquals(3, mandarin.nextStageWeek)
     }
 
     @Test
@@ -338,7 +339,7 @@ class TodayViewModelTest {
 
         assertEquals(3, mandarin.stage)
         assertFalse(mandarin.grew)
-        assertEquals(26, mandarin.goodDaysToNext)
+        assertEquals(18, mandarin.goodDaysToNext)
     }
 
     @Test
