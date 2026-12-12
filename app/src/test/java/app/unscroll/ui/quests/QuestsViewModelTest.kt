@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,9 @@ private class FakeQuestsData : QuestsData {
     val progress = MutableStateFlow(emptyMap<Pair<String, LocalDate>, Int>())
     var failWrites = false
 
+    /** Holds back writes of done suggestions until completed, like a slow database. */
+    var writeGate: CompletableDeferred<Unit>? = null
+
     override fun observeDone(from: Instant, to: Instant) = done.map { all ->
         all.filter { it.at >= from && it.at < to }
     }
@@ -56,6 +60,7 @@ private class FakeQuestsData : QuestsData {
 
     override suspend fun recordDone(done: SuggestionDone) {
         check(!failWrites) { "disk full" }
+        writeGate?.await()
         this.done.update { it + done }
     }
 }
@@ -156,6 +161,19 @@ class QuestsViewModelTest {
         assertTrue(viewModel.suggestion("water").doneToday)
         assertFalse(viewModel.suggestion("walk").doneToday)
         assertEquals(1, viewModel.counts()["water"])
+    }
+
+    @Test
+    fun aSecondTapWhileTheFirstIsSavingRecordsNothing() = runTest {
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        data.writeGate = gate
+
+        viewModel.markDone("water")
+        viewModel.markDone("water")
+        gate.complete(Unit)
+
+        assertEquals(1, data.done.value.size)
     }
 
     @Test
