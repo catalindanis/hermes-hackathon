@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warm, muted taupe. Its strength comes from the window alpha in OverlayManager. -->
+    <color name="overlay_test_tint">#FF8C7B6B</color>
+</resources>

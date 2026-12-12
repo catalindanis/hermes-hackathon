@@ -24,4 +24,9 @@
     <string name="experiment_plan_an_activity">Plan one small activity for your busiest day.</string>
     <string name="experiment_hobby_time">You have some extra time. Use a few minutes of it for your hobby.</string>
     <string name="experiment_note_what_helped">Write down one thing that helped you this week.</string>
+
+    <!-- Usage monitor foreground notification. -->
+    <string name="monitor_channel_name">Usage awareness</string>
+    <string name="monitor_notification_title">Unscroll is on</string>
+    <string name="monitor_notification_text">Your usage stays on this phone.</string>
 </resources>
