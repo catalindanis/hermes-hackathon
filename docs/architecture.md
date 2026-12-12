@@ -18,7 +18,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
 > `FriendsListener`) exist.
-> Everything else here is the planned design.
+> Everything else here is the planned design, including the "grow, harvest, gift" extension (Clemi the
+> mandarin, Plus and gift codes): see "Grow, harvest, gift (planned)" and ADR 0006.
 
 ## Overview
 
@@ -56,9 +57,11 @@ flowchart LR
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `unscroll://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
+| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot (being renamed to `Clemi`), `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
+| Mandarin (planned) | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; `GiftRules` says which gifts that stage unlocks. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
+| Plus and gifts (planned) | `PlusRepository` (the "has Plus" contract), the plans screen with a demo-only button, and creating, sharing and redeeming gift codes. No real payment. | `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/gifts/` |
 
 **Brand.** The product is Clemio; the `applicationId`, packages, the `unscroll://` scheme and `unscroll.db` keep
 the working name, so installs, data and invite links carry over. The logo sources are in `design/brand/`. The
@@ -75,6 +78,7 @@ the welcome logo (`ic_logo_horizontal`) in `res/drawable/` are drawn from those 
 | Prompts, suggestions, quests | Edit `assets/catalog/*.json` (stable `id`s; text goes through string resources where it's shown) |
 | A feed message type | Add a `feed_events.type` value (trigger or RPC) and a renderer entry in `ui/feed/FeedRenderers.kt` (template string) |
 | An insight rule | Implement `InsightRule` in `engine/insights/` and register it |
+| A mandarin stage or a gift kind (planned) | Change the arrays `mandarin.stageGoodDays` / `mandarin.stageMinWeek` (same length) and draw the stage in `Clemi`; a gift kind is a `GiftKind` entry, `gift.<kind>Stage` and `gift.<kind>Days` in config, and a value in the `gift_codes.kind` check |
 | Co-focus rooms (future) | A new `presence` table plus a Realtime channel, and a new intervention "a friend is also taking a break" |
 
 ## Engine contracts (shared by tracks A, B, C, D)
@@ -344,6 +348,70 @@ evening before.
   the engine's `Int`) and rebuilds `recent` from `InterventionShow`, oldest first; each `CardOutcome` calls `reward`
   and upserts that arm. Writes run in a scope that logs failures and never throws.
 
+## Grow, harvest, gift (planned)
+The plan PR for this extension is `docs/mandarin-plus-plan`. Read [ADR 0006](decisions/0006-plus-entitlements-and-gift-codes.md) first.
+
+**Clemi the mandarin.** The mascot `Mugur` (`ui/components/Mugur.kt`, `MugurMood`) is renamed to `Clemi`
+(`ui/components/Clemi.kt`, `ClemiMood`). It's a code-only rename with the same look, done first. The growth stages
+are drawn in the same file from the same 64 × 64 viewbox. Stage 0 is small, green and sad, and stage 4 is today's
+amber Clemi, big and happy.
+
+**Engine contract** (`engine/mandarin/`, pure, no Android):
+```kotlin
+data class MandarinState(
+    val stage: Int,               // 0..lastStage, already max(stored, computed)
+    val goodDays: Int,            // good days since install, today excluded
+    val goodDaysToNext: Int?,     // null when ripe or when the plan week is what holds it back
+    val nextStageWeek: Int?,      // the plan week that allows the next stage, when that's what holds it back
+    val grew: Boolean,            // computed stage > storedMaxStage: play the animation, then save
+) { val ripe: Boolean }
+object MandarinGrowth {
+    fun state(goodDays: Int, planWeek: Int, storedMaxStage: Int, c: MandarinConfig): MandarinState
+}
+enum class GiftKind { WEEK, MONTH }   // server value: lowercase name
+object GiftRules { fun unlocked(stage: Int, c: GiftConfig): Set<GiftKind>; fun days(kind: GiftKind, c: GiftConfig): Int }
+```
+- Computed stage = `min(the highest i with goodDays ≥ stageGoodDays[i], the highest i with planWeek ≥ stageMinWeek[i])`.
+  Good days use `ForgivingProgress.goodDays(days, targets, installDate, today)`, so the rule matches "good days this
+  month". Days without data don't count.
+- **It never shrinks:** `SettingsStore.mandarinMaxStage` (DataStore) holds the highest stage shown. The UI shows
+  `max(stored, computed)` and, when `grew`, plays a short scale-and-leaf animation (none with reduce motion) and then
+  saves the new max. In demo mode, a week jump resets the demo's value; turning demo mode off restores the real one
+  (like the install date).
+- The Today screen gets a mandarin card: the stage, "N more good days to the next stage" or "The next stage opens in
+  week N", and, when ripe, **Harvest** (opens Gifts) and a link to Plus.
+
+**"Has Plus" contract** (`data/remote/PlusRepository.kt`, `data/remote/model/Plus.kt`). It's defined before the screens
+that use it, so they can build against `FakePlusRepository` in tests:
+```kotlin
+enum class PlusSource { DEMO, GIFT }
+data class PlusStatus(val active: Boolean, val until: Instant?, val source: PlusSource?) { companion object { val FREE } }
+data class GiftCode(val code: String, val kind: GiftKind, val days: Int, val redeemed: Boolean)
+interface PlusRepository {
+    val status: StateFlow<PlusStatus>                      // FREE offline, without Supabase, or before the first refresh
+    suspend fun refresh(): Result<PlusStatus>
+    suspend fun demoSubscribe(planId: String): Result<PlusStatus>     // "plus" | "organisation"
+    suspend fun createGift(kind: GiftKind): Result<GiftCode>          // the same code on a second call
+    suspend fun redeemGift(code: String): Result<PlusStatus>
+    suspend fun myGifts(): Result<List<GiftCode>>
+}
+```
+- `active` is `until > clock.now()`. **No existing feature may check `active`** until the Free vs Plus issue is
+  decided. The Plus screen shows its Free vs Plus list as a placeholder.
+- Errors are `RemoteError` with new codes: `invalid_kind`, `invalid_plan`, `already_redeemed`, `own_code` (and
+  `invalid_code`, which already exists).
+
+**Screens and routes** (added to `Routes` by the contract issue): `plus` (plans and prices from config, one button
+**"Start Plus (demo, no payment)"**, the current status, and "Have a gift code?"), `gifts` (unlocked gifts: create a code,
+then share it through the `ACTION_SEND` share sheet with the text and the link `unscroll://gift/{code}`), and
+`gift/{code}` (redeem, opened from the link through a new intent filter, or with a code typed in). There are no card,
+billing or payment fields anywhere.
+
+**Demo week jump.** In the demo section of Settings, chips **Week 1 / 4 / 8** call `DemoController.jumpToWeek(n)`. It
+sets the demo install date to `today - 7 × (n - 1)`, clears the history and seeds `n - 1` weeks of history. The older
+weeks are mostly good days, and the last 7 days are exactly today's seed, so demo steps 1–5 look the same. It also
+resets the demo's mandarin max stage. The default seeded week stays at week 3, as before.
+
 ## Data model
 
 ### Local (Room, never leaves the device)
@@ -352,7 +420,8 @@ evening before.
 `BanditArm(interventionId, variantId, alpha, beta)`, `SuggestionDone(id, suggestionId, at)`,
 `QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
 `DataStore` holds the install date, target packages, chosen hobby, demo mode (with its start time and the real
-install date), the user's overrides of config values and the experiment being tried this week.
+install date), the user's overrides of config values and the experiment being tried this week, and (planned) the
+mandarin's highest stage reached, `mandarinMaxStage`, with a separate demo value.
 
 - Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
   `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis
@@ -390,6 +459,10 @@ weekly_gains(group_id, user_id, week_start date, half_hours int, pk(...))  -- no
 feed_events(id bigserial, group_id, type text, actor_id uuid null, payload jsonb, created_at)
 reactions(event_id, user_id, kind text check in ('clap','fire','strong'), pk(event_id, user_id, kind))
 encouragements(id bigserial, group_id, from_user, to_user, template_key text, created_at)
+-- planned, 0005_plus_gifts.sql (ADR 0006)
+plus_entitlements(user_id uuid pk = auth.uid, plus_until timestamptz, source text check in ('demo','gift'), updated_at)
+gift_codes(code text pk, kind text check in ('week','month'), days int, created_by uuid, created_at,
+           redeemed_by uuid null, redeemed_at timestamptz null, unique(created_by, kind))
 ```
 **`success_rule` values:**
 - `all_members_same_day`: a day counts when every member met the goal that day. This is the
@@ -416,6 +489,9 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 - `start_goal` overrides only a template's numeric params, so no free text or app name chosen by a user
   reaches the group.
 - A missed day never creates a feed event.
+- (planned) `plus_entitlements`: a user selects only their own row. `gift_codes`: the creator selects their own codes,
+  and a redeemer sees nothing but the RPC result. Clients write neither table directly; only the RPCs below do.
+  Neither table holds usage, good days or a stage, but creating a gift kind implies the unlock (ADR 0006).
 - When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
   group…".
 
@@ -433,6 +509,11 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 | `post_weekly_recap(group_id, week_start)` | RPC → `boolean`, idempotent | Writes `weekly_recap {weekStart, hoursGained}` (half-hours / 2, e.g. 4.5) once per group and week, but only once the week is over (`week_start + 7 <=` server date) and at least `recap.minMembers` members submitted, so the first phone can't post its own gain as the group's. Returns false until then, true once the recap exists. Any member's app calls it on Monday after submitting. |
 | Feed | select `feed_events` + `reactions` | Realtime INSERT on `feed_events` filtered by `group_id`, and INSERT on `reactions` with no filter (it has no `group_id`; RLS limits it to your groups). Don't subscribe to reaction DELETEs: Realtime doesn't apply RLS to them. |
 | Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
+| `my_plus()` (planned) | RPC → `{plus_until, source} \| null` | The caller's own row. |
+| `demo_subscribe(plan_id)` (planned) | RPC → `plus_until` | **No payment.** `plan_id` is `plus` or `organisation` (in the demo both give the caller Plus; organisation seats are not built). It sets `plus_until = greatest(now(), plus_until) + days`, with the days from `app_config` `plus.days` (default 30), and `source = 'demo'`. Raises `invalid_plan`. |
+| `create_gift_code(kind)` (planned) | RPC → `{code, kind, days}` | `kind` is `week` or `month`. One code per user and kind: a second call returns the same code. Same alphabet and length as invite codes. The days come from `app_config` `gift.weekDays` / `gift.monthDays` (default 7 / 30). The unlock is checked on the phone (ADR 0006). Raises `invalid_kind`. |
+| `redeem_gift_code(code)` (planned) | RPC → `plus_until` | Case-insensitive, whitespace ignored. Locks the row (`for update`), so a code works once. Extends `plus_until` from `greatest(now(), plus_until)` and sets `source = 'gift'`. Raises `invalid_code`, `own_code`, `already_redeemed`. |
+| `my_gift_codes()` (planned) | RPC → rows | The caller's codes with `redeemed` (true/false) but not who redeemed them. |
 
 **Feed event types:** `member_joined`, `goal_started`, `goal_met`, `group_progress`,
 `goal_completed`, `weekly_recap`. The payload holds only template and goal keys, the day and counts (goal
@@ -440,7 +521,8 @@ events always carry `goalId` and `templateId`). The app renders text from the st
 
 **RPC errors:** raised with SQLSTATE `P0001` and a stable code as the message (`not_authenticated`,
 `invalid_name`, `invalid_emoji`, `invalid_code`, `group_full`, `not_member`, `invalid_template`, `invalid_params`,
-`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`), which PostgREST
+`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`, and, planned,
+`invalid_plan`, `invalid_kind`, `own_code`, `already_redeemed`), which PostgREST
 passes to the app to map to a friendly string.
 
 **Dates:** `start_goal` uses the server's date (UTC) and late joiners are compared by `joined_at::date` (UTC),
@@ -596,7 +678,7 @@ class FeedRepository {
 ├── engine/                  # pure Kotlin/JVM module: no Android imports
 │   └── src/{main,test}/kotlin/app/unscroll/engine/
 │       ├── config/ model/ time/ friction/ plan/ zones/ bandit/ interventions/
-│       └── goals/ insights/ catalog/ quests/ progress/
+│       └── goals/ insights/ catalog/ quests/ progress/ mandarin/ (planned)
 ├── app/                     # Android application module (package app.unscroll)
 │   └── src/main/
 │       ├── java/app/unscroll/
@@ -604,6 +686,7 @@ class FeedRepository {
 │       │   ├── config/ sensing/ overlay/ sync/ notifications/ demo/
 │       │   ├── data/local/ data/remote/
 │       │   └── ui/{theme,nav,components,onboarding,today,quests,reflection,groups,feed,settings}/
+│       │       └── planned: ui/{mandarin,plus,gifts}/
 │       ├── assets/config/defaults.json
 │       └── assets/catalog/{prompts,suggestions,quests,categories,insights}.json
 └── supabase/
@@ -639,6 +722,16 @@ class FeedRepository {
   "demo.timeScale": 60
 }
 ```
+Planned keys (added by the first issue of the extension; prices set by the team, per month: Plus €3.99, Organisation €2 per member):
+```json
+{
+  "mandarin.stageGoodDays": [0, 4, 10, 18, 28], "mandarin.stageMinWeek": [1, 2, 4, 6, 8],
+  "gift.weekStage": 2, "gift.weekDays": 7, "gift.monthStage": 4, "gift.monthDays": 30,
+  "plus.price": "€3.99", "plus.orgPricePerMember": "€2.00", "plus.days": 30
+}
+```
+The server reads `gift.*Days` and `plus.days` from `app_config` (with the same defaults), so seed them there too if
+you change them.
 
 ## Configuration & env vars
 **Config layers (#30).** `defaults.json` < cached `app_config` < the user's overrides (`SettingsStore`).
