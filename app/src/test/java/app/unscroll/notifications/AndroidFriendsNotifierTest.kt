@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.unscroll.data.remote.model.FriendNotice
 import app.unscroll.data.remote.model.ReactionKind
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Before
@@ -55,9 +56,11 @@ class AndroidFriendsNotifierTest {
         val notifier = AndroidFriendsNotifier(app)
 
         notifier.show(FriendNotice.Reacted(3, group, ReactionKind.FIRE))
-        notifier.show(FriendNotice.Reacted(3, group, ReactionKind.FIRE))
+        val first = shadowOf(manager).allNotifications.single().extras.getString(Notification.EXTRA_TEXT)
+        notifier.show(FriendNotice.Reacted(3, group, ReactionKind.entries.first { it != ReactionKind.FIRE }))
 
         val notification = shadowOf(manager).allNotifications.single()
+        assertNotEquals(first, notification.extras.getString(Notification.EXTRA_TEXT))
         assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
     }
 }
