@@ -149,6 +149,7 @@
     <string name="demo_enable">Turn on demo mode</string>
     <string name="demo_reseed">Load sample data again</string>
     <string name="demo_disable">Turn off demo mode</string>
+    <string name="demo_week">Week %1$d</string>
     <string name="demo_failed">Something did not work. Please try again.</string>
     <string name="demo_group_body">Creates the “Night Owls” group and its curfew goal on the server, or finds them.</string>
     <string name="demo_group">Set up Night Owls</string>
@@ -378,4 +379,11 @@
     <string name="settings_privacy_local">Never leaves your phone: which apps you use, when and for how long, how often you open them, your ratings, your hobby and what you try.</string>
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
     <string name="settings_privacy_plus">If you use Plus or gifts, these are sent too: your Plus end date and how you got it (demo or gift), the gift codes you create (which shows you reached that stage of the mandarin), and who used whose gift code.</string>
+
+    <!-- Placeholders until the Plus and gift screens land (#79, #80). -->
+    <string name="plus_title">Clemio Plus</string>
+    <string name="gifts_title">Gifts</string>
+    <string name="gift_redeem_title">Redeem a gift</string>
+    <string name="placeholder_coming_soon">Coming soon.</string>
+    <string name="gift_redeem_code">Code: %1$s</string>
 </resources>

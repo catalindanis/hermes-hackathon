@@ -10,6 +10,14 @@ class RoutesTest {
         assertEquals("join/ABC123", Routes.join("ABC123"))
         assertEquals("group/42/goal", Routes.groupGoal("42"))
         assertEquals("groups/start", Routes.GROUP_START)
+        assertEquals("gift/ABC123", Routes.gift("ABC123"))
+    }
+
+    @Test
+    fun plusAndGiftRoutesHaveTheirPaths() {
+        assertEquals("plus", Routes.PLUS)
+        assertEquals("gifts", Routes.GIFTS)
+        assertEquals("gift/{code}", Routes.GIFT)
     }
 
     @Test
@@ -18,6 +26,12 @@ class RoutesTest {
         assertEquals("clemio://group/{id}", Routes.GROUP_DEEP_LINK)
         assertEquals("clemio://join/ABC234", Routes.joinLink("ABC234"))
         assertEquals("clemio://group/42", Routes.groupDeepLink("42"))
+    }
+
+    @Test
+    fun giftLinksUseTheClemioScheme() {
+        assertEquals("clemio://gift/{code}", Routes.GIFT_DEEP_LINK)
+        assertEquals("clemio://gift/ABC234", Routes.giftLink("ABC234"))
     }
 
     @Test

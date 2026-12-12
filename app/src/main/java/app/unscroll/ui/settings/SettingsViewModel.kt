@@ -99,6 +99,8 @@ class SettingsViewModel(
     private val baseConfig: AppConfig,
     private val enableDemo: suspend () -> Unit,
     private val disableDemo: suspend () -> Unit,
+    /** Reloads the demo with the plan in the given week. */
+    private val jumpToDemoWeek: suspend (Int) -> Unit,
     /** Sends today's goal results now (#21), as the daily job would after midnight. */
     private val evaluateToday: suspend () -> SyncReport,
     /** Creates or finds the demo's group and goal. A failure carries a [RemoteError]. */
@@ -160,6 +162,8 @@ class SettingsViewModel(
     fun onEnableDemo() = runDemoAction(enableDemo)
 
     fun onDisableDemo() = runDemoAction(disableDemo)
+
+    fun onJumpToWeek(week: Int) = runDemoAction { jumpToDemoWeek(week) }
 
     /** Evaluates the group goals for today and sends the answers now, so the demo doesn't wait for midnight. */
     fun onEvaluateToday() = runDemoAction {

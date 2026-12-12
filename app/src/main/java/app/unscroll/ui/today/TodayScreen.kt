@@ -36,9 +36,9 @@ import androidx.compose.ui.unit.dp
 import app.unscroll.R
 import app.unscroll.engine.progress.TrendDirection
 import app.unscroll.ui.components.CircleIconButton
+import app.unscroll.ui.components.Clemi
+import app.unscroll.ui.components.ClemiMood
 import app.unscroll.ui.components.LoadingScreen
-import app.unscroll.ui.components.Mugur
-import app.unscroll.ui.components.MugurMood
 import app.unscroll.ui.components.ScreenTitle
 import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.SegmentBar
@@ -235,7 +235,7 @@ private fun Stat(number: String, label: Int, modifier: Modifier) {
 private fun InsightRow(onClick: () -> Unit) {
     UnscrollCard(color = UnscrollColors.AmberSoft, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Mugur(MugurMood.WOW, size = 48.dp)
+            Clemi(ClemiMood.WOW, size = 48.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SectionLabel(stringResource(R.string.today_insight), color = UnscrollColors.AmberText)
                 Text(stringResource(R.string.today_insight_open), style = MaterialTheme.typography.titleSmall)

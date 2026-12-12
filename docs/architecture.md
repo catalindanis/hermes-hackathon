@@ -58,7 +58,7 @@ flowchart LR
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below), and `PlusRepository` the Plus and gift RPCs (see "Grow, harvest, gift"). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `clemio://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot (being renamed to `Clemi`), `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
+| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Clemi` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in, and `clemio://gift/{code}` opens the gift redeem screen (a placeholder for now, like `plus` and `gifts`). `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 | Mandarin (planned) | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; `GiftRules` says which gifts that stage unlocks. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
@@ -353,8 +353,8 @@ evening before.
 ## Grow, harvest, gift (planned)
 The plan PR for this extension is `docs/mandarin-plus-plan`. Read [ADR 0006](decisions/0006-plus-entitlements-and-gift-codes.md) first.
 
-**Clemi the mandarin.** The mascot `Mugur` (`ui/components/Mugur.kt`, `MugurMood`) is renamed to `Clemi`
-(`ui/components/Clemi.kt`, `ClemiMood`). It's a code-only rename with the same look, done first. The growth stages
+**Clemi the mandarin.** The mascot is `Clemi` (`ui/components/Clemi.kt`, `ClemiMood`), renamed from `Mugur` with
+the same look (#75). The growth stages
 are drawn in the same file from the same 64 × 64 viewbox. Stage 0 is small, green and sad, and stage 4 is today's
 amber Clemi, big and happy.
 
@@ -419,16 +419,19 @@ interface PlusRepository {
   `redeemGift` turns it into `GIFT_NOT_FOUND` with its own text. Each has an `error_remote_*` string. `error_remote_offline`
   still says "Groups are not available": a Plus screen should show its own text for `OFFLINE`.
 
-**Screens and routes** (added to `Routes` by the contract issue): `plus` (plans and prices from config, one button
+**Screens and routes** (in `Routes` since #75, with placeholder screens in `ui/plus/` and `ui/gifts/`): `plus` (plans and prices from config, one button
 **"Start Plus (demo, no payment)"**, the current status, and "Have a gift code?"), `gifts` (unlocked gifts: create a code,
 then share it through the `ACTION_SEND` share sheet with the text and the link `clemio://gift/{code}`, built from `Routes.SCHEME`), and
 `gift/{code}` (redeem, opened from the link through a new intent filter, or with a code typed in). There are no card,
 billing or payment fields anywhere.
 
-**Demo week jump.** In the demo section of Settings, chips **Week 1 / 4 / 8** call `DemoController.jumpToWeek(n)`. It
-sets the demo install date to `today - 7 × (n - 1)`, clears the history and seeds `n - 1` weeks of history. The older
-weeks are mostly good days, and the last 7 days are exactly today's seed, so demo steps 1–5 look the same. It also
-resets the demo's mandarin max stage. The default seeded week stays at week 3, as before.
+**Demo week jump (#81).** In the demo section of Settings, with demo mode on, the buttons **Week 1 / 4 / 8** call
+`DemoController.jumpToWeek(n)`. It sets the demo install date to `today - 7 × (n - 1)`, clears the history and seeds
+`n - 1` weeks, so week 1 has no history. The last 7 days are always the usual `DemoSeeder` week. Older days repeat it
+by weekday with 2 extra minutes per day further back, split over the morning and afternoon, so most are good days, the
+evening stays the danger zone and the Today screen shows a downward trend. The jump goes through
+`SettingsStore.startDemo`, which is where the demo's mandarin max stage is reset (#78). "Load sample data again" goes
+back to week 3.
 
 ## Data model
 
@@ -708,7 +711,8 @@ class FeedRepository {
 │       │   ├── config/ sensing/ overlay/ sync/ notifications/ demo/
 │       │   ├── data/local/ data/remote/
 │       │   └── ui/{theme,nav,components,onboarding,today,quests,reflection,groups,feed,settings}/
-│       │       └── planned: ui/{mandarin,plus,gifts}/
+│       │       ├── plus/ gifts/                  # placeholders until #79 / #80
+│       │       └── planned: ui/mandarin/
 │       ├── assets/config/defaults.json
 │       └── assets/catalog/{prompts,suggestions,quests,categories,insights}.json
 └── supabase/
@@ -822,7 +826,7 @@ not read by the build. Never commit real values.
   `SUPABASE_URL` runs with no notifications and no crash.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
-  the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**
+  the phone and sets the plan to week 3 (the **Week 1 / 4 / 8** buttons jump to another week). One demo day is 24 real minutes, so tap **Load sample data again**
   right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
   two demo days.
 - Goal sync check (#21): with Supabase configured and a group goal running, turn on demo mode, tap **Evaluate today now**

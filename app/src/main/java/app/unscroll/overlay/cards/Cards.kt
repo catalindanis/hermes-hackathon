@@ -47,9 +47,9 @@ import app.unscroll.R
 import app.unscroll.data.local.model.InterventionRating
 import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.ui.components.CircleIconButton
+import app.unscroll.ui.components.Clemi
+import app.unscroll.ui.components.ClemiMood
 import app.unscroll.ui.components.IconBadge
-import app.unscroll.ui.components.Mugur
-import app.unscroll.ui.components.MugurMood
 import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.SecondaryButton
 import app.unscroll.ui.components.SelectableTile
@@ -186,14 +186,14 @@ fun WindDownCard(state: CardUiState, prompt: String, actions: CardActions) {
 
 @Composable
 fun StoppingPointCard(state: CardUiState, prompt: String, actions: CardActions) {
-    BottomSheet(MugurMood.CALM, prompt, state.rating, actions) {
+    BottomSheet(ClemiMood.CALM, prompt, state.rating, actions) {
         PrimaryButton(stringResource(R.string.card_stop_ok), actions.onClose)
     }
 }
 
 @Composable
 fun SoftLandingCard(state: CardUiState, prompt: String, actions: CardActions) {
-    BottomSheet(MugurMood.SMILE, prompt, state.rating, actions) {
+    BottomSheet(ClemiMood.SMILE, prompt, state.rating, actions) {
         PrimaryButton(stringResource(R.string.card_landing_accept), actions.onAccept)
         SecondaryButton(
             stringResource(R.string.card_landing_not_now),
@@ -206,7 +206,7 @@ fun SoftLandingCard(state: CardUiState, prompt: String, actions: CardActions) {
 /** The cream sheet with a handle, the mascot, the prompt, the buttons and "Did this card help?". */
 @Composable
 private fun BottomSheet(
-    mood: MugurMood,
+    mood: ClemiMood,
     prompt: String,
     rating: InterventionRating?,
     actions: CardActions,
@@ -227,7 +227,7 @@ private fun BottomSheet(
         ) {
             Box(Modifier.width(40.dp).height(5.dp).background(UnscrollColors.Outline, CircleShape))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Mugur(mood, size = 64.dp)
+                Clemi(mood, size = 64.dp)
                 Text(prompt, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                 CircleIconButton(
                     UnscrollIcons.Close,
@@ -350,7 +350,7 @@ private fun Breath(reduceMotion: Boolean, size: Dp) {
     Box(Modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Blob(size, UnscrollColors.AmberPale, scale)
         Blob(SmallBlob * shrink, UnscrollColors.AmberBright, scale)
-        Mugur(MugurMood.CALM, size = 96.dp * shrink)
+        Clemi(ClemiMood.CALM, size = 96.dp * shrink)
     }
 }
 

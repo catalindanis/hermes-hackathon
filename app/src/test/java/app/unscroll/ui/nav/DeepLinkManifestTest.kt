@@ -10,18 +10,25 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** The links the app shares must open it: each needs an intent filter in AndroidManifest.xml. */
 @RunWith(RobolectricTestRunner::class)
 class DeepLinkManifestTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun anInviteLinkOpensTheApp() {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Routes.joinLink("ABC234")))
+    fun inviteLinksOpenTheApp() {
+        assertEquals(MainActivity::class.java.name, activityFor(Routes.joinLink("ABC234")))
+    }
+
+    @Test
+    fun giftLinksOpenTheApp() {
+        assertEquals(MainActivity::class.java.name, activityFor(Routes.giftLink("ABC234")))
+    }
+
+    private fun activityFor(link: String): String? {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
             .addCategory(Intent.CATEGORY_BROWSABLE)
             .setPackage(context.packageName)
-
-        val activities = context.packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.name }
-
-        assertEquals(listOf(MainActivity::class.java.name), activities)
+        return context.packageManager.queryIntentActivities(intent, 0).singleOrNull()?.activityInfo?.name
     }
 }

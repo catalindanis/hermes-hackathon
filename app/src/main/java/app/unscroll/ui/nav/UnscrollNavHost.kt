@@ -35,6 +35,8 @@ import app.unscroll.data.remote.model.Group
 import app.unscroll.ui.components.LoadingScreen
 import app.unscroll.ui.feed.FeedViewModel
 import app.unscroll.ui.feed.feedViewModelFactory
+import app.unscroll.ui.gifts.GiftRedeemScreen
+import app.unscroll.ui.gifts.GiftsScreen
 import app.unscroll.ui.groups.EntryMode
 import app.unscroll.ui.groups.ErrorMessage
 import app.unscroll.ui.groups.GroupDetailViewModel
@@ -48,6 +50,7 @@ import app.unscroll.ui.groups.GroupsViewModel
 import app.unscroll.ui.groups.groupDetailViewModelFactory
 import app.unscroll.ui.groups.groupEntryViewModelFactory
 import app.unscroll.ui.groups.groupsViewModelFactory
+import app.unscroll.ui.plus.PlusScreen
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
 import app.unscroll.ui.quests.questsViewModelFactory
@@ -154,6 +157,7 @@ fun UnscrollNavHost(
                     versionName = BuildConfig.VERSION_NAME,
                     onVersionTap = viewModel::onVersionTap,
                     onEnableDemo = viewModel::onEnableDemo,
+                    onJumpToWeek = viewModel::onJumpToWeek,
                     onDisableDemo = viewModel::onDisableDemo,
                     onEvaluateToday = viewModel::onEvaluateToday,
                     onSetUpDemoGroup = viewModel::onSetUpDemoGroup
@@ -191,6 +195,21 @@ fun UnscrollNavHost(
                     container,
                     code,
                     onEntered = navController::replaceWithGroup,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Routes.PLUS) {
+                PlusScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.GIFTS) {
+                GiftsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = Routes.GIFT,
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.GIFT_DEEP_LINK })
+            ) { entry ->
+                GiftRedeemScreen(
+                    code = entry.arguments?.getString(Routes.ARG_CODE).orEmpty(),
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -330,6 +349,9 @@ private fun settingsViewModelFactory(container: AppContainer) = viewModelFactory
             baseConfig = container.baseConfig,
             enableDemo = { container.appScope.async { container.demoController.enable() }.await() },
             disableDemo = { container.appScope.async { container.demoController.disable() }.await() },
+            jumpToDemoWeek = { week ->
+                container.appScope.async { container.demoController.jumpToWeek(week) }.await()
+            },
             evaluateToday = { container.appScope.async { container.goalEvaluator.run(includeToday = true) }.await() },
             setUpDemoGroup = { container.appScope.async { container.demoGroupSeeder.seed() }.await() },
             // Only the error type: a message could hold package names.

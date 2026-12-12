@@ -39,6 +39,8 @@ import app.unscroll.ui.components.UnscrollIcons
 import app.unscroll.ui.onboarding.appName
 import app.unscroll.ui.theme.UnscrollColors
 
+private val DEMO_WEEKS = listOf(1, 4, 8)
+
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
@@ -49,6 +51,7 @@ fun SettingsScreen(
     onVersionTap: () -> Unit,
     onEnableDemo: () -> Unit,
     onDisableDemo: () -> Unit,
+    onJumpToWeek: (Int) -> Unit,
     onEvaluateToday: () -> Unit,
     onSetUpDemoGroup: () -> Unit,
     modifier: Modifier = Modifier
@@ -85,7 +88,7 @@ fun SettingsScreen(
             PrivacyCard()
 
             if (uiState.showDemo) {
-                DemoCard(uiState, onEnableDemo, onDisableDemo, onEvaluateToday, onSetUpDemoGroup)
+                DemoCard(uiState, onEnableDemo, onDisableDemo, onJumpToWeek, onEvaluateToday, onSetUpDemoGroup)
             }
             Text(
                 stringResource(R.string.settings_version, versionName),
@@ -164,6 +167,7 @@ private fun DemoCard(
     uiState: SettingsUiState,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
+    onJumpToWeek: (Int) -> Unit,
     onEvaluateToday: () -> Unit,
     onSetUpDemoGroup: () -> Unit
 ) {
@@ -183,6 +187,7 @@ private fun DemoCard(
             contentColor = UnscrollColors.Ink
         )
         if (uiState.demoMode) {
+            WeekJump(onJumpToWeek, enabled = !uiState.busy)
             SecondaryButton(
                 stringResource(R.string.demo_disable),
                 onDisable,
@@ -232,6 +237,23 @@ private fun DemoCard(
             modifier = Modifier.fillMaxWidth()
         )
         uiState.evaluation?.let { StatusText(evaluationText(it), color = Color.White) }
+    }
+}
+
+/** Buttons that reload the demo in a chosen week of the plan. */
+@Composable
+private fun WeekJump(onJumpToWeek: (Int) -> Unit, enabled: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DEMO_WEEKS.forEach { week ->
+            SecondaryButton(
+                stringResource(R.string.demo_week, week),
+                { onJumpToWeek(week) },
+                enabled = enabled,
+                onDark = true,
+                height = 48.dp,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 

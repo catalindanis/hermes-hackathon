@@ -37,7 +37,7 @@ seeds 7 days of history, so every step shows within seconds.
    shows "Andrei kept the goal today" and "The group is at 4/7 days, 3 to go!". React with 👏 or
    tap **Encourage**, and the notification arrives live on the second device.
 6. **Grow, harvest, gift:** on Today, Clemi the mandarin is small, green and a bit sad at week 1. In
-   the demo controls, jump to week 4: it has grown ("2 more good days to the next stage") and the
+   the demo controls, jump to week 4: it has grown ("4 more good days to the next stage") and the
    first gift (a free week of Plus) is unlocked. Jump to week 8: it's big, orange and happy. Tap
    **Harvest**, create a gift code and share it. The second device redeems it ("You have Plus until
    …"), then joins the group with the usual invite. The Plus screen shows the plans and a
