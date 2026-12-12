@@ -16,8 +16,9 @@ import java.time.LocalTime
 /**
  * Writes believable weeks: the full days before today. The data is fixed, so every demo looks the same.
  * The last seven days are always the same. Older weeks repeat them with extra minutes during the day, more the
- * further back, so time goes down and most days are good ones. Evenings are heaviest, with the longest sessions after 18:00 on today's and tomorrow's weekday, so the
- * evening is a danger zone on the day of seeding and the next one. A demo day is short, so reseed right before
+ * further back, so time goes down and most days are good ones. Evenings are heaviest, with the longest sessions
+ * after 18:00 on today's and tomorrow's weekday, so the evening is a danger zone on the day of seeding and the next
+ * one. A demo day is short, so reseed right before
  * presenting.
  */
 class DemoSeeder(
@@ -110,7 +111,7 @@ class DemoSeeder(
 
         fun t(hour: Int, minute: Int = 0): LocalTime = LocalTime.of(hour, minute)
 
-        val EXTRA_TIMES = listOf(t(7), t(9), t(11), t(14), t(16))
+        val EXTRA_TIMES = listOf(t(7), t(9), t(11), t(14), t(15))
 
         val DAYS = listOf(
             Day(7, 52, 35, listOf(t(9, 15), t(16)), listOf(t(16, 2) to "water")),

@@ -10,9 +10,11 @@ import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.insights.Experiment
 import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.LongestScrollTimeRule
+import app.unscroll.engine.insights.MostOpenedDayRule
 import app.unscroll.engine.insights.WeekData
 import app.unscroll.engine.insights.WeeklyReflection
 import app.unscroll.engine.mandarin.MandarinGrowth
+import app.unscroll.engine.mandarin.MandarinState
 import app.unscroll.engine.model.DayUsage
 import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
@@ -74,7 +76,7 @@ class DemoControllerTest {
         repo.recordOpen(OpenEvent("real.app", realNow.minusSeconds(60), OpenOutcome.IGNORED))
 
     /** The stage the app would show now: good days since the install date, as the Today screen counts them. */
-    private suspend fun stage(): Int {
+    private suspend fun mandarin(): MandarinState {
         val install = checkNotNull(settings.settings.first().installDate)
         val dates = generateSequence(install.minusDays(7)) { it.plusDays(1) }.takeWhile { it < today }.toList()
         val days = dates.mapNotNull { date ->
@@ -83,7 +85,7 @@ class DemoControllerTest {
         val good = ForgivingProgress(config.progress, clock)
             .goodDays(days, config.targets.defaultPackages.toSet(), install, today)
             .count { it.value }
-        return MandarinGrowth.state(good, PlanSchedule.week(install, today), 0, config.mandarin).stage
+        return MandarinGrowth.state(good, PlanSchedule.week(install, today), 0, config.mandarin)
     }
 
     @Test
@@ -98,8 +100,16 @@ class DemoControllerTest {
             assertEquals(today.minusDays(7L * (week - 1)), install)
             val expectedDays = (1L..7L * (week - 1)).map { today.minusDays(it) }.toSet()
             assertEquals(expectedDays, sessions().map { it.start.atZone(zone).toLocalDate() }.toSet(), "week $week")
-            assertEquals(expectedStage, stage(), "week $week")
+            assertEquals(expectedStage, mandarin().stage, "week $week")
         }
+    }
+
+    /** The demo script (step 6 in the vision) reads this number out. */
+    @Test
+    fun weekFourIsFourGoodDaysFromTheNextStage() = runTest {
+        controller.jumpToWeek(4)
+
+        assertEquals(4, mandarin().goodDaysToNext)
     }
 
     @Test
@@ -131,7 +141,10 @@ class DemoControllerTest {
             .build(days, sessions(), opens(), config.targets.defaultPackages.toSet())
             .insights
 
-        assertTrue(insights.any { it.ruleId == LongestScrollTimeRule.ID }, "$insights")
+        assertEquals(
+            setOf(LongestScrollTimeRule.ID, MostOpenedDayRule.ID),
+            insights.map { it.ruleId }.toSet()
+        )
     }
 
     @Test
