@@ -9,54 +9,75 @@ import kotlinx.serialization.json.intOrNull
 
 /**
  * Lays flat, dotted config keys (the `defaults.json` and `app_config` format) over a base config.
- * Unknown keys are ignored. A value of the wrong type keeps the base value, so one bad remote row
- * cannot break the app.
+ * Unknown keys are ignored. A value of the wrong type or out of range keeps the base value, so one bad
+ * remote row cannot break the app. A pair that ends up inverted (fade start/end) keeps both base values.
  */
 object ConfigOverrides {
-    fun merge(base: AppConfig, overrides: Map<String, JsonElement>): AppConfig {
-        fun int(key: String, current: Int) = overrides[key].asInt() ?: current
+    private val FRACTION = 0.0..1.0
+    private val NOT_NEGATIVE = 0.0..Double.MAX_VALUE
 
-        fun double(key: String, current: Double) = overrides[key].asDouble() ?: current
+    fun merge(base: AppConfig, overrides: Map<String, JsonElement>): AppConfig {
+        fun int(key: String, current: Int, min: Int) = overrides[key].asInt()?.takeIf { it >= min } ?: current
+
+        fun fraction(key: String, current: Double) = overrides[key].asDouble()?.takeIf { it in FRACTION } ?: current
 
         val weights = overrides["friction.weights"] as? JsonObject
-        val pause = overrides["openPause.seconds"].asIntPair()
 
-        return AppConfig(
-            targets = TargetsConfig(
+        fun weight(name: String, current: Double) =
+            weights?.get(name).asDouble()?.takeIf { it in NOT_NEGATIVE } ?: current
+
+        val pause = overrides["openPause.seconds"].asIntPair()?.takeIf { it.first >= 0 && it.first <= it.second }
+        val fade = base.fade.copy(
+            startMinutes = int("fade.startMinutes", base.fade.startMinutes, min = 0),
+            endMinutes = int("fade.endMinutes", base.fade.endMinutes, min = 1),
+            maxAlpha = fraction("fade.maxAlpha", base.fade.maxAlpha)
+        )
+
+        // copy() rather than constructors: a field missing here then keeps the base value.
+        return base.copy(
+            targets = base.targets.copy(
                 defaultPackages = overrides["targets.defaultPackages"].asStringList() ?: base.targets.defaultPackages
             ),
-            session = SessionConfig(gapSeconds = int("session.gapSeconds", base.session.gapSeconds)),
-            friction = FrictionConfig(
+            session = base.session.copy(gapSeconds = int("session.gapSeconds", base.session.gapSeconds, min = 0)),
+            friction = base.friction.copy(
                 opensHalfLifeMinutes =
-                int("friction.opensHalfLifeMinutes", base.friction.opensHalfLifeMinutes),
-                weights = FrictionWeights(
-                    session = weights?.get("session").asDouble() ?: base.friction.weights.session,
-                    opens = weights?.get("opens").asDouble() ?: base.friction.weights.opens,
-                    dangerZone = weights?.get("dangerZone").asDouble() ?: base.friction.weights.dangerZone
+                int("friction.opensHalfLifeMinutes", base.friction.opensHalfLifeMinutes, min = 1),
+                weights = base.friction.weights.copy(
+                    session = weight("session", base.friction.weights.session),
+                    opens = weight("opens", base.friction.weights.opens),
+                    dangerZone = weight("dangerZone", base.friction.weights.dangerZone)
                 )
             ),
-            fade = FadeConfig(
-                startMinutes = int("fade.startMinutes", base.fade.startMinutes),
-                endMinutes = int("fade.endMinutes", base.fade.endMinutes),
-                maxAlpha = double("fade.maxAlpha", base.fade.maxAlpha)
+            fade = if (fade.startMinutes < fade.endMinutes) {
+                fade
+            } else {
+                fade.copy(startMinutes = base.fade.startMinutes, endMinutes = base.fade.endMinutes)
+            },
+            haptic = base.haptic.copy(
+                intervalMinutes = int("haptic.intervalMinutes", base.haptic.intervalMinutes, min = 1)
             ),
-            haptic = HapticConfig(intervalMinutes = int("haptic.intervalMinutes", base.haptic.intervalMinutes)),
-            openPause = OpenPauseConfig(
+            openPause = base.openPause.copy(
                 minSeconds = pause?.first ?: base.openPause.minSeconds,
                 maxSeconds = pause?.second ?: base.openPause.maxSeconds
             ),
-            stoppingPoint = StoppingPointConfig(minutes = int("stoppingPoint.minutes", base.stoppingPoint.minutes)),
-            windDown = WindDownConfig(leadMinutes = int("windDown.leadMinutes", base.windDown.leadMinutes)),
-            bandit = BanditConfig(noveltyWindow = int("bandit.noveltyWindow", base.bandit.noveltyWindow)),
-            plan = PlanConfig(
-                weeks = int("plan.weeks", base.plan.weeks),
-                observationDays = int("plan.observationDays", base.plan.observationDays),
-                rampStart = double("plan.rampStart", base.plan.rampStart)
+            stoppingPoint = base.stoppingPoint.copy(
+                minutes = int("stoppingPoint.minutes", base.stoppingPoint.minutes, min = 1)
             ),
-            group = GroupConfig(maxMembers = int("group.maxMembers", base.group.maxMembers)),
-            goals = GoalsConfig(maxActivePerGroup = int("goals.maxActivePerGroup", base.goals.maxActivePerGroup)),
-            recap = RecapConfig(minMembers = int("recap.minMembers", base.recap.minMembers)),
-            demo = DemoConfig(timeScale = int("demo.timeScale", base.demo.timeScale))
+            windDown = base.windDown.copy(
+                leadMinutes = int("windDown.leadMinutes", base.windDown.leadMinutes, min = 0)
+            ),
+            bandit = base.bandit.copy(noveltyWindow = int("bandit.noveltyWindow", base.bandit.noveltyWindow, min = 0)),
+            plan = base.plan.copy(
+                weeks = int("plan.weeks", base.plan.weeks, min = 1),
+                observationDays = int("plan.observationDays", base.plan.observationDays, min = 0),
+                rampStart = fraction("plan.rampStart", base.plan.rampStart)
+            ),
+            group = base.group.copy(maxMembers = int("group.maxMembers", base.group.maxMembers, min = 1)),
+            goals = base.goals.copy(
+                maxActivePerGroup = int("goals.maxActivePerGroup", base.goals.maxActivePerGroup, min = 0)
+            ),
+            recap = base.recap.copy(minMembers = int("recap.minMembers", base.recap.minMembers, min = 1)),
+            demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1))
         )
     }
 
@@ -65,7 +86,7 @@ object ConfigOverrides {
 
     private fun JsonElement?.asInt(): Int? = asNumber()?.intOrNull
 
-    private fun JsonElement?.asDouble(): Double? = asNumber()?.doubleOrNull
+    private fun JsonElement?.asDouble(): Double? = asNumber()?.doubleOrNull?.takeIf { it.isFinite() }
 
     private fun JsonElement?.asStringList(): List<String>? {
         val array = this as? JsonArray ?: return null

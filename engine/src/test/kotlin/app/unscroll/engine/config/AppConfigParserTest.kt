@@ -35,6 +35,47 @@ class AppConfigParserTest {
     }
 
     @Test
+    fun everyKeyReachesItsOwnField() {
+        val config = AppConfigParser.parse(
+            """
+            {
+              "targets.defaultPackages": ["a.b"],
+              "session.gapSeconds": 11,
+              "friction.opensHalfLifeMinutes": 12,
+              "friction.weights": { "session": 0.1, "opens": 0.2, "dangerZone": 0.3 },
+              "fade.startMinutes": 13, "fade.endMinutes": 14, "fade.maxAlpha": 0.4,
+              "haptic.intervalMinutes": 15,
+              "openPause.seconds": [16, 17],
+              "stoppingPoint.minutes": 18, "windDown.leadMinutes": 19,
+              "bandit.noveltyWindow": 20,
+              "plan.weeks": 21, "plan.observationDays": 22, "plan.rampStart": 0.5,
+              "group.maxMembers": 23, "goals.maxActivePerGroup": 24,
+              "recap.minMembers": 25,
+              "demo.timeScale": 26
+            }
+            """
+        )
+
+        val expected = AppConfig(
+            targets = TargetsConfig(listOf("a.b")),
+            session = SessionConfig(11),
+            friction = FrictionConfig(12, FrictionWeights(0.1, 0.2, 0.3)),
+            fade = FadeConfig(13, 14, 0.4),
+            haptic = HapticConfig(15),
+            openPause = OpenPauseConfig(16, 17),
+            stoppingPoint = StoppingPointConfig(18),
+            windDown = WindDownConfig(19),
+            bandit = BanditConfig(20),
+            plan = PlanConfig(21, 22, 0.5),
+            group = GroupConfig(23),
+            goals = GoalsConfig(24),
+            recap = RecapConfig(25),
+            demo = DemoConfig(26)
+        )
+        assertEquals(expected, config)
+    }
+
+    @Test
     fun missingKeysFallBackToDefaults() {
         val config = AppConfigParser.parse("""{ "plan.weeks": 4 }""")
 

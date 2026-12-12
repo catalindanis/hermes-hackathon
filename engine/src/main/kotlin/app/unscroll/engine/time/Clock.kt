@@ -11,7 +11,10 @@ interface Clock {
     val zone: ZoneId
 }
 
-class SystemClock(override val zone: ZoneId = ZoneId.systemDefault()) : Clock {
+class SystemClock : Clock {
+    /** Read each time, so day boundaries follow the phone when its time zone changes. */
+    override val zone: ZoneId get() = ZoneId.systemDefault()
+
     override fun now(): Instant = Instant.now()
 }
 

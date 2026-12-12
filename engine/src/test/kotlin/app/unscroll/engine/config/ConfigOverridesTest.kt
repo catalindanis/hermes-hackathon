@@ -51,6 +51,35 @@ class ConfigOverridesTest {
     }
 
     @Test
+    fun outOfRangeValuesKeepTheBaseValue() {
+        val merged =
+            ConfigOverrides.merge(
+                base,
+                overrides(
+                    """
+                    {
+                      "fade.maxAlpha": 5,
+                      "plan.rampStart": -1,
+                      "openPause.seconds": [8, 3],
+                      "friction.opensHalfLifeMinutes": 0,
+                      "friction.weights": { "session": -0.5, "opens": Infinity, "dangerZone": NaN },
+                      "demo.timeScale": 0
+                    }
+                    """
+                )
+            )
+
+        assertEquals(base, merged)
+    }
+
+    @Test
+    fun invertedFadeRangeKeepsBothBaseValues() {
+        val merged = ConfigOverrides.merge(base, overrides("""{ "fade.startMinutes": 40 }"""))
+
+        assertEquals(base.fade, merged.fade)
+    }
+
+    @Test
     fun doesNotChangeTheBase() {
         val merged = ConfigOverrides.merge(base, overrides("""{ "group.maxMembers": 8 }"""))
 

@@ -49,7 +49,7 @@ flowchart LR
 ## Extension points (how to add things)
 | Add | Do this |
 |---|---|
-| A tunable value | Add a key to `defaults.json` and to the `AppConfig` data class. You can override it remotely through `app_config`. |
+| A tunable value | Add a key to `defaults.json` (and its copy in `engine/src/test/resources/config/`), a field to `AppConfig` and a line in `ConfigOverrides.merge`. You can override it remotely through `app_config`. |
 | A goal template on an existing metric | Insert a row in `goal_templates` (seed or migration) |
 | A new goal metric | Implement `GoalMetric` in `engine/goals/`, register it in `GoalMetricRegistry` and add templates that use its `metric_type` |
 | A new intervention | Implement `Intervention` in the engine and its view in `overlay/`, then register both. The bandit picks its variants from the catalog. |
@@ -71,7 +71,7 @@ data class Session(val pkg: String, val start: Instant, val end: Instant?, val i
 data class AppConfig(/* nested per prefix: config.friction, config.plan, config.fade, ... */)
 object AppConfigParser { fun parse(json: String): AppConfig }  // missing keys = defaults, unknown ignored
 object ConfigOverrides { fun merge(base: AppConfig, overrides: Map<String, JsonElement>): AppConfig }
-                                                               // a value of the wrong type keeps the base value
+                                                     // a wrong-typed or out-of-range value keeps the base value
 
 data class FrictionInputs(
   val sessionMinutes: Double,     // current continuous session in a target app
