@@ -1,0 +1,95 @@
+package app.unscroll.engine.config
+
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import org.junit.Test
+
+class AppConfigParserTest {
+    private val defaultsJson = checkNotNull(javaClass.getResource("/config/defaults.json")).readText()
+
+    @Test
+    fun parsesDocumentedValues() {
+        val config = AppConfigParser.parse(defaultsJson)
+
+        assertEquals(listOf("com.instagram.android", "com.zhiliaoapp.musically"), config.targets.defaultPackages)
+        assertEquals(0.25, config.friction.weights.opens)
+        assertEquals(0.55, config.fade.maxAlpha)
+        assertEquals(3, config.openPause.minSeconds)
+        assertEquals(8, config.openPause.maxSeconds)
+        assertEquals(6, config.group.maxMembers)
+        assertEquals(60, config.demo.timeScale)
+    }
+
+    @Test
+    fun kotlinDefaultsMatchTheJson() {
+        assertEquals(AppConfig(), AppConfigParser.parse(defaultsJson))
+    }
+
+    @Test
+    fun testCopyMatchesTheAppAsset() {
+        // Gradle runs tests with the module folder as the working directory.
+        val asset = File("../app/src/main/assets/config/defaults.json").readText()
+
+        assertEquals(asset.lines(), defaultsJson.lines())
+    }
+
+    @Test
+    fun everyKeyReachesItsOwnField() {
+        val config = AppConfigParser.parse(
+            """
+            {
+              "targets.defaultPackages": ["a.b"],
+              "session.gapSeconds": 11,
+              "friction.opensHalfLifeMinutes": 12,
+              "friction.weights": { "session": 0.1, "opens": 0.2, "dangerZone": 0.3 },
+              "fade.startMinutes": 13, "fade.endMinutes": 14, "fade.maxAlpha": 0.4,
+              "haptic.intervalMinutes": 15,
+              "openPause.seconds": [16, 17],
+              "stoppingPoint.minutes": 18, "windDown.leadMinutes": 19,
+              "bandit.noveltyWindow": 20,
+              "plan.weeks": 21, "plan.observationDays": 22, "plan.rampStart": 0.5,
+              "group.maxMembers": 23, "goals.maxActivePerGroup": 24,
+              "recap.minMembers": 25,
+              "demo.timeScale": 26
+            }
+            """
+        )
+
+        val expected = AppConfig(
+            targets = TargetsConfig(listOf("a.b")),
+            session = SessionConfig(11),
+            friction = FrictionConfig(12, FrictionWeights(0.1, 0.2, 0.3)),
+            fade = FadeConfig(13, 14, 0.4),
+            haptic = HapticConfig(15),
+            openPause = OpenPauseConfig(16, 17),
+            stoppingPoint = StoppingPointConfig(18),
+            windDown = WindDownConfig(19),
+            bandit = BanditConfig(20),
+            plan = PlanConfig(21, 22, 0.5),
+            group = GroupConfig(23),
+            goals = GoalsConfig(24),
+            recap = RecapConfig(25),
+            demo = DemoConfig(26)
+        )
+        assertEquals(expected, config)
+    }
+
+    @Test
+    fun missingKeysFallBackToDefaults() {
+        val config = AppConfigParser.parse("""{ "plan.weeks": 4 }""")
+
+        assertEquals(AppConfig(plan = PlanConfig(weeks = 4)), config)
+    }
+
+    @Test
+    fun unknownKeysAreIgnored() {
+        assertEquals(AppConfig(), AppConfigParser.parse("""{ "not.a.key": true }"""))
+    }
+
+    @Test
+    fun rejectsTextThatIsNotAJsonObject() {
+        assertFailsWith<IllegalArgumentException> { AppConfigParser.parse("[1, 2]") }
+        assertFailsWith<IllegalArgumentException> { AppConfigParser.parse("not json {") }
+    }
+}

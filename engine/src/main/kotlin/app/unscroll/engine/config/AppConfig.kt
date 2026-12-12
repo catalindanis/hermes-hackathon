@@ -1,0 +1,53 @@
+package app.unscroll.engine.config
+
+/**
+ * Every tunable value. The defaults here must match `assets/config/defaults.json` in the app (a test checks it).
+ */
+data class AppConfig(
+    val targets: TargetsConfig = TargetsConfig(),
+    val session: SessionConfig = SessionConfig(),
+    val friction: FrictionConfig = FrictionConfig(),
+    val fade: FadeConfig = FadeConfig(),
+    val haptic: HapticConfig = HapticConfig(),
+    val openPause: OpenPauseConfig = OpenPauseConfig(),
+    val stoppingPoint: StoppingPointConfig = StoppingPointConfig(),
+    val windDown: WindDownConfig = WindDownConfig(),
+    val bandit: BanditConfig = BanditConfig(),
+    val plan: PlanConfig = PlanConfig(),
+    val group: GroupConfig = GroupConfig(),
+    val goals: GoalsConfig = GoalsConfig(),
+    val recap: RecapConfig = RecapConfig(),
+    val demo: DemoConfig = DemoConfig()
+)
+
+data class TargetsConfig(
+    val defaultPackages: List<String> = listOf("com.instagram.android", "com.zhiliaoapp.musically")
+)
+
+data class SessionConfig(val gapSeconds: Int = 60)
+
+data class FrictionConfig(val opensHalfLifeMinutes: Int = 180, val weights: FrictionWeights = FrictionWeights())
+
+data class FrictionWeights(val session: Double = 0.6, val opens: Double = 0.25, val dangerZone: Double = 0.15)
+
+data class FadeConfig(val startMinutes: Int = 15, val endMinutes: Int = 30, val maxAlpha: Double = 0.55)
+
+data class HapticConfig(val intervalMinutes: Int = 10)
+
+data class OpenPauseConfig(val minSeconds: Int = 3, val maxSeconds: Int = 8)
+
+data class StoppingPointConfig(val minutes: Int = 25)
+
+data class WindDownConfig(val leadMinutes: Int = 2)
+
+data class BanditConfig(val noveltyWindow: Int = 3)
+
+data class PlanConfig(val weeks: Int = 8, val observationDays: Int = 7, val rampStart: Double = 0.2)
+
+data class GroupConfig(val maxMembers: Int = 6)
+
+data class GoalsConfig(val maxActivePerGroup: Int = 2)
+
+data class RecapConfig(val minMembers: Int = 3)
+
+data class DemoConfig(val timeScale: Int = 60)
