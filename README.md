@@ -23,7 +23,9 @@ Two devices on the internet: the presenter's phone and a friend (a second phone 
    uninstall that one first. The shared Supabase project needs every file in [supabase/](supabase/) applied.
 2. **Phone:** go through onboarding and allow usage access, display over other apps and notifications. Then
    **Today → Settings**, tap **Version** at the bottom 5 times, **Turn on demo mode**, **Set up Night Owls**.
-   Note the invite code.
+   Note the invite code. The screen turns gray in step 4 only if you also run this once from the computer:
+   `adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS`. Without it there is just a light
+   tint, hard to see on a projector.
 3. **Friend:** go through onboarding, then **Group**, type a name, enter the code, **Join**. Turn on demo mode
    the same way.
 4. In the Supabase SQL editor, put the invite code into [supabase/demo_reset.sql](supabase/demo_reset.sql) and
@@ -36,15 +38,16 @@ the old one stays behind, so wipe both and start a new group instead.
 | # | Device | Tap | What to say |
 |---|---|---|---|
 | 1 | Phone | **Today** | Week by week the app adds friction. It never blocks. |
-| 2 | Phone | Open **Instagram**, then tap **Open anyway** | The breath pause: both answers are fine. |
-| 3 | Phone | Stay in Instagram for half a minute | A time bar, a vibration every 10 seconds, a light colour fade, then the wind-down and stopping-point cards. |
-| 4 | Phone | Clemio → **Reflect** | The insights are worked out on the phone. Usage never leaves it. |
-| 5 | Phone | **Group** | Night Owls: day 5 of 7, one good day to go. |
-| 6 | Friend | **Today → Settings → Load sample data again → Evaluate today now** | The friend kept the curfew. |
-| 7 | Phone | **Today → Settings → Load sample data again → Evaluate today now**, then **Group** | The whole group made it. |
-| 8 | Friend | **Group**, tap 👏 on a feed line, or **Encourage** | No chat, only a cheer. |
+| 2 | Phone | Open **Instagram**, tap **I don't need this now** | A breath first. You are home again, with one thing to do instead. |
+| 3 | Phone | Open **Instagram** again, tap **Open anyway** | Both answers are fine. |
+| 4 | Phone | Stay in Instagram for half a minute | A time bar, a vibration every 10 seconds, the wind-down and stopping-point cards, then the screen turns gray. |
+| 5 | Phone | Clemio → **Reflect** | The insights are worked out on the phone. Usage never leaves it. |
+| 6 | Phone | **Group** | Night Owls: day 5 of 7, one good day to go. |
+| 7 | Friend | **Today → Settings → Load sample data again → Evaluate today now** | The friend kept the curfew. |
+| 8 | Phone | **Today → Settings → Load sample data again → Evaluate today now**, then **Group** | The whole group made it. |
+| 9 | Friend | **Group**, tap 👏 or **Encourage** on one of your lines | No chat, only a cheer. The phone gets a notification. |
 
-In steps 6 and 7, tap **Load sample data again** right before **Evaluate today now**: the demo clock runs 60 times
+In steps 7 and 8, tap **Load sample data again** right before **Evaluate today now**: the demo clock runs 60 times
 faster, so a few minutes later it is already another day and the server refuses the result.
 
 To show one cue on its own, open **Clemio Debug** (the second launcher icon) and tap **Show breath pause**,
@@ -53,7 +56,7 @@ To show one cue on its own, open **Clemio Debug** (the second launcher icon) and
 ### If the phone fails: emulator only
 Use an Android 14 (API 34) emulator and the same steps as for the phone above.
 1. `node scripts/gradle.mjs installDebug`, onboard, turn on demo mode, **Set up Night Owls**.
-2. There is no Instagram on a fresh emulator, so show steps 2 and 3 from **Clemio Debug**.
+2. There is no Instagram on a fresh emulator, so show steps 2 to 4 from **Clemio Debug**.
 3. **Today → Settings → Load sample data again → Evaluate today now**, then **Group**. With one member, your own
    result is enough for the day to count.
 
