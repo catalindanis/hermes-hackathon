@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -41,7 +42,9 @@ data class Settings(
     /** One entry per daily goal result already sent, so a day is sent once. The evaluator owns the format. */
     val submittedResults: Set<String> = emptySet(),
     /** One entry per group and week whose weekly gain pass is done. The evaluator owns the format. */
-    val submittedGains: Set<String> = emptySet()
+    val submittedGains: Set<String> = emptySet(),
+    /** The highest mandarin stage shown so far. Demo mode has its own value. */
+    val mandarinMaxStage: Int = 0
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -61,7 +64,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             triedExperiment = triedExperiment(prefs),
             hiddenNameDay = prefs[HIDDEN_NAME_DAY]?.let(LocalDate::ofEpochDay),
             submittedResults = prefs[SUBMITTED_RESULTS] ?: emptySet(),
-            submittedGains = prefs[SUBMITTED_GAINS] ?: emptySet()
+            submittedGains = prefs[SUBMITTED_GAINS] ?: emptySet(),
+            mandarinMaxStage = prefs[MANDARIN_MAX_STAGE] ?: 0
         )
     }
 
@@ -88,26 +92,43 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         dataStore.edit { if (hobby == null) it.remove(HOBBY) else it[HOBBY] = hobby }
     }
 
-    /** Turns demo mode on with its own [installDate], keeping the real one for [stopDemo]. */
+    /**
+     * Keeps [stage] if it is the highest shown so far. [demoMode] is the mode the stage was worked out in: after a
+     * switch, a late write is ignored, so a demo stage never reaches the real mandarin.
+     */
+    suspend fun raiseMandarinMaxStage(stage: Int, demoMode: Boolean) {
+        dataStore.edit {
+            if ((it[DEMO_MODE] ?: false) != demoMode) return@edit
+            it[MANDARIN_MAX_STAGE] = maxOf(stage, it[MANDARIN_MAX_STAGE] ?: 0)
+        }
+    }
+
+    /**
+     * Turns demo mode on with its own [installDate] and a new mandarin, keeping the real ones for [stopDemo].
+     */
     suspend fun startDemo(startedAt: Instant, installDate: LocalDate) {
         dataStore.edit { prefs ->
             if (prefs[DEMO_MODE] != true) {
                 val real = prefs[INSTALL_DATE]
                 if (real == null) prefs.remove(REAL_INSTALL_DATE) else prefs[REAL_INSTALL_DATE] = real
+                prefs[REAL_MANDARIN_MAX_STAGE] = prefs[MANDARIN_MAX_STAGE] ?: 0
             }
+            prefs.remove(MANDARIN_MAX_STAGE)
             prefs[DEMO_MODE] = true
             prefs[DEMO_STARTED_AT] = startedAt.toEpochMilli()
             prefs[INSTALL_DATE] = installDate.toEpochDay()
         }
     }
 
-    /** Turns demo mode off and puts the real install date back. Does nothing outside demo mode. */
+    /** Turns demo mode off and puts the real install date and mandarin back. Does nothing outside demo mode. */
     suspend fun stopDemo() {
         dataStore.edit { prefs ->
             if (prefs[DEMO_MODE] != true) return@edit
             val real = prefs[REAL_INSTALL_DATE]
             if (real == null) prefs.remove(INSTALL_DATE) else prefs[INSTALL_DATE] = real
             prefs.remove(REAL_INSTALL_DATE)
+            prefs[MANDARIN_MAX_STAGE] = prefs[REAL_MANDARIN_MAX_STAGE] ?: 0
+            prefs.remove(REAL_MANDARIN_MAX_STAGE)
             prefs.remove(DEMO_STARTED_AT)
             prefs[DEMO_MODE] = false
         }
@@ -171,6 +192,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val HIDDEN_NAME_DAY = longPreferencesKey("hidden_name_day")
         val SUBMITTED_RESULTS = stringSetPreferencesKey("submitted_results")
         val SUBMITTED_GAINS = stringSetPreferencesKey("submitted_gains")
+        val MANDARIN_MAX_STAGE = intPreferencesKey("mandarin_max_stage")
+        val REAL_MANDARIN_MAX_STAGE = intPreferencesKey("real_mandarin_max_stage")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =

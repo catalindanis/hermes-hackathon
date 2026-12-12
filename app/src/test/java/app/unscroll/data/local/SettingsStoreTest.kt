@@ -124,6 +124,46 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun keepsTheHighestMandarinStage() = runTest {
+        val store = store()
+        assertEquals(0, store.settings.first().mandarinMaxStage)
+
+        store.raiseMandarinMaxStage(3, demoMode = false)
+        store.raiseMandarinMaxStage(1, demoMode = false)
+
+        assertEquals(3, store.settings.first().mandarinMaxStage)
+    }
+
+    @Test
+    fun theDemoHasItsOwnMandarinAndTheRealOneComesBack() = runTest {
+        val store = store()
+        store.raiseMandarinMaxStage(2, demoMode = false)
+
+        store.startDemo(Instant.ofEpochMilli(1_000), LocalDate.of(2026, 10, 1))
+        assertEquals(0, store.settings.first().mandarinMaxStage)
+        store.raiseMandarinMaxStage(4, demoMode = true)
+        // A week jump starts the demo's mandarin again.
+        store.startDemo(Instant.ofEpochMilli(2_000), LocalDate.of(2026, 11, 1))
+        assertEquals(0, store.settings.first().mandarinMaxStage)
+        store.raiseMandarinMaxStage(1, demoMode = true)
+
+        store.stopDemo()
+
+        assertEquals(2, store.settings.first().mandarinMaxStage)
+    }
+
+    @Test
+    fun aStageFromTheOtherModeIsIgnored() = runTest {
+        val store = store()
+        store.startDemo(Instant.ofEpochMilli(1_000), LocalDate.of(2026, 10, 1))
+        store.stopDemo()
+
+        store.raiseMandarinMaxStage(4, demoMode = true)
+
+        assertEquals(0, store.settings.first().mandarinMaxStage)
+    }
+
+    @Test
     fun clearingTheHobbyRemovesIt() = runTest {
         val store = store()
         store.setHobby("chess")

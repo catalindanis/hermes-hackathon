@@ -99,7 +99,10 @@ fun UnscrollNavHost(
                 TodayScreen(
                     uiState,
                     onOpenReflection = { navController.openTab(TopLevelDestination.REFLECT) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS, navOptions { launchSingleTop = true }) }
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS, navOptions { launchSingleTop = true }) },
+                    onHarvest = { navController.navigate(Routes.GIFTS, navOptions { launchSingleTop = true }) },
+                    onOpenPlus = { navController.navigate(Routes.PLUS, navOptions { launchSingleTop = true }) },
+                    onMandarinShown = viewModel::onMandarinShown
                 )
             }
             composable(Routes.QUESTS) {

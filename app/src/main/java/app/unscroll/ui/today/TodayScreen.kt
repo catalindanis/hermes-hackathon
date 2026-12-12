@@ -46,6 +46,7 @@ import app.unscroll.ui.components.StatusText
 import app.unscroll.ui.components.TabBarClearance
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.UnscrollIcons
+import app.unscroll.ui.mandarin.MandarinCard
 import app.unscroll.ui.theme.UnscrollColors
 import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
@@ -57,6 +58,9 @@ fun TodayScreen(
     uiState: TodayUiState,
     onOpenReflection: () -> Unit,
     onOpenSettings: () -> Unit,
+    onHarvest: () -> Unit,
+    onOpenPlus: () -> Unit,
+    onMandarinShown: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (uiState.isLoading) {
@@ -75,6 +79,7 @@ fun TodayScreen(
             StatusText(stringResource(R.string.today_load_failed))
         } else {
             WeekStrip(uiState.week)
+            uiState.mandarin?.let { MandarinCard(it, uiState.mandarinStages, onHarvest, onOpenPlus, onMandarinShown) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PlanCard(uiState, Modifier.weight(1f))
                 TrendCard(uiState, Modifier.weight(1f))

@@ -49,6 +49,8 @@ class TodayViewModelTest {
         )
     )
 
+    private val savedStages = mutableListOf<Int>()
+
     private val readErrors = mutableListOf<Throwable>()
 
     @Before
@@ -72,9 +74,20 @@ class TodayViewModelTest {
 
     /** Collects the state for the whole test, as the screen would. */
     private fun TestScope.viewModel(): TodayViewModel {
-        val viewModel = TodayViewModel(repository, settings, clock, AppConfig(), UnconfinedTestDispatcher()) {
-            readErrors += it
-        }
+        val viewModel = TodayViewModel(
+            repository,
+            settings,
+            clock,
+            AppConfig(),
+            UnconfinedTestDispatcher(),
+            saveMandarinStage = { stage, demoMode ->
+                savedStages += stage
+                if (demoMode == settings.value.demoMode) {
+                    settings.value = settings.value.copy(mandarinMaxStage = stage)
+                }
+            },
+            onReadError = { readErrors += it }
+        )
         backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -282,5 +295,62 @@ class TodayViewModelTest {
         viewModel.refresh()
 
         assertFalse(viewModel.uiState.value.loadFailed)
+    }
+
+    /** Installed in [week], with three heavy days before that and then [good] lighter days. */
+    private fun mandarinHistory(week: Int, good: Int) {
+        val installDate = today.minusWeeks(week - 1L)
+        settings.value = settings.value.copy(installDate = installDate)
+        repository.sessions.value = (1L..3L).map { session(installDate.minusDays(it), minutes = 120) } +
+            (0 until good).map { session(installDate.plusDays(it.toLong()), minutes = 60L - it) }
+    }
+
+    @Test
+    fun countsGoodDaysSinceInstallBeyondThisMonth() = runTest {
+        // Installed in January: the good days are older than this month and the last two weeks.
+        mandarinHistory(week = 9, good = 12)
+
+        val mandarin = viewModel().uiState.value.mandarin!!
+
+        assertEquals(12, mandarin.goodDays)
+        assertEquals(2, mandarin.stage)
+        assertEquals(6, mandarin.goodDaysToNext)
+        assertNull(mandarin.nextStageWeek)
+    }
+
+    @Test
+    fun saysWhenOnlyThePlanWeekHoldsTheMandarinBack() = runTest {
+        mandarinHistory(week = 3, good = 12)
+
+        val mandarin = viewModel().uiState.value.mandarin!!
+
+        assertEquals(1, mandarin.stage)
+        assertNull(mandarin.goodDaysToNext)
+        assertEquals(4, mandarin.nextStageWeek)
+    }
+
+    @Test
+    fun aBadStretchNeverShrinksTheMandarin() = runTest {
+        mandarinHistory(week = 5, good = 2)
+        settings.value = settings.value.copy(mandarinMaxStage = 3)
+
+        val mandarin = viewModel().uiState.value.mandarin!!
+
+        assertEquals(3, mandarin.stage)
+        assertFalse(mandarin.grew)
+        assertEquals(26, mandarin.goodDaysToNext)
+    }
+
+    @Test
+    fun savesAGrownStageOnceItWasShown() = runTest {
+        mandarinHistory(week = 5, good = 12)
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.mandarin!!.grew)
+
+        viewModel.onMandarinShown()
+        viewModel.onMandarinShown()
+
+        assertEquals(listOf(2), savedStages)
+        assertFalse(viewModel.uiState.value.mandarin!!.grew)
     }
 }

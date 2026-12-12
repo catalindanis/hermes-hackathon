@@ -12,6 +12,8 @@ import app.unscroll.data.local.Settings
 import app.unscroll.data.local.UsageHistory
 import app.unscroll.data.local.recordedDays
 import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.mandarin.MandarinGrowth
+import app.unscroll.engine.mandarin.MandarinState
 import app.unscroll.engine.model.DayUsage
 import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** How a day of this week's strip looks. */
 enum class DayMark { GOOD, NOT_GOOD, NO_DATA, TODAY, LATER }
@@ -78,6 +81,12 @@ data class TodayUiState(
     val goodDays: Int = 0,
     /** Null until both weeks have enough days. */
     val trend: TrendDirection? = null,
+    /** Null until loaded. */
+    val mandarin: MandarinState? = null,
+    /** How many stages the mandarin has. */
+    val mandarinStages: Int = 1,
+    /** The mode [mandarin] was worked out in. */
+    val demoMode: Boolean = false,
     val loadFailed: Boolean = false
 ) {
     val planDone: Boolean get() = planWeek > planWeeks
@@ -90,6 +99,7 @@ class TodayViewModel(
     private val clock: Clock,
     private val config: AppConfig,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val saveMandarinStage: suspend (stage: Int, demoMode: Boolean) -> Unit = { _, _ -> },
     private val onReadError: (Throwable) -> Unit = {}
 ) : ViewModel() {
     private val refreshes = MutableStateFlow(0)
@@ -102,10 +112,22 @@ class TodayViewModel(
     /** Call when the screen comes to the front: the day may have changed, and a failed read is retried. */
     fun refresh() = refreshes.update { it + 1 }
 
+    /** Call once the grown mandarin has been seen, so that it never shrinks and doesn't grow twice. */
+    fun onMandarinShown() {
+        val state = uiState.value
+        val mandarin = state.mandarin?.takeIf { it.grew } ?: return
+        viewModelScope.launch { saveMandarinStage(mandarin.stage, state.demoMode) }
+    }
+
     private fun observe(settings: Settings): Flow<TodayUiState> = flow {
         val today = clock.now().atZone(clock.zone).toLocalDate()
-        // Good days need the week before the 1st, and the weekly trend needs the last two weeks.
-        val from = minOf(today.withDayOfMonth(1).minusDays(DAYS_PER_WEEK), today.minusDays(2 * DAYS_PER_WEEK))
+        // Good days need the week before the 1st, the weekly trend needs the last two weeks, and the mandarin needs
+        // every day since install and the week before it.
+        val from = minOf(
+            today.withDayOfMonth(1).minusDays(DAYS_PER_WEEK),
+            today.minusDays(2 * DAYS_PER_WEEK),
+            (settings.installDate ?: today).minusDays(DAYS_PER_WEEK)
+        )
         val start = from.atStartOfDay(clock.zone).toInstant()
         val todayStart = today.atStartOfDay(clock.zone).toInstant()
         val end = today.plusDays(1).atStartOfDay(clock.zone).toInstant()
@@ -135,7 +157,8 @@ class TodayViewModel(
     ): TodayUiState {
         val targets = settings.targetPackages
         val targetOpens = opens.filter { it.pkg in targets }
-        val week = PlanSchedule.week(settings.installDate ?: today, today)
+        val installDate = settings.installDate ?: today
+        val week = PlanSchedule.week(installDate, today)
         val observing = PlanSchedule.rampMultiplier(week, config.plan) == 0.0
 
         return TodayUiState(
@@ -150,7 +173,15 @@ class TodayViewModel(
             planWeeks = config.plan.weeks,
             isLearning = observing || (days.isEmpty() && targetOpens.isEmpty()),
             goodDays = progress.goodDaysThisMonth(days, targets),
-            trend = progress.weeklyTrend(days, targets)?.direction
+            trend = progress.weeklyTrend(days, targets)?.direction,
+            mandarin = MandarinGrowth.state(
+                goodDays = progress.goodDays(days, targets, installDate, today).count { it.value },
+                planWeek = week,
+                storedMaxStage = settings.mandarinMaxStage,
+                c = config.mandarin
+            ),
+            mandarinStages = config.mandarin.stageGoodDays.size,
+            demoMode = settings.demoMode
         )
     }
 
@@ -183,6 +214,7 @@ class TodayViewModel(
                     settings = container.settingsStore.settings,
                     clock = container.clock,
                     config = container.config,
+                    saveMandarinStage = container.settingsStore::raiseMandarinMaxStage,
                     // The type only: a message could name apps.
                     onReadError = { Log.w("TodayViewModel", "Could not read: ${it.javaClass.simpleName}") }
                 )
