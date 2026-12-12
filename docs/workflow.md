@@ -5,12 +5,14 @@ A guide for the 4 of us. The short version: **every piece of work is a GitHub is
 
 ## One-time setup (5 min per person)
 
-1. Install: Git, Node ≥ 20, [GitHub CLI](https://cli.github.com), Claude Code.
+1. Install: Git, Node ≥ 20, [GitHub CLI](https://cli.github.com), Claude Code, JDK 17 and Android
+   Studio (SDK platform 35).
 2. `gh auth login` (HTTPS) and confirm with `gh auth status`.
 3. `git clone https://github.com/catalindanis/hermes-hackathon.git && cd hermes-hackathon`
 4. Start `claude` in the repo. The first time, accept the project settings/hooks when asked.
    You should see the "Harness session context" at the start of the session.
-5. Ask a teammate for the local `.env` values (never commit them). The variable list is in `.env.example`.
+5. Ask a teammate for the Supabase values and put them in `local.properties` (git-ignored, never
+   commit them). See [Configuration](architecture.md#configuration--env-vars).
 
 ## The flow
 
@@ -25,7 +27,7 @@ idea ──/plan-project──▶ docs + backlog (issues) ──/deliver-task N�
 | Phase | What the agent does | You |
 |---|---|---|
 | 0 Load | Reads issue #N, checks for an existing branch/PR | — |
-| 1 Workspace | Asks: **current folder** or **new worktree** | choose |
+| 1 Workspace | Asks: **current folder** or **new worktree**; branches from an up-to-date `main` | choose |
 | 2 Context | Reads CLAUDE.md, docs, related issues and code; writes `.claude/tasks/<N>-*/context.md` | skim the summary |
 | 3 Clarify | Asks only the questions that change the code, states its assumptions | answer ✋ |
 | 4 Plan | Writes `plan.md`: files, approach, tests, risks | **approve** ✋ |
@@ -57,16 +59,22 @@ Nothing reaches GitHub before phase 7. The agent stops after opening the PR. **O
 
 The guardrails are human-edited only. Change them in a normal PR that the team reviews.
 
-## Configuring the stack
+## Stack commands
 
-When the stack is chosen, `/plan-project` fills `.claude/harness.config.json`:
+The commands live in `.claude/harness.config.json`. All run through `node scripts/gradle.mjs`:
 
-```json
-"commands": { "install": "npm ci", "format": "npm run format:check", "lint": "npm run lint",
-              "typecheck": "npm run typecheck", "test": "npm test", "build": "npm run build", "dev": "npm run dev" }
-```
+| Command | Gradle tasks |
+|---|---|
+| `install` | `--version` |
+| `format` | `spotlessApply` |
+| `lint` | `spotlessCheck lintDebug` |
+| `typecheck` | `:engine:compileKotlin :app:compileDebugKotlin` |
+| `test` | `:engine:test :app:testDebugUnitTest` |
+| `build` | `assembleDebug` |
+| `dev` | `installDebug` |
 
-Empty commands are skipped (with a warning). `checksBeforePR` lists the commands that gate PR creation.
+`checksBeforePR` lists the commands that gate PR creation. `format` is one of them and rewrites
+files, so commit any changes it makes.
 
 ## Tips for the 10 hours
 - Keep issues small (S/M). A PR that takes 2 minutes to review gets merged; a 1,000-line PR blocks everyone.

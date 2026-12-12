@@ -10,4 +10,4 @@ Every `/deliver-task` run reads this index to decide which docs matter for a tas
 | [decisions/](decisions/) | ADRs: 0001 Kotlin+Compose+engine module · 0002 UsageStats+overlay, no AccessibilityService · 0003 Supabase, no FCM · 0004 privacy by design, on-device models · 0005 config/registry extensibility | Touching an area with a decision |
 | [workflow.md](workflow.md) | How the team uses the agent harness (human guide) | Onboarding |
 
-Last docs sync: _none yet_
+Last docs sync: 2ba382e

@@ -4,6 +4,9 @@ Unscroll is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine`
 all the decision logic, and a Supabase backend that stores only group data. Usage data is processed
 **only on the device**.
 
+> **Status:** only the scaffold exists (#1): both Gradle modules, a "Hello Unscroll" screen,
+> `UnscrollApp` / `AppContainer` stubs and the tooling. Everything else here is the planned design.
+
 ## Overview
 
 ```mermaid
@@ -174,7 +177,9 @@ renders text from the string templates in `FeedRenderers`.
 ├── .github/                 # issue & PR templates
 ├── docs/                    # this documentation
 ├── scripts/gradle.mjs       # cross-platform Gradle wrapper launcher (gradlew vs gradlew.bat)
-├── settings.gradle.kts, build.gradle.kts, gradle/libs.versions.toml, gradlew(.bat)
+├── settings.gradle.kts, build.gradle.kts, gradle.properties, gradlew(.bat)
+├── gradle/libs.versions.toml  # every library, plugin and SDK version
+├── .editorconfig            # ktlint settings
 ├── engine/                  # pure Kotlin/JVM module: no Android imports
 │   └── src/{main,test}/kotlin/app/unscroll/engine/
 │       ├── time/ friction/ plan/ zones/ bandit/ interventions/
@@ -214,8 +219,9 @@ renders text from the string templates in `FeedRenderers`.
 ```
 
 ## Configuration & env vars
-They're read from the environment or from `local.properties` (git-ignored) at build time and turned
-into `BuildConfig` fields. Never commit real values.
+They're read at build time and turned into `BuildConfig` fields: the environment variable wins, then
+`local.properties` (git-ignored), else an empty string (the build still succeeds). `.env` files are
+not read by the build. Never commit real values.
 
 | Variable | Used by | Description |
 |---|---|---|
@@ -230,8 +236,11 @@ into `BuildConfig` fields. Never commit real values.
 `android:allowBackup="false"`.
 
 ## Running locally
-- Needs JDK 17 and the Android SDK (Android Studio). Commands are in `.claude/harness.config.json`
-  (filled in by #1) and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
+- Needs JDK 17 (Gradle doesn't download one) and the Android SDK with platform 35. Set
+  `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
+- Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01; minSdk 26, compileSdk and
+  targetSdk 35.
+- Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
   `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test
   `:engine:test :app:testDebugUnitTest`, build `assembleDebug`, dev `installDebug`.
 - Run it: open the project in Android Studio and run `app` on a device or emulator (API 26+), or
