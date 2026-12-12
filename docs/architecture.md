@@ -504,10 +504,10 @@ reactions(event_id, user_id, kind text check in ('clap','fire','strong'), pk(eve
 encouragements(id bigserial, group_id, from_user, to_user, template_key text, created_at)
 -- 0005_plus_gifts.sql (#77, ADR 0006)
 plus_entitlements(user_id uuid pk = auth.uid, plus_until timestamptz, source text check in ('demo','gift'), updated_at)
--- planned, 0006_referrals.sql (ADR 0007): gift_codes and its RPCs are dropped
+-- 0006_referrals.sql (#100, ADR 0007): gift_codes and its RPCs are dropped
 referral_codes(user_id uuid pk = auth.uid, code text unique, created_at)
 referrals(invitee_id uuid pk, inviter_id uuid, joined_at, qualified_at timestamptz null, bonus_days int null,
-          check (invitee_id <> inviter_id))
+          check (invitee_id <> inviter_id), check ((qualified_at is null) = (bonus_days is null)))
 ```
 **`success_rule` values:**
 - `all_members_same_day`: a day counts when every member met the goal that day. This is the
@@ -535,7 +535,7 @@ referrals(invitee_id uuid pk, inviter_id uuid, joined_at, qualified_at timestamp
   reaches the group.
 - A missed day never creates a feed event.
 - `plus_entitlements`: a user selects only their own row. Clients write it only through `demo_subscribe`.
-- (planned) `referral_codes` and `referrals` have no SELECT grant: the app reads only `my_referral_code()` and
+- `referral_codes` and `referrals` have RLS on, no policy and no grant: the app reads only `my_referral_code()` and
   `my_access()`, which give counts, never who. They hold no usage, good days or stage; `qualified_at` says only that the
   friend reached a ripe mandarin (ADR 0007).
 - When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
@@ -557,10 +557,10 @@ referrals(invitee_id uuid pk, inviter_id uuid, joined_at, qualified_at timestamp
 | Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
 | `my_plus()` | RPC → rows `(plus_until, source)` | The caller's own row; no row for a person who never had Plus (the app reads that as Free). |
 | `demo_subscribe(plan_id)` | RPC → `plus_until` | **No payment.** From 0006: `plan_id` is `monthly` (`plus.days`, 30), `yearly` or `organisation` (`plus.yearlyDays`, 365); in the demo organisation gives only the caller Plus. Adds the days to `greatest(now(), plus_until)`, `source = 'demo'`. Raises `invalid_plan`. (0005's `plus` value is no longer accepted.) |
-| `my_access()` (planned, 0006) | RPC → `{plus_until, source, invited, qualified, bonus_days}` | The caller's Plus row (nulls without one), how many people used their code, how many qualified, and the sum of their stored `bonus_days`. |
-| `my_referral_code()` (planned) | RPC → `code` | Creates the caller's code on the first call (invite-code alphabet and length), then returns the same one. |
-| `use_referral_code(code)` (planned) | RPC → void | Case-insensitive, whitespace ignored. Sets the caller's inviter once. Raises `invalid_code`, `own_code`, `already_invited`. |
-| `report_referral_qualified()` (planned) | RPC → void | For the caller's own `referrals` row: sets `qualified_at = now()` and `bonus_days = app_config referral.bonusDays (7)` once; later calls and callers with no inviter do nothing. The server trusts the app (ADR 0007). |
+| `my_access()` | RPC → `{plus_until, source, invited, qualified, bonus_days}` | The caller's Plus row (nulls without one), how many people used their code, how many qualified, and the sum of their stored `bonus_days`. |
+| `my_referral_code()` | RPC → `code` | Creates the caller's code on the first call (invite-code alphabet and length), then returns the same one. |
+| `use_referral_code(code)` | RPC → void | Case-insensitive, whitespace ignored. Sets the caller's inviter once. Raises `already_invited` (checked first, whatever the code), `invalid_code`, `own_code`. |
+| `report_referral_qualified()` | RPC → void | For the caller's own `referrals` row: sets `qualified_at = now()` and `bonus_days = app_config referral.bonusDays (7)` once; later calls and callers with no inviter do nothing. The server trusts the app (ADR 0007). |
 
 **Feed event types:** `member_joined`, `goal_started`, `goal_met`, `group_progress`,
 `goal_completed`, `weekly_recap`. The payload holds only template and goal keys, the day and counts (goal
@@ -569,7 +569,7 @@ events always carry `goalId` and `templateId`). The app renders text from the st
 **RPC errors:** raised with SQLSTATE `P0001` and a stable code as the message (`not_authenticated`,
 `invalid_name`, `invalid_emoji`, `invalid_code`, `group_full`, `not_member`, `invalid_template`, `invalid_params`,
 `invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`,
-`invalid_plan`, `invalid_kind`, `own_code`, `already_redeemed`), which PostgREST
+`invalid_plan`, `own_code`, `already_invited`), which PostgREST
 passes to the app to map to a friendly string.
 
 **Dates:** `start_goal` uses the server's date (UTC) and late joiners are compared by `joined_at::date` (UTC),
