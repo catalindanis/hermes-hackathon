@@ -168,4 +168,47 @@
     <string name="today_learning_title">Unscroll is learning</string>
     <string name="today_learning_body">It is still learning how you use your chosen apps. More appears here as the days go by. This information stays on your phone.</string>
     <string name="today_load_failed">Today\'s numbers could not be read. Open this screen again to retry.</string>
+
+    <!-- Reflection screen. -->
+    <string name="today_see_week">See your week</string>
+    <string name="reflection_intro">A look at the last seven days. This stays on your phone.</string>
+    <string name="reflection_no_insights">There is not much to say yet. A few more days will help.</string>
+    <string name="reflection_experiment_title">One thing to try</string>
+    <string name="reflection_try">Try it</string>
+    <string name="reflection_trying">You are trying this one this week.</string>
+    <string name="reflection_load_failed">Your week could not be read. Open this screen again to retry.</string>
+    <string name="reflection_save_failed">That was not saved. Please try again.</string>
+    <string name="insight_longest_scroll_time">Your longest scrolls tend to start around %1$02d:00.</string>
+    <string name="insight_most_opened_day">%1$s was when you opened your chosen apps the most.</string>
+    <plurals name="insight_less_per_day">
+        <item quantity="one">About %1$d minute less per day than the week before.</item>
+        <item quantity="other">About %1$d minutes less per day than the week before.</item>
+    </plurals>
+    <string-array name="weekdays">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+
+    <!-- Settings screen. -->
+    <string name="settings_apps_title">Apps to use on purpose</string>
+    <string name="settings_timings_title">Timings</string>
+    <string name="settings_fade_start">Colour starts to fade after</string>
+    <string name="settings_fade_end">Colour fade is complete after</string>
+    <string name="settings_stopping_point">Stopping point after</string>
+    <string name="settings_haptic_interval">Gentle vibration every</string>
+    <string name="settings_minutes">%1$d min</string>
+    <string name="settings_less">Shorter: %1$s</string>
+    <string name="settings_more">Longer: %1$s</string>
+    <string name="settings_save_failed">That was not saved. Please try again.</string>
+    <string name="settings_grayscale_title">True grayscale (optional)</string>
+    <string name="settings_grayscale_body">Unscroll can turn the whole screen gray at the end of the fade. Android only allows this from a computer: connect the phone with USB debugging on, then run this command once.</string>
+    <string name="settings_grayscale_command" translatable="false">adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="settings_privacy_title">Privacy</string>
+    <string name="settings_privacy_local">Never leaves your phone: which apps you use, when and for how long, how often you open them, your ratings, your hobby and what you try.</string>
+    <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
 </resources>

@@ -204,7 +204,7 @@ private fun MainButton(@StringRes label: Int, onClick: () -> Unit, enabled: Bool
 
 /** A readable name for the default apps. Other packages are shown as they are. */
 @Composable
-private fun appName(packageName: String): String = when (packageName) {
+internal fun appName(packageName: String): String = when (packageName) {
     "com.instagram.android" -> stringResource(R.string.app_instagram)
     "com.zhiliaoapp.musically" -> stringResource(R.string.app_tiktok)
     else -> packageName
