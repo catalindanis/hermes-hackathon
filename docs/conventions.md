@@ -56,8 +56,17 @@
 - **Privacy:**
   - Package names, minutes and opens never go into remote calls, logs sent off the device or
     analytics.
-  - The only things sent are `met` booleans and rounded `half_hours`.
+  - The only things sent are `met` booleans and rounded `half_hours`, plus the Plus and gift-code
+    data in ADR 0006. Anything new that reaches the server needs the team's approval, an ADR and a line
+    in the Settings privacy text.
   - `Log` calls must not print package names in release builds.
+- **Plus and payments:**
+  - No card, billing or payment fields anywhere. Every button that grants Plus says it's a demo.
+  - Nothing existing is gated on `PlusStatus.active` until the Free vs Plus issue is decided. A
+    feature that needs Plus says so in its issue.
+  - Prices and gift sizes are config values, never literals.
+  - The mandarin never shows a smaller stage than one already shown, and no copy mentions losing
+    progress.
 - **Errors:** catch at boundaries (Supabase calls, system services, permission checks) and show a
   friendly message or a degraded mode (for example, no overlay permission means no cards but the app
   keeps working). Never crash the foreground service. Catch and log instead.

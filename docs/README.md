@@ -7,7 +7,7 @@ Every `/deliver-task` run reads this index to decide which docs matter for a tas
 | [vision.md](vision.md) | Problem, users, demo script, MVP scope, non-goals | Always, for scope questions |
 | [architecture.md](architecture.md) | Components, data model, API contracts, layout, env vars | Any code change |
 | [conventions.md](conventions.md) | Git/PR rules, code style, testing, patterns | Any code change |
-| [decisions/](decisions/) | ADRs: 0001 Kotlin+Compose+engine module · 0002 UsageStats+overlay, no AccessibilityService · 0003 Supabase, no FCM · 0004 privacy by design, on-device models · 0005 config/registry extensibility | Touching an area with a decision |
+| [decisions/](decisions/) | ADRs: 0001 Kotlin+Compose+engine module · 0002 UsageStats+overlay, no AccessibilityService · 0003 Supabase, no FCM · 0004 privacy by design, on-device models · 0005 config/registry extensibility · 0006 Plus entitlements and gift codes, no real payment | Touching an area with a decision |
 | [workflow.md](workflow.md) | How the team uses the agent harness (human guide) | Onboarding |
 
 Last docs sync: 2ba382e

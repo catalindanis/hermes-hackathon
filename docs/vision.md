@@ -36,6 +36,12 @@ seeds 7 days of history, so every step shows within seconds.
 5. **Group "Night Owls 🦉":** the group goal is "No phone after 11 PM, 5 of 7 days". The bot feed
    shows "Andrei kept the goal today" and "The group is at 4/7 days, 3 to go!". React with 👏 or
    tap **Encourage**, and the notification arrives live on the second device.
+6. **Grow, harvest, gift:** on Today, Clemi the mandarin is small, green and a bit sad at week 1. In
+   the demo controls, jump to week 4: it has grown ("2 more good days to the next stage") and the
+   first gift (a free week of Plus) is unlocked. Jump to week 8: it's big, orange and happy. Tap
+   **Harvest**, create a gift code and share it. The second device redeems it ("You have Plus until
+   …"), then joins the group with the usual invite. The Plus screen shows the plans and a
+   **"Start Plus (demo, no payment)"** button: that's the business model.
 
 ## MVP scope (must-have, milestone M2)
 - Usage sensing with no AccessibilityService: a foreground service and `UsageStatsManager`.
@@ -57,6 +63,27 @@ seeds 7 days of history, so every step shows within seconds.
 - Bot feed, reactions (👏 🔥 💪), the Encourage button, "hide my name today" and a weekly recap.
 - Demo mode: a faster clock and seeded history.
 
+## Grow, harvest, gift (extension, after the MVP above was merged)
+- **Clemi the mandarin** (the mascot, renamed from Mugur): five stages from small, green and sad to
+  big, ripe, orange and happy. It grows with **good days** (the same rule as "good days this month",
+  counted since install) and can't run ahead of the plan week, so it ripens at week 8 at the
+  earliest. **It never shrinks**: the highest stage reached is kept, because there are no streaks to
+  break. Today shows the progress ("2 more good days to the next stage") and a short animation when
+  it grows (none with reduce motion).
+- **Plus, with no real payment:** a plans screen with prices from config (placeholders until the
+  team sets them) and a button that clearly says it's a demo. There are no card or payment fields.
+  *What Plus adds over Free is not decided yet* (its own issue); until then **no existing feature is
+  locked behind Plus**.
+- **Gift for a friend:** reaching the mid stage (by default it needs week 4 and enough good days)
+  unlocks a code for a free week of Plus, and a ripe mandarin unlocks a free month. Both are config
+  values. You share the code with the Android share sheet. A code works once, and you can't redeem
+  your own. The gift doesn't add the friend to a group; the existing invite does that.
+- **Demo support:** in demo mode, chips jump to week 1, 4 or 8 with seeded history so judges see
+  the mandarin grow.
+- Nice-to-have, each in its own issue and only with time left: a shareable "My mandarin is ripe"
+  card, a home-screen widget, and a group orchard (this would send each person's growth stage to
+  the server, so it needs the team's approval first).
+
 ## Nice-to-have (milestone M3, only after the demo flow works end-to-end)
 - Weekly reflection with richer insight rules and the experiment tracker.
 - A "A friend is also taking a break now" presence ping.
@@ -69,13 +96,20 @@ seeds 7 days of history, so every step shows within seconds.
 - Chat, comments or free text between users. With nothing to moderate, there is no moderation work.
 - Medical claims, diagnosis questions, LLMs or cloud ML. All models are small, deterministic and run
   on the device.
-- iOS, payments, subscriptions and gifts, and feed interpretation or event recommendations.
+- iOS, and feed interpretation or event recommendations.
+- Real payments: no payment provider, no card or billing data, no store billing. Plus is granted by a
+  demo button or a gift code (see ADR 0006).
+- Email or social login. Accounts stay anonymous, so Plus is tied to the anonymous account and is
+  lost on reinstall.
+- Locking existing features behind Plus before the team decides what Plus adds.
 - Co-focus rooms. They are designed as an extension point but not built.
 
 ## Success criteria / judging
 - The 5-step demo runs live on a real phone in under 4 minutes, and on the emulator as a fallback.
 - Privacy is visible: raw usage, app names and minutes never leave the device, and the server only
-  sees booleans and rounded group totals.
+  sees booleans and rounded group totals, plus the Plus end date and the gift codes you create or
+  redeem (ADR 0006).
+- The mandarin story (step 6) shows motivation, growth through friends and the business model.
 - Extensibility is visible: a new group goal is one database row, and group size and timings are
   config values.
 - Social impact story: built neurodivergent-first, no shame, measures intentional use and not only
