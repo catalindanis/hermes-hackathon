@@ -231,7 +231,9 @@ into `BuildConfig` fields. Never commit real values.
 
 ## Running locally
 - Needs JDK 17 and the Android SDK (Android Studio). Commands are in `.claude/harness.config.json`
-  and all go through `node scripts/gradle.mjs <tasks>`.
+  (filled in by #1) and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
+  `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test
+  `:engine:test :app:testDebugUnitTest`, build `assembleDebug`, dev `installDebug`.
 - Run it: open the project in Android Studio and run `app` on a device or emulator (API 26+), or
   use `node scripts/gradle.mjs installDebug`.
 - Supabase: create a project, apply `supabase/migrations/*` and then `supabase/seed.sql`, turn on

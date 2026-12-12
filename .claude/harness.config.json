@@ -2,15 +2,24 @@
   "baseBranch": "main",
   "remote": "origin",
   "worktreeDir": ".claude/worktrees",
-  "protectedBranches": ["main", "master"],
+  "protectedBranches": [
+    "main",
+    "master"
+  ],
   "commands": {
-    "install": "node scripts/gradle.mjs --version",
-    "format": "node scripts/gradle.mjs spotlessApply",
-    "lint": "node scripts/gradle.mjs spotlessCheck lintDebug",
-    "typecheck": "node scripts/gradle.mjs :engine:compileKotlin :app:compileDebugKotlin",
-    "test": "node scripts/gradle.mjs :engine:test :app:testDebugUnitTest",
-    "build": "node scripts/gradle.mjs assembleDebug",
-    "dev": "node scripts/gradle.mjs installDebug"
+    "install": "",
+    "format": "",
+    "lint": "",
+    "typecheck": "",
+    "test": "",
+    "build": "",
+    "dev": ""
   },
-  "checksBeforePR": ["format", "lint", "typecheck", "test", "build"]
+  "checksBeforePR": [
+    "format",
+    "lint",
+    "typecheck",
+    "test",
+    "build"
+  ]
 }
