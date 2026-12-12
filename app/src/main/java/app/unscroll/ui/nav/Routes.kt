@@ -19,7 +19,7 @@ object Routes {
     const val GROUP = "group/{$ARG_ID}"
     const val JOIN = "join/{$ARG_CODE}"
 
-    /** Redeeming a gift code, typed in or from a gift link. */
+    /** Redeeming the gift code from a gift link. Typing a code in (#80) needs its own route or an optional argument. */
     const val GIFT = "gift/{$ARG_CODE}"
 
     /** Joining by code or creating a group; [JOIN] is the same screen with the code from a link. */

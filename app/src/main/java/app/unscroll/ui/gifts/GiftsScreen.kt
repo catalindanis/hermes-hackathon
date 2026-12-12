@@ -21,7 +21,7 @@ fun GiftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** A placeholder for redeeming [code] (empty when typed in), which #80 replaces. */
+/** A placeholder for redeeming [code] from a gift link, which #80 replaces. */
 @Composable
 fun GiftRedeemScreen(code: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
