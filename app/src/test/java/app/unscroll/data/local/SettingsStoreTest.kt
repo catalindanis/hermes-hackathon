@@ -2,6 +2,7 @@ package app.unscroll.data.local
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,7 +43,7 @@ class SettingsStoreTest {
         store.setInstallDate(LocalDate.of(2026, 12, 1))
         store.setTargetPackages(setOf("a", "b"))
         store.setHobby("guitar")
-        store.setDemoMode(true)
+        store.startDemo(Instant.ofEpochMilli(5_000), LocalDate.of(2026, 12, 1))
         store.setConfigOverrides(mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6)))
 
         val settings = store.settings.first()
@@ -53,7 +54,8 @@ class SettingsStoreTest {
                 targetPackages = setOf("a", "b"),
                 hobby = "guitar",
                 demoMode = true,
-                configOverrides = mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6))
+                configOverrides = mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6)),
+                demoStartedAt = Instant.ofEpochMilli(5_000)
             ),
             settings
         )
@@ -65,6 +67,23 @@ class SettingsStoreTest {
 
         assertEquals(LocalDate.of(2026, 12, 1), store.ensureInstallDate(LocalDate.of(2026, 12, 1)))
         assertEquals(LocalDate.of(2026, 12, 1), store.ensureInstallDate(LocalDate.of(2026, 12, 9)))
+    }
+
+    @Test
+    fun stoppingTheDemoPutsTheRealInstallDateBack() = runTest {
+        val store = store()
+        store.setInstallDate(LocalDate.of(2026, 11, 1))
+        store.startDemo(Instant.ofEpochMilli(1_000), LocalDate.of(2026, 11, 26))
+        // A reseed must not take the demo date for the real one.
+        store.startDemo(Instant.ofEpochMilli(2_000), LocalDate.of(2026, 11, 27))
+
+        store.stopDemo()
+        store.stopDemo()
+
+        val settings = store.settings.first()
+        assertEquals(LocalDate.of(2026, 11, 1), settings.installDate)
+        assertFalse(settings.demoMode)
+        assertNull(settings.demoStartedAt)
     }
 
     @Test
