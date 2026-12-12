@@ -50,6 +50,7 @@ fun SettingsScreen(
     onEnableDemo: () -> Unit,
     onDisableDemo: () -> Unit,
     onEvaluateToday: () -> Unit,
+    onSetUpDemoGroup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize()) {
@@ -83,7 +84,9 @@ fun SettingsScreen(
             GrayscaleCard()
             PrivacyCard()
 
-            if (uiState.showDemo) DemoCard(uiState, onEnableDemo, onDisableDemo, onEvaluateToday)
+            if (uiState.showDemo) {
+                DemoCard(uiState, onEnableDemo, onDisableDemo, onEvaluateToday, onSetUpDemoGroup)
+            }
             Text(
                 stringResource(R.string.settings_version, versionName),
                 style = MaterialTheme.typography.bodySmall,
@@ -156,7 +159,8 @@ private fun DemoCard(
     uiState: SettingsUiState,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
-    onEvaluateToday: () -> Unit
+    onEvaluateToday: () -> Unit,
+    onSetUpDemoGroup: () -> Unit
 ) {
     UnscrollCard(color = UnscrollColors.Ink, spacing = 12.dp) {
         SectionLabel(stringResource(R.string.demo_title), color = UnscrollColors.AmberOnInk)
@@ -184,6 +188,31 @@ private fun DemoCard(
             )
         }
         if (uiState.failed) StatusText(stringResource(R.string.demo_failed), color = UnscrollColors.AmberOnInk)
+        Text(
+            stringResource(R.string.demo_group_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = UnscrollColors.OnInkMuted
+        )
+        SecondaryButton(
+            stringResource(R.string.demo_group),
+            onSetUpDemoGroup,
+            enabled = !uiState.busy,
+            onDark = true,
+            height = 48.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
+        uiState.demoGroup?.let { demoGroup ->
+            // Selectable, so the code can be copied for the second phone and the reset script.
+            SelectionContainer {
+                StatusText(
+                    when (demoGroup) {
+                        is DemoGroup.Ready -> stringResource(R.string.demo_group_ready, demoGroup.inviteCode)
+                        is DemoGroup.Failed -> stringResource(demoGroup.messageRes)
+                    },
+                    color = Color.White
+                )
+            }
+        }
         Text(
             stringResource(R.string.demo_evaluate_body),
             style = MaterialTheme.typography.bodyMedium,

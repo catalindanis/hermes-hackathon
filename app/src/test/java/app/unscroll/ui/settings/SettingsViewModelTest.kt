@@ -3,9 +3,11 @@ package app.unscroll.ui.settings
 import app.unscroll.data.local.InMemoryDataStore
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.remote.RemoteError
+import app.unscroll.data.remote.model.Group
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.config.ConfigOverrides
 import app.unscroll.sync.SyncReport
+import app.unscroll.ui.groups.group
 import app.unscroll.ui.onboarding.TargetChoice
 import java.io.IOException
 import java.time.Instant
@@ -46,6 +48,7 @@ class SettingsViewModelTest {
 
     private var report = SyncReport()
     private var evaluations = 0
+    private var demoGroup: Result<Group> = Result.success(group("g1"))
 
     private fun viewModel() = SettingsViewModel(
         settings,
@@ -55,7 +58,8 @@ class SettingsViewModelTest {
         {
             evaluations++
             report
-        }
+        },
+        { demoGroup }
     )
 
     private fun SettingsViewModel.value(timing: Timing) = uiState.value.timings.first { it.timing == timing }
@@ -252,7 +256,7 @@ class SettingsViewModelTest {
             evaluations++
             gate.await()
             SyncReport(resultsSent = 1)
-        })
+        }, { demoGroup })
 
         viewModel.onEvaluateToday()
         viewModel.onEvaluateToday()
@@ -265,12 +269,34 @@ class SettingsViewModelTest {
 
     @Test
     fun evaluatingTodayShowsAMessageWhenItBreaks() = runTest {
-        val viewModel = SettingsViewModel(settings, AppConfig(), {}, {}, { throw IOException("disk full") })
+        val viewModel =
+            SettingsViewModel(settings, AppConfig(), {}, {}, { throw IOException("disk full") }, { demoGroup })
 
         viewModel.onEvaluateToday()
 
         assertTrue(viewModel.uiState.value.failed)
         assertNull(viewModel.uiState.value.evaluation)
         assertFalse(viewModel.uiState.value.busy)
+    }
+
+    @Test
+    fun settingUpTheDemoGroupShowsItsInviteCode() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onSetUpDemoGroup()
+
+        assertEquals(DemoGroup.Ready("ABC234"), viewModel.uiState.value.demoGroup)
+        assertFalse(viewModel.uiState.value.busy)
+    }
+
+    @Test
+    fun aDemoGroupFailureShowsItsMessage() = runTest {
+        demoGroup = Result.failure(RemoteError(RemoteError.Kind.NETWORK))
+        val viewModel = viewModel()
+
+        viewModel.onSetUpDemoGroup()
+
+        val message = RemoteError(RemoteError.Kind.NETWORK).messageRes
+        assertEquals(DemoGroup.Failed(message), viewModel.uiState.value.demoGroup)
     }
 }

@@ -22,6 +22,7 @@ import app.unscroll.data.remote.RealtimeFriendChangeSource
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.demo.DemoController
+import app.unscroll.demo.DemoGroupSeeder
 import app.unscroll.demo.DemoSeeder
 import app.unscroll.engine.bandit.VariantSelector
 import app.unscroll.engine.catalog.CatalogParser
@@ -55,6 +56,7 @@ import app.unscroll.sync.GoalEvaluator
 import app.unscroll.sync.GoalSyncScheduler
 import app.unscroll.sync.LocalGoalUsageSource
 import app.unscroll.sync.RepositoryGoalSyncRemote
+import app.unscroll.ui.groups.RemoteGroupsData
 import java.io.File
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
@@ -206,6 +208,12 @@ class AppContainer(val context: Context) {
     val groupRepository = GroupRepository(supabase, authRepository)
     val goalRepository = GoalRepository(supabase, authRepository)
     val feedRepository = FeedRepository(supabase, authRepository)
+
+    /** The demo's server side: the "Night Owls" group and its goal. */
+    val demoGroupSeeder: DemoGroupSeeder by lazy {
+        DemoGroupSeeder(RemoteGroupsData(groupRepository, goalRepository, profileRepository), wallClock)
+    }
+
     private val friendsRepository by lazy {
         FriendsRepository(
             supabase,
