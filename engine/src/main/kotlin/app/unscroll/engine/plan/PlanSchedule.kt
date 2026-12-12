@@ -14,13 +14,16 @@ object PlanSchedule {
         return (days / DAYS_PER_WEEK).toInt() + 1
     }
 
+    /** Whether [week] starts within `plan.observationDays`, so nothing adds friction yet. */
+    fun isObservation(week: Int, c: PlanConfig): Boolean = (week - 1) * DAYS_PER_WEEK < c.observationDays
+
     /**
      * How much of the friction applies in [week], from 0.0 to 1.0. A week that starts within
      * `plan.observationDays` has none. After that it grows linearly from `plan.rampStart` to 1.0 in week
      * `plan.weeks`, and stays there.
      */
     fun rampMultiplier(week: Int, c: PlanConfig): Double {
-        if ((week - 1) * DAYS_PER_WEEK < c.observationDays) return 0.0
+        if (isObservation(week, c)) return 0.0
         if (week >= c.weeks) return 1.0
 
         val firstRampWeek = (c.observationDays + DAYS_PER_WEEK - 1) / DAYS_PER_WEEK + 1

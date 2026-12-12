@@ -69,7 +69,9 @@ object ConfigOverrides {
                 maxSeconds = pause?.second ?: base.openPause.maxSeconds
             ),
             stoppingPoint = base.stoppingPoint.copy(
-                minutes = int("stoppingPoint.minutes", base.stoppingPoint.minutes, min = 1)
+                minutes = int("stoppingPoint.minutes", base.stoppingPoint.minutes, min = 1),
+                dangerZoneEarlyMinutes =
+                int("stoppingPoint.dangerZoneEarlyMinutes", base.stoppingPoint.dangerZoneEarlyMinutes, min = 0)
             ),
             windDown = base.windDown.copy(
                 leadMinutes = int("windDown.leadMinutes", base.windDown.leadMinutes, min = 0)
