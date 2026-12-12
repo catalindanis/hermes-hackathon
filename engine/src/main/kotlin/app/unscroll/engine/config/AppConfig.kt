@@ -51,7 +51,7 @@ data class HapticConfig(val intervalMinutes: Int = 10)
 
 data class OpenPauseConfig(val minSeconds: Int = 3, val maxSeconds: Int = 8)
 
-data class StoppingPointConfig(val minutes: Int = 25)
+data class StoppingPointConfig(val minutes: Int = 25, val dangerZoneEarlyMinutes: Int = 5)
 
 data class WindDownConfig(val leadMinutes: Int = 2)
 

@@ -14,6 +14,7 @@
   "haptic.intervalMinutes": 10,
   "openPause.seconds": [3, 8],
   "stoppingPoint.minutes": 25,
+  "stoppingPoint.dangerZoneEarlyMinutes": 5,
   "windDown.leadMinutes": 2,
   "bandit.noveltyWindow": 3,
   "plan.weeks": 8,
