@@ -33,10 +33,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
 import app.unscroll.ui.components.CircleIconButton
+import app.unscroll.ui.components.Clemi
+import app.unscroll.ui.components.ClemiMood
 import app.unscroll.ui.components.IconBadge
 import app.unscroll.ui.components.LoadingScreen
-import app.unscroll.ui.components.Mugur
-import app.unscroll.ui.components.MugurMood
 import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.ProgressBar
 import app.unscroll.ui.components.ScreenTitle
@@ -181,7 +181,7 @@ private fun QuestDone(celebration: Celebration, onContinue: () -> Unit, modifier
         Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(200.dp).background(UnscrollColors.AmberSoft, CircleShape))
             Confetti()
-            Mugur(MugurMood.SMILE, size = 120.dp)
+            Clemi(ClemiMood.SMILE, size = 120.dp)
         }
         val quest = celebration.quest
         if (quest != null) {
