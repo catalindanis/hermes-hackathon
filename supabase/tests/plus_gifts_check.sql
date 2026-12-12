@@ -179,7 +179,7 @@ select set_config('request.jwt.claims', '', false);
 
 insert into check_results (check_name, actual, expected) values
   ('owner: the code shared before the change keeps its 7 days', (select days::text from public.gift_codes where code = (select code from check_codes where k = 'week')), '7'),
-  ('owner: who redeemed what is stored',          (select string_agg(right(created_by::text, 1) || '>' || right(redeemed_by::text, 1), ',' order by redeemed_by) from public.gift_codes where redeemed_by is not null), '1>2,1>3,2>4'),
+  ('owner: who redeemed what is stored',          (select string_agg(right(created_by::text, 1) || '>' || right(redeemed_by::text, 1), ',' order by redeemed_by) from public.gift_codes where created_by::text like '00000000-0000-4000-a000-00000000019_'), '1>2,1>3,2>4'),
   ('owner: redeem takes the row lock',            (select (pg_get_functiondef('public.redeem_gift_code(text)'::regprocedure) ~* 'for update')::text), 'true');
 
 update public.app_config a set value = c.value from check_config c where a.key = c.key;
@@ -189,7 +189,7 @@ delete from public.plus_entitlements where user_id in (select id from auth.users
 delete from auth.users where id::text like '00000000-0000-4000-a000-00000000019_';
 
 insert into check_results (check_name, actual, expected) values
-  ('cleanup: no test rows left',                  (select (select count(*) from public.gift_codes) + (select count(*) from public.plus_entitlements))::text, '0'),
+  ('cleanup: no test rows left',                  (select (select count(*) from public.gift_codes where created_by::text like '00000000-0000-4000-a000-00000000019_') + (select count(*) from public.plus_entitlements where user_id::text like '00000000-0000-4000-a000-00000000019_'))::text, '0'),
   ('cleanup: config restored',                    (select string_agg(key || '=' || (value #>> '{}'), ',' order by key) from public.app_config where key in ('gift.weekDays', 'gift.monthDays', 'plus.days')), 'gift.monthDays=30,gift.weekDays=7,plus.days=30');
 
 select check_name, actual, expected,

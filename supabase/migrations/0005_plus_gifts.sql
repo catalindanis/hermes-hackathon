@@ -56,6 +56,9 @@ create policy gift_codes_select_creator on public.gift_codes
   for select to authenticated
   using (created_by = (select auth.uid()));
 
+-- Start from nothing, so a project that still has Supabase's old default grants on new tables ends up the same.
+revoke all on public.plus_entitlements, public.gift_codes from public, anon, authenticated;
+
 grant select on public.plus_entitlements to authenticated;
 grant select (code, kind, days, created_at, redeemed_at) on public.gift_codes to authenticated;
 

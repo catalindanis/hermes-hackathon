@@ -374,7 +374,7 @@
     <string name="settings_grayscale_body">Clemio can turn the whole screen gray at the end of the fade. Android only allows this from a computer: connect the phone with USB debugging on, then run this command once.</string>
     <string name="settings_grayscale_command" translatable="false">adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="settings_privacy_title">What leaves your phone</string>
-    <string name="settings_privacy_summary">Only “goal met: yes/no”, rounded group totals and your Plus end date. Never app names or minutes.</string>
+    <string name="settings_privacy_summary">Only “goal met: yes/no”, rounded group totals and the Plus details listed below. Never app names or minutes.</string>
     <string name="settings_privacy_local">Never leaves your phone: which apps you use, when and for how long, how often you open them, your ratings, your hobby and what you try.</string>
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
     <string name="settings_privacy_plus">If you use Plus or gifts, these are sent too: your Plus end date and how you got it (demo or gift), the gift codes you create (which shows you reached that stage of the mandarin), and who used whose gift code.</string>

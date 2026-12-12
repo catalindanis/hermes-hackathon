@@ -16,6 +16,8 @@ import java.time.OffsetDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The one answer to "has Plus" (ADR 0006): a server row written only by the RPCs of `0005_plus_gifts.sql`. There is no
@@ -53,16 +55,24 @@ class SupabasePlusRepository(provider: SupabaseProvider, auth: AuthRepository, p
     private val remote = RemoteSession(provider, auth)
     private val current = MutableStateFlow(PlusStatus.FREE)
 
+    // One call that publishes the status at a time, so a slow refresh can't land after a subscribe or redeem that
+    // started later and put an older status back.
+    private val publishing = Mutex()
+
     override val status: StateFlow<PlusStatus> = current.asStateFlow()
 
-    override suspend fun refresh(): Result<PlusStatus> = remote.run { client, _ ->
-        client.postgrest.rpc("my_plus").decodeList<PlusRowDto>().firstOrNull().toStatus(clock.now())
-    }.publish()
+    override suspend fun refresh(): Result<PlusStatus> = publishing.withLock {
+        remote.run { client, _ ->
+            client.postgrest.rpc("my_plus").decodeList<PlusRowDto>().firstOrNull().toStatus(clock.now())
+        }.publish()
+    }
 
-    override suspend fun demoSubscribe(planId: String): Result<PlusStatus> = remote.run { client, _ ->
-        val until = client.postgrest.rpc("demo_subscribe", PlanArgs(planId)).decodeAs<String>()
-        plusStatus(OffsetDateTime.parse(until).toInstant(), PlusSource.DEMO, clock.now())
-    }.publish()
+    override suspend fun demoSubscribe(planId: String): Result<PlusStatus> = publishing.withLock {
+        remote.run { client, _ ->
+            val until = client.postgrest.rpc("demo_subscribe", PlanArgs(planId)).decodeAs<String>()
+            plusStatus(OffsetDateTime.parse(until).toInstant(), PlusSource.DEMO, clock.now())
+        }.publish()
+    }
 
     override suspend fun createGift(kind: GiftKind): Result<GiftCode> = remote.run { client, _ ->
         val created = client.postgrest.rpc("create_gift_code", GiftKindArgs(kind.serverValue())).decodeAs<GiftCodeDto>()
@@ -72,10 +82,12 @@ class SupabasePlusRepository(provider: SupabaseProvider, auth: AuthRepository, p
         checkNotNull(row.toDomain()) { "the server returned a gift kind this app does not know" }
     }
 
-    override suspend fun redeemGift(code: String): Result<PlusStatus> = remote.run { client, _ ->
-        val until = client.postgrest.rpc("redeem_gift_code", RedeemGiftArgs(code)).decodeAs<String>()
-        plusStatus(OffsetDateTime.parse(until).toInstant(), PlusSource.GIFT, clock.now())
-    }.giftNotFound().publish()
+    override suspend fun redeemGift(code: String): Result<PlusStatus> = publishing.withLock {
+        remote.run { client, _ ->
+            val until = client.postgrest.rpc("redeem_gift_code", RedeemGiftArgs(code)).decodeAs<String>()
+            plusStatus(OffsetDateTime.parse(until).toInstant(), PlusSource.GIFT, clock.now())
+        }.giftNotFound().publish()
+    }
 
     override suspend fun myGifts(): Result<List<GiftCode>> = remote.run { client, _ ->
         client.postgrest.rpc("my_gift_codes").decodeList<GiftCodeDto>().mapNotNull { it.toDomain() }
