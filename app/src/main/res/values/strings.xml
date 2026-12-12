@@ -119,6 +119,25 @@
     <string name="monitor_notification_title">Unscroll is on</string>
     <string name="monitor_notification_text">Your usage stays on this phone.</string>
 
+    <!-- Friend notifications (#22). The friend is never named. -->
+    <string name="friends_channel_name">Friends</string>
+    <string name="friends_channel_description">Encouragement and reactions from your groups.</string>
+    <string name="friends_title_group">%1$s</string>
+    <string name="friends_title_group_emoji">%1$s %2$s</string>
+    <string name="friends_title_unknown_group">Your group</string>
+    <string name="friends_encouraged">A friend sent you: %1$s</string>
+    <string name="friends_encouraged_generic">A friend sent you encouragement.</string>
+    <string name="friends_reacted">A friend reacted %1$s to your update.</string>
+    <string name="reaction_clap">👏</string>
+    <string name="reaction_fire">🔥</string>
+    <string name="reaction_strong">💪</string>
+
+    <!-- Encourage templates: the text for each encouragements.template_key (EncouragementTemplate). -->
+    <string name="encourage_keep_going">Keep going!</string>
+    <string name="encourage_proud_of_you">Proud of you.</string>
+    <string name="encourage_you_got_this">You can do this.</string>
+    <string name="encourage_take_a_breath">Take a breath. You are doing well.</string>
+
     <!-- Intervention prompts. The keys are listed in assets/catalog/prompts.json. -->
     <string name="prompt_pause_still_want">Still want to open it?</string>
     <string name="prompt_pause_looking_for">What are you looking for right now?</string>
