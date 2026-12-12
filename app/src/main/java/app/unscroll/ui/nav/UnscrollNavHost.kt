@@ -154,6 +154,7 @@ fun UnscrollNavHost(
                     versionName = BuildConfig.VERSION_NAME,
                     onVersionTap = viewModel::onVersionTap,
                     onEnableDemo = viewModel::onEnableDemo,
+                    onJumpToWeek = viewModel::onJumpToWeek,
                     onDisableDemo = viewModel::onDisableDemo,
                     onEvaluateToday = viewModel::onEvaluateToday,
                     onSetUpDemoGroup = viewModel::onSetUpDemoGroup
@@ -330,6 +331,9 @@ private fun settingsViewModelFactory(container: AppContainer) = viewModelFactory
             baseConfig = container.baseConfig,
             enableDemo = { container.appScope.async { container.demoController.enable() }.await() },
             disableDemo = { container.appScope.async { container.demoController.disable() }.await() },
+            jumpToDemoWeek = { week ->
+                container.appScope.async { container.demoController.jumpToWeek(week) }.await()
+            },
             evaluateToday = { container.appScope.async { container.goalEvaluator.run(includeToday = true) }.await() },
             setUpDemoGroup = { container.appScope.async { container.demoGroupSeeder.seed() }.await() },
             // Only the error type: a message could hold package names.

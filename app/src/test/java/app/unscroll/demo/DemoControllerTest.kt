@@ -7,11 +7,17 @@ import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.insights.Experiment
+import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.LongestScrollTimeRule
 import app.unscroll.engine.insights.WeekData
+import app.unscroll.engine.insights.WeeklyReflection
+import app.unscroll.engine.mandarin.MandarinGrowth
+import app.unscroll.engine.model.DayUsage
 import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.plan.PlanSchedule
+import app.unscroll.engine.progress.ForgivingProgress
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.FakeClock
 import app.unscroll.engine.zones.DangerZones
@@ -66,6 +72,92 @@ class DemoControllerTest {
 
     private suspend fun recordRealOpen() =
         repo.recordOpen(OpenEvent("real.app", realNow.minusSeconds(60), OpenOutcome.IGNORED))
+
+    /** The stage the app would show now: good days since the install date, as the Today screen counts them. */
+    private suspend fun stage(): Int {
+        val install = checkNotNull(settings.settings.first().installDate)
+        val dates = generateSequence(install.minusDays(7)) { it.plusDays(1) }.takeWhile { it < today }.toList()
+        val days = dates.mapNotNull { date ->
+            repo.dailySummary(date)?.let { DayUsage(date, it.appMinutes, emptyList()) }
+        }
+        val good = ForgivingProgress(config.progress, clock)
+            .goodDays(days, config.targets.defaultPackages.toSet(), install, today)
+            .count { it.value }
+        return MandarinGrowth.state(good, PlanSchedule.week(install, today), 0, config.mandarin).stage
+    }
+
+    @Test
+    fun jumpingSetsTheWeekSeedsTheWeeksBeforeAndGrowsTheMandarin() = runTest {
+        mapOf(1 to 0, 4 to 2, 8 to 4).forEach { (week, expectedStage) ->
+            controller.jumpToWeek(week)
+
+            val saved = settings.settings.first()
+            val install = checkNotNull(saved.installDate)
+            assertTrue(saved.demoMode)
+            assertEquals(week, PlanSchedule.week(install, today))
+            assertEquals(today.minusDays(7L * (week - 1)), install)
+            val expectedDays = (1L..7L * (week - 1)).map { today.minusDays(it) }.toSet()
+            assertEquals(expectedDays, sessions().map { it.start.atZone(zone).toLocalDate() }.toSet(), "week $week")
+            assertEquals(expectedStage, stage(), "week $week")
+        }
+    }
+
+    @Test
+    fun anOlderHistoryKeepsTheLastWeekAndTheEveningDangerZone() = runTest {
+        controller.enable()
+        val lastWeek = (1L..7L).map { repo.dayUsage(today.minusDays(it)) }
+
+        listOf(4, 8).forEach { week ->
+            controller.jumpToWeek(week)
+
+            assertEquals(lastWeek, (1L..7L).map { repo.dayUsage(today.minusDays(it)) }, "week $week")
+            val zones = DangerZones.compute(opens(), sessions(), config.zones, zone)
+            assertTrue(zones.all { it.hour in 18..19 }, "week $week: $zones")
+            assertTrue(ZoneKey(today.dayOfWeek, 18, instagram) in zones, "week $week")
+            assertTrue(ZoneKey(today.plusDays(1).dayOfWeek, 18, instagram) in zones, "week $week")
+        }
+    }
+
+    @Test
+    fun theReflectionStillNamesTheEveningScrollsAfterAJump() = runTest {
+        controller.jumpToWeek(8)
+
+        val days = (1L..14L).map { repo.dayUsage(today.minusDays(it)) }
+        val insights = WeeklyReflection(
+            config,
+            clock,
+            InsightCatalog(listOf(Experiment("water_first", textKey = "experiment_water_first")))
+        )
+            .build(days, sessions(), opens(), config.targets.defaultPackages.toSet())
+            .insights
+
+        assertTrue(insights.any { it.ruleId == LongestScrollTimeRule.ID }, "$insights")
+    }
+
+    @Test
+    fun disablingAfterAJumpRestoresTheRealInstallDate() = runTest {
+        settings.setInstallDate(realInstall)
+        controller.enable()
+        controller.jumpToWeek(8)
+
+        controller.disable()
+
+        assertEquals(realInstall, settings.settings.first().installDate)
+        assertTrue(sessions().isEmpty())
+    }
+
+    @Test
+    fun loadingTheSampleDataAfterAJumpGivesWeekThreeAgain() = runTest {
+        controller.jumpToWeek(8)
+
+        controller.enable()
+
+        assertEquals(3, PlanSchedule.week(checkNotNull(settings.settings.first().installDate), today))
+        assertEquals(
+            (1L..7L).map { today.minusDays(it) }.toSet(),
+            sessions().map { it.start.atZone(zone).toLocalDate() }.toSet()
+        )
+    }
 
     @Test
     fun enablingSpeedsUpTheClockAndShowsWeekThree() = runTest {

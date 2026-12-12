@@ -14,8 +14,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Writes a believable week: the seven full days before today. The data is fixed, so every demo looks the same.
- * Evenings are heaviest, with the longest sessions after 18:00 on today's and tomorrow's weekday, so the
+ * Writes believable weeks: the full days before today. The data is fixed, so every demo looks the same.
+ * The last seven days are always the same. Older weeks repeat them with extra minutes during the day, more the
+ * further back, so time goes down and most days are good ones. Evenings are heaviest, with the longest sessions after 18:00 on today's and tomorrow's weekday, so the
  * evening is a danger zone on the day of seeding and the next one. A demo day is short, so reseed right before
  * presenting.
  */
@@ -24,25 +25,33 @@ class DemoSeeder(
     private val clock: Clock,
     private val defaultTargets: List<String> = AppConfig().targets.defaultPackages
 ) {
-    /** The install date that puts the plan in week 3 on [today]. */
-    fun installDate(today: LocalDate): LocalDate = today.minusWeeks(DEMO_PLAN_WEEK - 1L)
+    /** The install date that puts the plan in [week] on [today]. */
+    fun installDate(today: LocalDate, week: Int = DEMO_PLAN_WEEK): LocalDate = today.minusWeeks(week - 1L)
 
-    /** Adds the history; it doesn't delete what is there. Without a target app it uses the default ones. */
-    suspend fun seed(today: LocalDate, targetPackages: Set<String>) {
+    /**
+     * Adds [weeks] weeks of history; it doesn't delete what is there. Without a target app it uses the default
+     * ones.
+     */
+    suspend fun seed(today: LocalDate, targetPackages: Set<String>, weeks: Int = 1) {
         val apps = targetPackages.ifEmpty { defaultTargets.toSet() }.sorted()
         val main = apps.first()
         val other = apps.getOrElse(1) { main }
 
-        DAYS.forEach { day ->
-            val date = today.minusDays(day.daysAgo.toLong())
-            val sessions = sessionsOf(day, date, main, other)
+        for (daysAgo in 1..weeks * DAYS.size) {
+            // DAYS runs from 7 days ago to yesterday, and an older day copies the one with the same weekday.
+            val day = DAYS[DAYS.lastIndex - (daysAgo - 1) % DAYS.size]
+            val olderBy = (daysAgo - DAYS.size).coerceAtLeast(0)
+            val date = today.minusDays(daysAgo.toLong())
+            val sessions = sessionsOf(day, date, main, other) + extraSessions(olderBy, date, main)
             val opens = sessions.map { (session, outcome) -> OpenEvent(session.pkg, session.start, outcome) } +
                 day.dismissedAt.map { OpenEvent(main, at(date, it), OpenOutcome.DISMISSED) }
 
             sessions.forEach { repository.saveSession(it.first) }
             opens.forEach { repository.recordOpen(it) }
-            day.suggestions.forEach { (time, id) ->
-                repository.recordSuggestionDone(SuggestionDone(id, at(date, time)))
+            if (olderBy == 0) {
+                day.suggestions.forEach { (time, id) ->
+                    repository.recordSuggestionDone(SuggestionDone(id, at(date, time)))
+                }
             }
             repository.saveDailySummary(
                 DailySummary(
@@ -69,6 +78,20 @@ class DemoSeeder(
         )
     }
 
+    /**
+     * The extra use of a day [olderBy] days before the last week, split into short sessions over the morning and
+     * afternoon so that no hour comes close to the evening's.
+     */
+    private fun extraSessions(olderBy: Int, date: LocalDate, pkg: String): List<Pair<Session, OpenOutcome>> {
+        val minutes = olderBy * EXTRA_MINUTES_PER_DAY
+        return EXTRA_TIMES.mapIndexedNotNull { i, time ->
+            val share = minutes / EXTRA_TIMES.size + if (i < minutes % EXTRA_TIMES.size) 1 else 0
+            if (share == 0) return@mapIndexedNotNull null
+            val start = at(date, time)
+            Session(pkg, start, start.plusSeconds(share * 60L)) to OpenOutcome.IGNORED
+        }
+    }
+
     private fun at(date: LocalDate, time: LocalTime): Instant = date.atTime(time).atZone(clock.zone).toInstant()
 
     private class Day(
@@ -83,8 +106,11 @@ class DemoSeeder(
 
     private companion object {
         const val DEMO_PLAN_WEEK = 3
+        const val EXTRA_MINUTES_PER_DAY = 2
 
         fun t(hour: Int, minute: Int = 0): LocalTime = LocalTime.of(hour, minute)
+
+        val EXTRA_TIMES = listOf(t(7), t(9), t(11), t(14), t(16))
 
         val DAYS = listOf(
             Day(7, 52, 35, listOf(t(9, 15), t(16)), listOf(t(16, 2) to "water")),
