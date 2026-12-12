@@ -13,6 +13,9 @@ import app.unscroll.data.remote.AuthRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
+import app.unscroll.engine.catalog.CatalogParser
+import app.unscroll.engine.catalog.QuestCatalog
+import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.SystemClock
@@ -45,6 +48,12 @@ class AppContainer(val context: Context) {
             defaultTargets = AppConfig().targets.defaultPackages.toSet()
         )
     }
+
+    val questCatalog: QuestCatalog by lazy { CatalogParser.quests(readCatalog("quests")) }
+    val suggestionCatalog: SuggestionCatalog by lazy { CatalogParser.suggestions(readCatalog("suggestions")) }
+
+    private fun readCatalog(name: String): String =
+        context.assets.open("catalog/$name.json").bufferedReader().use { it.readText() }
 
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)

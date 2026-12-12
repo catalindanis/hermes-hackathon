@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -17,12 +18,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.navOptions
+import app.unscroll.AppContainer
 import app.unscroll.ui.groups.GroupDetailScreen
 import app.unscroll.ui.groups.GroupsScreen
 import app.unscroll.ui.groups.GroupsViewModel
 import app.unscroll.ui.groups.JoinGroupScreen
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
+import app.unscroll.ui.quests.questsViewModelFactory
 import app.unscroll.ui.reflection.ReflectionScreen
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsViewModel
@@ -31,6 +34,7 @@ import app.unscroll.ui.today.TodayViewModel
 
 @Composable
 fun UnscrollNavHost(
+    container: AppContainer,
     newLink: Uri?,
     onNewLinkHandled: () -> Unit,
     navController: NavHostController = rememberNavController()
@@ -52,9 +56,13 @@ fun UnscrollNavHost(
                 TodayScreen(uiState)
             }
             composable(Routes.QUESTS) {
-                val viewModel: QuestsViewModel = viewModel()
+                val viewModel: QuestsViewModel = viewModel(factory = questsViewModelFactory(container))
                 val uiState by viewModel.uiState.collectAsState()
-                QuestsScreen(uiState)
+                LifecycleResumeEffect(viewModel) {
+                    viewModel.refresh()
+                    onPauseOrDispose {}
+                }
+                QuestsScreen(uiState, onDone = viewModel::markDone)
             }
             composable(Routes.GROUPS) {
                 val viewModel: GroupsViewModel = viewModel()

@@ -107,4 +107,18 @@
     <string name="quest_reach_out">Say hi to a friend</string>
     <string name="quest_time_for_you">Time for you</string>
     <string name="quest_let_it_go">Close the app when you don\'t need it</string>
+
+    <!-- Quests screen. -->
+    <string name="quests_week_title">This week</string>
+    <string name="quests_week_body">Every week starts fresh. Each small step counts.</string>
+    <string name="quests_progress">%1$d of %2$d</string>
+    <string name="quests_completed">Complete for this week. Nice.</string>
+    <string name="quests_ideas_title">Ideas for a break</string>
+    <string name="quests_ideas_body">Tap Done after you try one.</string>
+    <string name="quests_done">Done</string>
+    <string name="quests_done_today">Done today</string>
+    <string name="quests_mark_done_description">Mark as done: %1$s</string>
+    <string name="quests_done_today_description">Done today: %1$s</string>
+    <string name="quests_hobby_step_named">Take one small step in your hobby: %1$s</string>
+    <string name="quests_save_failed">That was not saved. Please try again.</string>
 </resources>
