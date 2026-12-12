@@ -64,7 +64,6 @@
     <string name="hobby_walking_detail">around the block</string>
     <string name="hobby_cooking_detail">something small</string>
     <string name="reflection_title">Reflection</string>
-    <string name="group_title">Group</string>
     <string name="group_start_title">Better with a few friends.</string>
     <string name="group_start_body">Up to %1$d people and one shared goal. No chat, no rankings, no shame.</string>
     <string name="group_start_join_title">Got a code from a friend?</string>
@@ -91,7 +90,6 @@
     <string name="group_goal_none_left">Every goal is already running in this group.</string>
     <string name="group_invite_title">Invite friends</string>
     <string name="group_copy_code">Copy code</string>
-    <string name="group_code_copied">Code copied</string>
     <string name="group_header_members">%1$d of %2$d members · code %3$s</string>
     <string name="group_shared_goal">Shared goal</string>
     <string name="group_goal_days_needed">%1$d of %2$d days needed</string>
@@ -104,7 +102,6 @@
     <string name="group_feed">Group feed</string>
     <string name="group_feed_empty">Nothing here yet. News shows up as the group goes.</string>
     <string name="group_encourage">Encourage</string>
-    <string name="group_encourage_description">Encourage %1$s</string>
     <string name="group_encouraged">Cheer sent</string>
     <string name="reaction_clap">Clap</string>
     <string name="reaction_fire">Fire</string>
@@ -119,21 +116,14 @@
     <string name="feed_goal_completed">The group made it: “%1$s”!</string>
     <string name="feed_weekly_recap">Together you gained %1$s hours last week.</string>
     <string name="join_title">Join a group</string>
-    <string name="join_action">Join group</string>
     <string name="join_code_label">Invite code</string>
 
-    <string name="groups_empty">Share a goal with a few friends. Create a group, or join one with a code.</string>
-    <string name="groups_create">Create a group</string>
-    <string name="groups_join_with_code">Join with a code</string>
     <string name="groups_retry">Try again</string>
-    <string name="create_group_title">New group</string>
     <string name="create_group_name_label">Group name</string>
-    <string name="create_group_emoji_label">Group emoji</string>
     <string name="create_group_action">Create group</string>
     <string name="profile_name_label">Your name</string>
     <string name="profile_name_hint">Your friends in the group see this.</string>
     <string name="profile_emoji_label">Your emoji</string>
-    <string name="group_invite_code">Invite code</string>
     <string name="group_share">Share invite</string>
     <string name="group_share_text">Join my group on Unscroll: %1$s\nOr choose \"Join with a code\" and type %2$s</string>
     <string name="group_members">Members</string>
@@ -142,15 +132,9 @@
     <string name="group_member_me">You</string>
     <string name="group_goals">Goals</string>
     <string name="group_no_goals">No goal yet. Pick one to try together.</string>
-    <string name="group_start_goal">Start a goal</string>
-    <string name="group_pick_goal">Pick a goal</string>
-    <string name="group_cancel">Cancel</string>
-    <string name="group_goal_progress">%1$d of %2$d days needed</string>
     <string name="group_goal_day">Day %1$d of %2$d</string>
     <string name="group_goal_reached">Goal reached. Well done, everyone!</string>
     <string name="group_goal_ended">This goal has ended.</string>
-    <string name="group_template_days">%1$d good days out of %2$d</string>
-    <string name="group_template_start">Start this goal</string>
     <string name="goal_title_instagram_max_1h">Less Instagram</string>
     <string name="goal_title_no_phone_after_11pm">No phone after 11 PM</string>
     <string name="goal_title_social_max_3h">Social apps under 3 hours</string>
@@ -270,6 +254,10 @@
     <string name="card_landing_accept">I\'ll do it</string>
     <string name="card_landing_not_now">Not now</string>
     <string name="card_close">Close</string>
+    <string name="card_pause_either">Either answer is fine.</string>
+    <string name="card_wind_down_ok">OK</string>
+    <string name="card_rating_question">Did this card help?</string>
+    <string name="card_rating_thanks">Thanks. I\'ll learn from that.</string>
     <string name="card_rating_helped">This helped</string>
     <string name="card_rating_annoying">Annoying</string>
 
@@ -302,7 +290,6 @@
     <string name="today_afternoon">Good afternoon.</string>
     <string name="today_evening">Good evening.</string>
     <string name="today_settings">Settings</string>
-    <string name="today_week_strip">This week</string>
     <string name="today_day_good">%1$s, a good day</string>
     <string name="today_day_not_good">%1$s, not a good day</string>
     <string name="today_day_no_data">%1$s, nothing recorded</string>
