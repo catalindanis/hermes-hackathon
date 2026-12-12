@@ -371,9 +371,9 @@ private fun reactionEmoji(kind: ReactionKind): String = when (kind) {
 }
 
 private fun reactionLabel(kind: ReactionKind): Int = when (kind) {
-    ReactionKind.CLAP -> R.string.reaction_clap
-    ReactionKind.FIRE -> R.string.reaction_fire
-    ReactionKind.STRONG -> R.string.reaction_strong
+    ReactionKind.CLAP -> R.string.reaction_name_clap
+    ReactionKind.FIRE -> R.string.reaction_name_fire
+    ReactionKind.STRONG -> R.string.reaction_name_strong
 }
 
 @Composable

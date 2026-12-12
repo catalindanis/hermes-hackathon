@@ -103,9 +103,9 @@
     <string name="group_feed_empty">Nothing here yet. News shows up as the group goes.</string>
     <string name="group_encourage">Encourage</string>
     <string name="group_encouraged">Cheer sent</string>
-    <string name="reaction_clap">Clap</string>
-    <string name="reaction_fire">Fire</string>
-    <string name="reaction_strong">Strong</string>
+    <string name="reaction_name_clap">Clap</string>
+    <string name="reaction_name_fire">Fire</string>
+    <string name="reaction_name_strong">Strong</string>
     <string name="reaction_description">%1$s, %2$d. Tap to react.</string>
     <string name="reaction_description_mine">%1$s, %2$d, including yours. Tap to take it back.</string>
     <string name="feed_someone">Someone in the group</string>
