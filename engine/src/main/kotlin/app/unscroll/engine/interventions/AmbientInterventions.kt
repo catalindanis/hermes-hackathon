@@ -38,10 +38,3 @@ class TintFade(private val config: FadeConfig) : Intervention {
         return if (alpha > 0.0) Cue(mapOf("alpha" to alpha)) else null
     }
 }
-
-/** True grayscale once the fade is complete. */
-class SystemGrayscaleAtFadeEnd(private val config: FadeConfig) : Intervention {
-    override val id = InterventionId.SYSTEM_GRAYSCALE
-
-    override fun onTick(moment: Moment): Cue? = if (moment.inputs.sessionMinutes >= config.endMinutes) Cue() else null
-}

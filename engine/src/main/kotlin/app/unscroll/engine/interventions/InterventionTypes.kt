@@ -7,7 +7,6 @@ enum class InterventionId {
     TIME_BAR,
     HAPTIC_PULSE,
     TINT_FADE,
-    SYSTEM_GRAYSCALE,
     OPEN_PAUSE,
     WIND_DOWN,
     STOPPING_POINT,

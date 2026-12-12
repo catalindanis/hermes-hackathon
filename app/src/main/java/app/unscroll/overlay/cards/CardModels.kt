@@ -32,7 +32,7 @@ data class CardOutcome(val interventionId: InterventionId, val variantId: String
 enum class CardExit { CLOSED, DISMISSED, WENT_HOME }
 
 object CardMapper {
-    /** The interventions shown as cards. The ambient ones (tint, time bar, haptics, grayscale) are #14's layers. */
+    /** The interventions shown as cards. The ambient ones (tint, time bar, haptics) are #14's layers. */
     val cardInterventions: Set<InterventionId> =
         setOf(
             InterventionId.OPEN_PAUSE,

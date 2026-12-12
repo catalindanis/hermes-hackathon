@@ -9,7 +9,6 @@ import app.unscroll.engine.interventions.InterventionId.HAPTIC_PULSE
 import app.unscroll.engine.interventions.InterventionId.OPEN_PAUSE
 import app.unscroll.engine.interventions.InterventionId.SOFT_LANDING
 import app.unscroll.engine.interventions.InterventionId.STOPPING_POINT
-import app.unscroll.engine.interventions.InterventionId.SYSTEM_GRAYSCALE
 import app.unscroll.engine.interventions.InterventionId.TIME_BAR
 import app.unscroll.engine.interventions.InterventionId.TINT_FADE
 import app.unscroll.engine.interventions.InterventionId.WIND_DOWN
@@ -75,7 +74,6 @@ class InterventionPolicyTest {
                     TIME_BAR to everyTick,
                     HAPTIC_PULSE to pulses,
                     TINT_FADE to (901..SESSION_SECONDS).toList(),
-                    SYSTEM_GRAYSCALE to (1800..SESSION_SECONDS).toList(),
                     WIND_DOWN to listOf(23 * 60),
                     STOPPING_POINT to listOf(25 * 60)
                 )
@@ -87,7 +85,6 @@ class InterventionPolicyTest {
                     TIME_BAR to everyTick,
                     HAPTIC_PULSE to pulses,
                     TINT_FADE to (901..SESSION_SECONDS).toList(),
-                    SYSTEM_GRAYSCALE to (1800..SESSION_SECONDS).toList(),
                     WIND_DOWN to listOf(18 * 60),
                     STOPPING_POINT to listOf(20 * 60)
                 )

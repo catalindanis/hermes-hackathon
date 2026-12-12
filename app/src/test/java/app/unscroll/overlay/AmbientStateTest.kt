@@ -60,18 +60,8 @@ class AmbientStateTest {
     }
 
     @Test
-    fun grayscaleAndPulseFlags() {
-        val state = AmbientState.from(
-            listOf(
-                d(InterventionId.SYSTEM_GRAYSCALE),
-                d(
-                    InterventionId.HAPTIC_PULSE,
-                    "default",
-                    "pulse" to 1.0
-                )
-            )
-        )
-        assertTrue(state.grayscale)
+    fun pulseFlag() {
+        val state = AmbientState.from(listOf(d(InterventionId.HAPTIC_PULSE, "default", "pulse" to 1.0)))
         assertTrue(state.pulse)
         assertNull(state.tint)
         assertNull(state.timeBarProgress)

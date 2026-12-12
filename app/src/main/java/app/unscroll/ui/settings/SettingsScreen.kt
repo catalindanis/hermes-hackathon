@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
@@ -84,7 +83,6 @@ fun SettingsScreen(
                 uiState.timings.forEach { TimingRow(it, onTimingChange) }
             }
 
-            GrayscaleCard()
             PrivacyCard()
 
             if (uiState.showDemo) {
@@ -100,29 +98,6 @@ fun SettingsScreen(
                     .clickable(onClick = onVersionTap)
                     .heightIn(min = 48.dp)
                     .wrapContentHeight()
-            )
-        }
-    }
-}
-
-@Composable
-private fun GrayscaleCard() {
-    UnscrollCard(spacing = 8.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconBadge(UnscrollIcons.Contrast, UnscrollColors.AmberSoft)
-            Text(stringResource(R.string.settings_grayscale_title), style = MaterialTheme.typography.titleSmall)
-        }
-        Text(
-            stringResource(R.string.settings_grayscale_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = UnscrollColors.Body
-        )
-        SelectionContainer {
-            Text(
-                stringResource(R.string.settings_grayscale_command),
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = UnscrollColors.Ink
             )
         }
     }

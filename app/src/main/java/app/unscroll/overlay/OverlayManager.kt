@@ -13,19 +13,15 @@ import app.unscroll.engine.interventions.InterventionDecision
 
 /**
  * Renders the ambient interventions: the tint and the time bar share one full-screen, touch-through
- * `TYPE_APPLICATION_OVERLAY` window; haptics and system grayscale need no window. Cards are #15.
+ * `TYPE_APPLICATION_OVERLAY` window; haptics need no window. Cards are #15.
  *
  * Pass every tick's decisions to [render]: a layer stays on only while its decision is in the list. Call [clear] when
  * the person leaves the target app or the service stops. Call from the main thread.
  *
  * Use the one instance in `AppContainer`: two touch-through windows of one app add up past the 0.8 opacity limit
- * and block touches, and two instances would undo each other's grayscale.
+ * and block touches.
  */
-class OverlayManager(
-    private val context: Context,
-    private val haptics: Haptics = Haptics(context),
-    private val grayscale: SystemGrayscale = SystemGrayscale.create(context)
-) {
+class OverlayManager(private val context: Context, private val haptics: Haptics = Haptics(context)) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val tint = TintLayer(context, WINDOW_ALPHA)
     private val timeBar = TimeBarLayer(context)
@@ -46,20 +42,11 @@ class OverlayManager(
     }
     private var attached = false
 
-    init {
-        // A grayscale left on by a killed process is undone as soon as the overlay exists again.
-        grayscale.restore()
-    }
-
     val isShowing: Boolean get() = attached
-
-    /** False until `WRITE_SECURE_SETTINGS` is granted over adb: then only the tint fade is used. */
-    val canUseGrayscale: Boolean get() = grayscale.isAllowed
 
     fun render(decisions: List<InterventionDecision>) {
         val state = AmbientState.from(decisions)
         if (state.pulse) haptics.pulse()
-        if (state.grayscale) grayscale.enable() else grayscale.restore()
 
         if (state.tint == null && state.timeBarProgress == null) {
             tint.update(null)
@@ -72,12 +59,11 @@ class OverlayManager(
         timeBar.update(state.timeBarProgress)
     }
 
-    /** Removes every layer and restores the display colours. */
+    /** Removes every layer. */
     fun clear() {
         tint.update(null)
         timeBar.update(null)
         detach()
-        grayscale.restore()
     }
 
     private fun attach(): Boolean {
