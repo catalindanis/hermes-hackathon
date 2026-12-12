@@ -9,7 +9,8 @@ ADR [0003](../docs/decisions/0003-supabase-backend-no-fcm.md) and
 supabase/
 ├── migrations/NNNN_*.sql   # applied in order; never edit one that is merged, add a new file
 ├── seed.sql                # app_config values and goal templates (safe to re-run)
-└── tests/rls_check.sql     # manual RLS check, rolls itself back
+├── tests/rls_check.sql     # manual RLS check, cleans up after itself
+└── tests/group_rpcs_check.sql  # manual check of the group RPCs (#18), cleans up after itself
 ```
 
 ## 1. Create the project
@@ -24,7 +25,7 @@ supabase/
 Either way works. Run the migrations in number order, then the seed.
 
 **Dashboard (no install):** open **SQL Editor → New query**, paste the contents of each file in
-`migrations/` in order (`0001_init.sql`, `0002_…`), press **Run**, then do the same with `seed.sql`.
+`migrations/` in order (`0001_init.sql`, `0002_grants.sql`, `0003_group_rpcs.sql`, …), press **Run**, then do the same with `seed.sql`.
 
 **Supabase CLI:**
 
@@ -60,7 +61,13 @@ three test users and three groups, acts as one of the users, and shows one row p
 or `FAIL`. Every row should say `PASS`. It deletes its test data before the final result, and if
 anything errors the editor rolls the whole run back, so nothing is left behind either way.
 
-## 6. Check the app's sign-in (one user, one profile)
+## 6. Check the group RPCs
+
+Paste all of [`tests/group_rpcs_check.sql`](tests/group_rpcs_check.sql) into the SQL editor and run it. Five test
+users create, join and leave groups, and the script lowers `group.maxMembers` to 3 and then raises it to 4 to show
+the cap follows `app_config`. Every row should say `PASS`. It puts the cap back and deletes its test data.
+
+## 7. Check the app's sign-in (one user, one profile)
 
 Put `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `local.properties` (or as environment variables) and run:
 
@@ -92,6 +99,18 @@ with "permission denied" before RLS runs.
 | `encouragements` | sender and recipient | send as yourself to a member of your group |
 
 `is_member(group_id)` is a `security definer` helper the policies use to check membership.
+
+**Group RPCs** (`0003_group_rpcs.sql`), executable by `authenticated` only. Each acts on the caller (`auth.uid()`):
+
+| RPC | Returns | Errors (message, SQLSTATE `P0001`) |
+|---|---|---|
+| `create_group(name, emoji)` | the `groups` row | `invalid_name` (blank or over 40 chars), `invalid_emoji` (over 16 chars) |
+| `join_group(code)` | the group id | `invalid_code`, `group_full` (members ≥ `app_config.group.maxMembers`) |
+| `leave_group(group_id)` | nothing | none; leaving a group you aren't in does nothing |
+
+All three raise `not_authenticated` without a signed-in user. Creating and joining write a `member_joined` feed
+event; joining a group you're already in returns its id and writes nothing. When the last member leaves, the group
+is deleted and its code stops working.
 
 ## Adding things
 
