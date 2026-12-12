@@ -1,0 +1,27 @@
+{
+  "prompts": [
+    { "id": "pause_still_want", "intervention": "OPEN_PAUSE", "textKey": "prompt_pause_still_want" },
+    { "id": "pause_looking_for", "intervention": "OPEN_PAUSE", "textKey": "prompt_pause_looking_for" },
+    { "id": "pause_one_breath", "intervention": "OPEN_PAUSE", "textKey": "prompt_pause_one_breath" },
+    { "id": "pause_how_feel", "intervention": "OPEN_PAUSE", "textKey": "prompt_pause_how_feel" },
+    { "id": "pause_right_time", "intervention": "OPEN_PAUSE", "textKey": "prompt_pause_right_time" },
+
+    { "id": "wind_down_two_minutes", "intervention": "WIND_DOWN", "textKey": "prompt_wind_down_two_minutes" },
+    { "id": "wind_down_last_one", "intervention": "WIND_DOWN", "textKey": "prompt_wind_down_last_one" },
+    { "id": "wind_down_soon", "intervention": "WIND_DOWN", "textKey": "prompt_wind_down_soon" },
+    { "id": "wind_down_finish", "intervention": "WIND_DOWN", "textKey": "prompt_wind_down_finish" },
+    { "id": "wind_down_stretch", "intervention": "WIND_DOWN", "textKey": "prompt_wind_down_stretch" },
+
+    { "id": "stop_good_point", "intervention": "STOPPING_POINT", "textKey": "prompt_stop_good_point" },
+    { "id": "stop_natural_break", "intervention": "STOPPING_POINT", "textKey": "prompt_stop_natural_break" },
+    { "id": "stop_your_time", "intervention": "STOPPING_POINT", "textKey": "prompt_stop_your_time" },
+    { "id": "stop_look_up", "intervention": "STOPPING_POINT", "textKey": "prompt_stop_look_up" },
+    { "id": "stop_enough", "intervention": "STOPPING_POINT", "textKey": "prompt_stop_enough" },
+
+    { "id": "landing_next_thing", "intervention": "SOFT_LANDING", "textKey": "prompt_landing_next_thing" },
+    { "id": "landing_how_about", "intervention": "SOFT_LANDING", "textKey": "prompt_landing_how_about" },
+    { "id": "landing_one_small", "intervention": "SOFT_LANDING", "textKey": "prompt_landing_one_small" },
+    { "id": "landing_ready_for", "intervention": "SOFT_LANDING", "textKey": "prompt_landing_ready_for" },
+    { "id": "landing_nice_pause", "intervention": "SOFT_LANDING", "textKey": "prompt_landing_nice_pause" }
+  ]
+}

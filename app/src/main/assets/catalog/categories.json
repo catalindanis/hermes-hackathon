@@ -1,0 +1,16 @@
+{
+  "categories": [
+    {
+      "id": "social",
+      "packages": [
+        "com.instagram.android",
+        "com.zhiliaoapp.musically",
+        "com.ss.android.ugc.trill",
+        "com.facebook.katana",
+        "com.snapchat.android",
+        "com.twitter.android",
+        "com.reddit.frontpage"
+      ]
+    }
+  ]
+}

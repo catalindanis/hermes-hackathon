@@ -1,0 +1,8 @@
+{
+  "quests": [
+    { "id": "move_a_little", "titleKey": "quest_move_a_little", "suggestionIds": ["stretch", "walk"], "weeklyTarget": 5 },
+    { "id": "stay_hydrated", "titleKey": "quest_stay_hydrated", "suggestionIds": ["water"], "weeklyTarget": 5 },
+    { "id": "reach_out", "titleKey": "quest_reach_out", "suggestionIds": ["text_friend"], "weeklyTarget": 2 },
+    { "id": "time_for_you", "titleKey": "quest_time_for_you", "suggestionIds": ["book_page", "hobby_step"], "weeklyTarget": 3 }
+  ]
+}

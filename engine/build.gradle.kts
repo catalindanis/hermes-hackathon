@@ -22,5 +22,10 @@ tasks.test {
     inputs.file(rootProject.file("app/src/main/assets/config/defaults.json"))
     // InsightCatalogParserTest reads the shipped catalog and checks its string keys.
     inputs.file(rootProject.file("app/src/main/assets/catalog/insights.json"))
+    // CatalogParserTest reads the other shipped catalogs.
+    inputs.file(rootProject.file("app/src/main/assets/catalog/prompts.json"))
+    inputs.file(rootProject.file("app/src/main/assets/catalog/suggestions.json"))
+    inputs.file(rootProject.file("app/src/main/assets/catalog/quests.json"))
+    inputs.file(rootProject.file("app/src/main/assets/catalog/categories.json"))
     inputs.file(rootProject.file("app/src/main/res/values/strings.xml"))
 }
