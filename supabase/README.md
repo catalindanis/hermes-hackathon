@@ -60,6 +60,19 @@ three test users and three groups, acts as one of the users, and shows one row p
 or `FAIL`. Every row should say `PASS`. It deletes its test data before the final result, and if
 anything errors the editor rolls the whole run back, so nothing is left behind either way.
 
+## 6. Check the app's sign-in (one user, one profile)
+
+Put `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `local.properties` (or as environment variables) and run:
+
+1. In **Authentication → Users** and in **Table Editor → profiles**, note the number of rows.
+2. Uninstall the app if it's installed (`adb uninstall app.unscroll`), then `node scripts/gradle.mjs installDebug`
+   and open it. On launch it signs in anonymously and creates its `profiles` row (empty `display_name`).
+3. Refresh both pages: exactly **one** new anonymous user and **one** new `profiles` row whose `id` is that user's id.
+4. Close the app completely and open it again. Neither count changes: the saved session is reused.
+
+If nothing appears, check Logcat for `AppContainer`: it logs only the error kind (for example `AUTH` when anonymous
+sign-ins are off, `NETWORK` without internet). Without a URL or key the app logs that it runs offline.
+
 ## What clients can do (v1)
 
 Policies apply to the `authenticated` role, which anonymous users also get. `anon` gets nothing.
