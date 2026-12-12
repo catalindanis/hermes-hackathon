@@ -148,7 +148,11 @@ class UsageMonitor(
         if (date == today) return
         today = date
 
-        val earliest = repo.earliestSessionStart()?.atZone(clock.zone)?.toLocalDate()
+        // Every monitored day gets a summary, also one without target app use (the Today screen needs it).
+        val earliest = listOfNotNull(
+            repo.earliestSessionStart()?.atZone(clock.zone)?.toLocalDate(),
+            installDate
+        ).minOrNull()
         DailySummaries.missingDays(repo.latestDailySummaryDate(), earliest, date).forEach { day ->
             val (from, to) = dayStart(day) to dayStart(day.plusDays(1))
             repo.saveDailySummary(

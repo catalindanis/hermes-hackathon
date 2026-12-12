@@ -262,6 +262,19 @@ class UsageMonitorTest {
     }
 
     @Test
+    fun daysWithoutUseSinceInstallGetAnEmptySummary() = runTest {
+        val store = settings()
+        store.setHistoryImported(true)
+        store.setInstallDate(LocalDate.of(2026, 12, 8))
+
+        monitor(store).start()
+
+        assertEquals(0, repo.dailySummary(LocalDate.of(2026, 12, 8))?.totalOpens)
+        assertEquals(emptyMap(), repo.dailySummary(LocalDate.of(2026, 12, 9))?.appMinutes)
+        assertEquals(null, repo.dailySummary(LocalDate.of(2026, 12, 10)))
+    }
+
+    @Test
     fun aRegularHourBecomesADangerZone() = runTest {
         val store = settings()
         store.setHistoryImported(true)
