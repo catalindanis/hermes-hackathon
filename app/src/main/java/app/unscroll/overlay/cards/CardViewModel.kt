@@ -19,11 +19,11 @@ import kotlinx.coroutines.launch
  * owned by a service, which has no `ViewModelStoreOwner`. [scope] must outlive the card so writes still finish after
  * it closes. The first action that ends the card wins; later ones are ignored.
  *
- * @param pkg the target app the breath pause was shown for; needed to record its open outcome.
+ * @param openId the `OpenEvent` sensing saved for the open the breath pause was shown for; its outcome is set here.
  */
 class CardViewModel(
     initial: CardUiState,
-    private val pkg: String?,
+    private val openId: Long?,
     private val recorder: CardRecorder,
     private val clock: Clock,
     private val scope: CoroutineScope,
@@ -116,7 +116,7 @@ class CardViewModel(
     fun close() {
         if (!finish()) return
         recordDismissed()
-        onExit(CardExit.CLOSED)
+        onExit(CardExit.DISMISSED)
     }
 
     private fun finish(): Boolean {
@@ -127,10 +127,9 @@ class CardViewModel(
     }
 
     private fun recordOpen(outcome: OpenOutcome) {
-        val target = pkg ?: return
+        val open = openId ?: return
         if (state.value.interventionId != InterventionId.OPEN_PAUSE) return
-        val at = clock.now()
-        scope.launch { recorder.openOutcome(target, at, outcome) }
+        scope.launch { recorder.openOutcome(open, outcome) }
     }
 
     private fun recordDismissed() {

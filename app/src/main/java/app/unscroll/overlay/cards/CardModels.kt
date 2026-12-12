@@ -25,8 +25,11 @@ data class CardUiState(
 /** Reported for every rating and for "I don't need this now", so the bandit can learn (#16). */
 data class CardOutcome(val interventionId: InterventionId, val variantId: String, val helped: Boolean)
 
-/** How a card ended, for the window that hosts it. */
-enum class CardExit { CLOSED, WENT_HOME }
+/**
+ * How a card ended, for the window that hosts it. [WENT_HOME] ("I don't need this now") and [DISMISSED] (close, "Not
+ * now", the stopping point's OK) are dismissals the policy can answer; [CLOSED] ("Open anyway", "I'll do it") is not.
+ */
+enum class CardExit { CLOSED, DISMISSED, WENT_HOME }
 
 object CardMapper {
     /** The interventions shown as cards. The ambient ones (tint, time bar, haptics, grayscale) are #14's layers. */

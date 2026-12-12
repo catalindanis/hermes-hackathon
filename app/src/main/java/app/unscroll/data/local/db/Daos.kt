@@ -18,6 +18,9 @@ interface OpenEventDao {
     @Insert
     suspend fun insertAll(events: List<OpenEventEntity>)
 
+    @Query("UPDATE open_events SET outcome = :outcome WHERE id = :id")
+    suspend fun setOutcome(id: Long, outcome: String)
+
     @Query("SELECT EXISTS(SELECT 1 FROM open_events WHERE pkg = :pkg AND at = :at)")
     suspend fun exists(pkg: String, at: Long): Boolean
 

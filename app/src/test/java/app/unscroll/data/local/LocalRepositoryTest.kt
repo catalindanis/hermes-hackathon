@@ -62,6 +62,18 @@ class LocalRepositoryTest {
     }
 
     @Test
+    fun setOpenOutcomeUpdatesTheSavedOpenWithoutAddingOne() = runTest {
+        val id = repo.recordOpen(OpenEvent("a", at(10, 12), OpenOutcome.IGNORED))
+
+        repo.setOpenOutcome(id, OpenOutcome.INTENTIONAL)
+
+        assertEquals(
+            listOf(OpenOutcome.INTENTIONAL),
+            repo.opensBetween(at(10, 0), at(11, 0)).map { it.outcome }
+        )
+    }
+
+    @Test
     fun saveSessionUpdatesTheOneWithTheSamePackageAndStart() = runTest {
         val id = repo.saveSession(Session("a", at(10, 9), null))
         val sameId = repo.saveSession(Session("a", at(10, 9), at(10, 9, 20)))

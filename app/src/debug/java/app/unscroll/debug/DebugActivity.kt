@@ -215,8 +215,7 @@ class DebugActivity : ComponentActivity() {
     private fun showCard(id: InterventionId) {
         val container = (application as UnscrollApp).container
         val variant = container.promptCatalog.variantIds(id).firstOrNull() ?: return
-        val target = container.config.targets.defaultPackages.firstOrNull()
-        container.cardController.show(InterventionDecision(id, variant, emptyMap()), target)
+        container.cardController.show(InterventionDecision(id, variant, emptyMap()))
     }
 
     private fun refresh() {

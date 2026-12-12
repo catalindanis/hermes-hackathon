@@ -5,7 +5,6 @@ import app.unscroll.data.local.model.InterventionRating
 import app.unscroll.data.local.model.InterventionShow
 import app.unscroll.data.local.model.SuggestionDone
 import app.unscroll.engine.interventions.InterventionId
-import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
 import java.time.Instant
 
@@ -19,7 +18,8 @@ interface CardRecorder {
     /** The person closed the card or chose "I don't need this now". */
     suspend fun dismissed(showId: Long)
 
-    suspend fun openOutcome(pkg: String, at: Instant, outcome: OpenOutcome)
+    /** The breath pause's answer for the open [openId] that sensing saved. */
+    suspend fun openOutcome(openId: Long, outcome: OpenOutcome)
 
     suspend fun suggestionDone(suggestionId: String, at: Instant)
 }
@@ -33,9 +33,7 @@ class RoomCardRecorder(private val repository: LocalRepository) : CardRecorder {
 
     override suspend fun dismissed(showId: Long) = repository.markInterventionShowDismissed(showId)
 
-    override suspend fun openOutcome(pkg: String, at: Instant, outcome: OpenOutcome) {
-        repository.recordOpen(OpenEvent(pkg, at, outcome))
-    }
+    override suspend fun openOutcome(openId: Long, outcome: OpenOutcome) = repository.setOpenOutcome(openId, outcome)
 
     override suspend fun suggestionDone(suggestionId: String, at: Instant) {
         repository.recordSuggestionDone(SuggestionDone(suggestionId, at))

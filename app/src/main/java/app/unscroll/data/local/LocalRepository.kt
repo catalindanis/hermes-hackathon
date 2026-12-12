@@ -12,6 +12,7 @@ import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.engine.model.DayUsage
 import app.unscroll.engine.model.DayUsages
 import app.unscroll.engine.model.OpenEvent
+import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.model.Session
 import app.unscroll.engine.time.Clock
 import java.time.Instant
@@ -28,6 +29,9 @@ import kotlinx.coroutines.withContext
  */
 class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock) {
     suspend fun recordOpen(event: OpenEvent): Long = db.openEvents().insert(event.toEntity())
+
+    /** Sets the outcome of the open [id] that sensing saved, once the breath pause knows it. */
+    suspend fun setOpenOutcome(id: Long, outcome: OpenOutcome) = db.openEvents().setOutcome(id, outcome.name)
 
     /**
      * Saves backfilled history in one transaction. An open already saved at the same (pkg, at) is skipped, so a
