@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  */
 class FeedRepository(
     provider: SupabaseProvider,
-    auth: AuthRepository,
+    private val auth: AuthRepository,
     private val changes: FeedChangeSource = RealtimeFeedChangeSource(provider)
 ) {
     private val remote = RemoteSession(provider, auth)
@@ -45,6 +45,8 @@ class FeedRepository(
         val refresh = Channel<Unit>(Channel.CONFLATED)
         val shownIds = AtomicReference<Set<Long>>(emptySet())
         launch {
+            // The socket must join as the signed-in user (the anon role can read nothing), so sign in first.
+            if (auth.ensureSignedIn().isFailure) return@launch
             changes.changes(groupId)
                 // A failing connection must not take the feed down: keep what we have.
                 .catch { }

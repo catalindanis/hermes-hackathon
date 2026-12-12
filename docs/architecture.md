@@ -434,7 +434,7 @@ class GroupRepository {
 }
 class GoalRepository {
   suspend fun templates(): Result<List<GoalTemplate>>                 // active ones; params are catalog data
-  suspend fun startGoal(groupId, templateId, params: JsonObject? = null, durationDays: Int? = null, requiredDays: Int? = null): Result<Goal>
+  suspend fun startGoal(groupId, templateId, params: Map<String, Int>? = null, durationDays: Int? = null, requiredDays: Int? = null): Result<Goal>
   suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> // status active; use Goal.lastDay, metricType null = template off
   suspend fun submitDailyResult(goalId, day: LocalDate, met: Boolean, showName: Boolean): Result<Unit>
   suspend fun submitWeeklyGain(groupId, weekStart: LocalDate, halfHours: Int): Result<Unit>
@@ -459,15 +459,19 @@ class FeedRepository {
 - **The feed flow.** It emits a `Result` after the first read and again on every live change: a new event, a reaction on an
   event that is on screen, a reconnect, the caller's own `react` / `unreact`, and `refresh()`. A failed read is a failure and
   the flow stays open, so the next change or a `refresh()` can recover. Live changes come from a `FeedChangeSource`
-  (`RealtimeFeedChangeSource`: INSERT on `feed_events` filtered by `group_id` and INSERT on `reactions`, never DELETE). If
-  that connection fails, the feed keeps working without live updates. Reactions removed by other people show on the next
+  (`RealtimeFeedChangeSource`: INSERT on `feed_events` filtered by `group_id` and INSERT on `reactions`, never DELETE; it
+  reports every join of the channel, so a reconnect reads again). The feed signs in before the socket joins. If that
+  connection fails, the feed keeps working without live updates until it is collected again. Reactions removed by other people show on the next
   read. Each `FeedItem` has counts per `ReactionKind` and the kinds the signed-in user gave, never other users' ids.
-- **Privacy.** The DTOs the app sends (`DailyResultDto`, `ReactionDto`, `EncouragementDto`, `SubmitWeeklyGainArgs`, `WeekArgs`
-  and the group and goal RPC arguments) hold only ids, a day, `met`, `show_name`, rounded half-hours, a reaction kind and a
-  string key. `OutgoingDtoPrivacyTest` pins their field names, so a new field there fails the test until it is reviewed.
-  `GoalTemplate.params` and `Goal.params` are catalog data read from the server (a package or a threshold the team
-  set, or a number the group chose): the device evaluates them with `GoalMetricRegistry`, and nothing like them is sent
-  back.
+- **Privacy.** About the person, the DTOs the app sends (`DailyResultDto`, `ReactionDto`, `EncouragementDto`,
+  `SubmitWeeklyGainArgs`, `WeekArgs` and the group RPC arguments) hold only ids, a day, `met`, `show_name`, rounded
+  half-hours, a reaction kind and a string key. The one value a group chooses is the numeric target of a new goal:
+  `startGoal(params: Map<String, Int>?)` sends whole numbers (such as `maxMinutes`) that override the template's, which
+  the server accepts only for numeric keys the template has. It is a number the group agreed on, not a measurement, and
+  no text can be sent. `OutgoingDtoPrivacyTest` pins the field names, so a new field fails the test until it is reviewed.
+  `GoalTemplate.params` and `Goal.params` are catalog data read from the server (a package or a threshold the team set,
+  or a number the group chose): the device evaluates them with `GoalMetricRegistry`, and nothing like them is read from
+  the person's usage or sent back.
 - **Goals and time.** `activeGoals` returns every goal with status `active`, including one whose window has passed but that
   the server has not marked `ended` yet (only `start_goal` does that). The last day of a goal still has to be evaluated
   after midnight, so callers decide with `Goal.lastDay` and `day in goal`.

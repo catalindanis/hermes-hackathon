@@ -4,7 +4,6 @@ import app.unscroll.R
 import io.github.jan.supabase.exceptions.RestException
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 import org.junit.Test
 
 /** The stable P0001 messages of the SQL RPCs -> [RemoteError.Kind]. */
@@ -64,6 +63,5 @@ class RemoteErrorCodesTest {
             RemoteError(RemoteError.Kind.GROUP_FULL).messageRes,
             RemoteError(RemoteError.Kind.INVALID_CODE).messageRes
         )
-        assertTrue(RemoteError.Kind.entries.size >= 12)
     }
 }

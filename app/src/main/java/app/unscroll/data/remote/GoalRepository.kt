@@ -5,6 +5,7 @@ import app.unscroll.data.remote.dto.GoalTemplateDto
 import app.unscroll.data.remote.dto.GroupGoalDto
 import app.unscroll.data.remote.dto.StartGoalArgs
 import app.unscroll.data.remote.dto.SubmitWeeklyGainArgs
+import app.unscroll.data.remote.dto.TemplateMetricDto
 import app.unscroll.data.remote.dto.WeekArgs
 import app.unscroll.data.remote.model.Goal
 import app.unscroll.data.remote.model.GoalTemplate
@@ -14,15 +15,15 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import java.time.LocalDate
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Goal templates, group goals, the caller's daily results and the weekly gain RPCs of `0004_goals_feed.sql`.
  *
- * Privacy (ADR 0004): the only things sent are a goal id, a day, `met`, `show_name`, a week start and rounded
- * half-hours. Nothing here ever takes minutes or a package name.
+ * Privacy (ADR 0004): about the person, only a goal id, a day, `met`, `show_name`, a week start and rounded half-hours
+ * are sent. The one thing the group chooses is the numeric target of a new goal (see [startGoal]): a number the group
+ * agreed on, never a measurement and never text. Nothing here takes a package name or anyone's usage.
  */
 class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
     private val remote = RemoteSession(provider, auth)
@@ -40,21 +41,26 @@ class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
 
     /**
      * Starts [templateId] in [groupId] today (server date). [params] may override only the template's numeric values
-     * (whole numbers 1..1440); [durationDays] and [requiredDays] default to the template's. Fails with
+     * (whole numbers 1..1440, the group's chosen target such as `maxMinutes`, so text can't be sent); [durationDays] and [requiredDays] default to the template's. Fails with
      * [RemoteError.Kind.TOO_MANY_GOALS] when the group is at its cap and [RemoteError.Kind.INVALID_GOAL] for a bad
      * template or number.
      */
     suspend fun startGoal(
         groupId: String,
         templateId: String,
-        params: JsonObject? = null,
+        params: Map<String, Int>? = null,
         durationDays: Int? = null,
         requiredDays: Int? = null
     ): Result<Goal> = remote.run { client, _ ->
-        client.postgrest
+        val goal = client.postgrest
             .rpc("start_goal", StartGoalArgs(groupId, templateId, params, durationDays, requiredDays))
             .decodeAs<GroupGoalDto>()
             .toDomain()
+        // The RPC returns the bare row: add the template's metric so the goal can be evaluated like one from activeGoals.
+        val metric = client.postgrest.from("goal_templates")
+            .select(Columns.list("metric_type")) { filter { eq("id", templateId) } }
+            .decodeSingleOrNull<TemplateMetricDto>()
+        goal.copy(metricType = metric?.metricType)
     }
 
     /**

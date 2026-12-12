@@ -13,11 +13,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,7 +37,10 @@ class FeedRepositoryTest {
 
         override fun changes(groupId: String): Flow<FeedChange> = flow
 
-        suspend fun awaitSubscriber() = withTimeout(SUBSCRIBE_TIMEOUT_MS) { flow.subscriptionCount.first { it > 0 } }
+        // Real time: runTest's virtual time would skip the timeout, and the feed reads on other threads.
+        suspend fun awaitSubscriber() = withContext(Dispatchers.Default) {
+            withTimeout(SUBSCRIBE_TIMEOUT_MS) { flow.subscriptionCount.first { it > 0 } }
+        }
     }
 
     /** A `feed_events` row as PostgREST sends it. [actor] is a JSON literal: a quoted id or `null` (a hidden name). */
@@ -61,6 +67,13 @@ class FeedRepositoryTest {
             }
         }
         return remote to FeedRepository(remote.provider, remote.auth, changes)
+    }
+
+    /** Waits (real time) long enough for a read that was wrongly triggered to have happened, then checks none did. */
+    private suspend fun app.cash.turbine.ReceiveTurbine<*>.assertNoReadFollows(backend: Backend, readsBefore: Int) {
+        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+        expectNoEvents()
+        assertEquals(readsBefore, backend.reads.get())
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<Result<List<FeedItem>>>.items() = awaitItem().getOrThrow()
@@ -130,8 +143,7 @@ class FeedRepositoryTest {
             val readsBefore = backend.reads.get()
 
             changes.flow.emit(FeedChange.Reacted(eventId = 404))
-            expectNoEvents()
-            assertEquals(readsBefore, backend.reads.get())
+            assertNoReadFollows(backend, readsBefore)
 
             backend.events = "[${event(1, reactions = """[{"user_id":"$friend","kind":"fire"}]""")}]"
             changes.flow.emit(FeedChange.Reacted(eventId = 1))
@@ -196,8 +208,7 @@ class FeedRepositoryTest {
             val error = repository.react(1, ReactionKind.CLAP).exceptionOrNull() as RemoteError
 
             assertEquals(RemoteError.Kind.SERVER, error.kind)
-            expectNoEvents()
-            assertEquals(readsBefore, backend.reads.get())
+            assertNoReadFollows(backend, readsBefore)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -313,5 +324,6 @@ class FeedRepositoryTest {
 
     private companion object {
         const val SUBSCRIBE_TIMEOUT_MS = 5_000L
+        const val SETTLE_MS = 300L
     }
 }

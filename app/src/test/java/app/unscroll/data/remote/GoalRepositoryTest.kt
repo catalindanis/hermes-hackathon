@@ -25,6 +25,10 @@ class GoalRepositoryTest {
             "params":{"package":"com.instagram.android","maxMinutes":45},"start_date":"2026-12-12",
             "duration_days":7,"required_days":5,"success_rule":"all_members_same_day","status":"active"}"""
 
+    /** `start_goal` returns the bare goal row; the template lookup that follows returns its metric. */
+    private fun io.ktor.client.engine.mock.MockRequestHandleScope.startGoalAnswer(path: String) =
+        if (path.endsWith("/goal_templates")) json("""[{"metric_type":"app_max_minutes"}]""") else json(goalJson)
+
     private fun repository(remote: Remote) = GoalRepository(remote.provider, remote.auth)
 
     private fun errorKind(result: Result<*>): RemoteError.Kind = (result.exceptionOrNull() as RemoteError).kind
@@ -54,15 +58,17 @@ class GoalRepositoryTest {
 
     @Test
     fun startGoalSendsOnlyWhatWasChosen() = runTest {
-        val remote = Remote { json(goalJson) }
+        val remote = Remote { request -> startGoalAnswer(request.url.encodedPath) }
 
         val goal = repository(remote).startGoal(groupId, "instagram_max_1h").getOrThrow()
 
         assertEquals(goalId, goal.id)
         assertEquals(GoalStatus.ACTIVE, goal.status)
+        // The RPC returns the bare row, so the repository looks the metric up: the goal is ready to evaluate.
+        assertEquals("app_max_minutes", goal.metricType)
         assertEquals(LocalDate.of(2026, 12, 18), goal.lastDay)
         assertEquals(JsonPrimitive(45), goal.params["maxMinutes"])
-        val call = remote.backend.restCalls().single()
+        val call = remote.backend.callsTo("/rpc/start_goal").single()
         assertEquals("/rest/v1/rpc/start_goal", call.path)
         assertEquals(
             JsonObject(
@@ -80,13 +86,13 @@ class GoalRepositoryTest {
 
     @Test
     fun startGoalCanOverrideNumbers() = runTest {
-        val remote = Remote { json(goalJson) }
-        val overrides = buildJsonObject { put("maxMinutes", 45) }
+        val remote = Remote { request -> startGoalAnswer(request.url.encodedPath) }
+        val overrides = mapOf("maxMinutes" to 45)
 
         repository(remote).startGoal(groupId, "instagram_max_1h", overrides, durationDays = 14, requiredDays = 10)
 
-        val body = remote.backend.restCalls().single().bodyJson()
-        assertEquals(overrides, body["params"])
+        val body = remote.backend.callsTo("/rpc/start_goal").single().bodyJson()
+        assertEquals(buildJsonObject { put("maxMinutes", 45) }, body["params"])
         assertEquals(JsonPrimitive(14), body["duration"])
         assertEquals(JsonPrimitive(10), body["required"])
     }

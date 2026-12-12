@@ -153,7 +153,7 @@ internal data class LeaveGroupArgs(@SerialName("group_id") val groupId: String)
 internal data class StartGoalArgs(
     @SerialName("group_id") val groupId: String,
     @SerialName("template_id") val templateId: String,
-    val params: JsonObject?,
+    val params: Map<String, Int>?,
     val duration: Int?,
     val required: Int?
 )

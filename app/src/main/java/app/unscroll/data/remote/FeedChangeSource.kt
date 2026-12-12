@@ -2,21 +2,23 @@ package app.unscroll.data.remote
 
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /** What the feed has to react to. The payload of a change is not used: the feed is read again instead. */
 sealed interface FeedChange {
-    /** The live connection is up (also after a reconnect). Anything that arrived before it is picked up by a read. */
+    /** The live connection joined, now or again after a reconnect. Anything missed before it is picked up by a read. */
     data object Connected : FeedChange
 
     /** A new event was added to the group's feed. */
@@ -28,7 +30,7 @@ sealed interface FeedChange {
 
 /** Where live feed changes come from. A seam so [FeedRepository] can be tested without a Realtime connection. */
 fun interface FeedChangeSource {
-    /** Changes for [groupId] until the collector stops. Fails or ends quietly when there is no live connection. */
+    /** Changes for [groupId] until the collector stops. Fails or ends when there is no live connection (the feed then stays without live updates until it is collected again). */
     fun changes(groupId: String): Flow<FeedChange>
 }
 
@@ -52,17 +54,28 @@ class RealtimeFeedChangeSource(private val provider: SupabaseProvider) : FeedCha
             filter("group_id", FilterOperator.EQ, groupId)
         }
         val reactions = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") { table = "reactions" }
-        launch { events.collect { send(FeedChange.EventAdded) } }
-        launch {
-            reactions.collect { insert ->
-                insert.record["event_id"]?.jsonPrimitive?.longOrNull?.let { send(FeedChange.Reacted(it)) }
+        try {
+            launch { events.collect { send(FeedChange.EventAdded) } }
+            launch {
+                reactions.collect { insert ->
+                    insert.record["event_id"]?.jsonPrimitive?.longOrNull?.let { send(FeedChange.Reacted(it)) }
+                }
             }
-        }
-        channel.subscribe(blockUntilSubscribed = true)
-        send(FeedChange.Connected)
-        awaitClose {
-            // The collector is already cancelled here, so leave from a coroutine that still runs.
-            launch(NonCancellable) {
+            // Every (re)join says so, so a read picks up what arrived while the socket was down.
+            launch {
+                channel.status.collect {
+                    if (it ==
+                        RealtimeChannel.Status.SUBSCRIBED
+                    ) {
+                        send(FeedChange.Connected)
+                    }
+                }
+            }
+            channel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } finally {
+            // Also runs when the collector left during subscribe() or subscribe() failed: never leave a joined channel.
+            withContext(NonCancellable) {
                 runCatching { channel.unsubscribe() }
                 runCatching { realtime.removeChannel(channel) }
             }
