@@ -94,18 +94,18 @@ internal data class GroupGoalDto(
     @SerialName("goal_templates") val template: TemplateMetricDto? = null
 )
 
-/** One row of `my_plus()`: until when the person has Plus and how they got it (`demo` or `gift`). */
+/**
+ * The one row of `my_access()`. [plusUntil] (an ISO timestamp) and [source] are null for a person who never had Plus
+ * (`demo`, or `gift` on rows from before referrals). The counts never say who.
+ */
 @Serializable
-internal data class PlusRowDto(
-    @SerialName("plus_until")
-    @Serializable(with = InstantAsOffsetSerializer::class)
-    val plusUntil: Instant,
-    val source: String
+internal data class AccessRowDto(
+    @SerialName("plus_until") val plusUntil: String? = null,
+    val source: String? = null,
+    val invited: Int = 0,
+    val qualified: Int = 0,
+    @SerialName("bonus_days") val bonusDays: Int = 0
 )
-
-/** A gift code as `create_gift_code` (no `redeemed`) and `my_gift_codes` (with it) return it. */
-@Serializable
-internal data class GiftCodeDto(val code: String, val kind: String, val days: Int, val redeemed: Boolean = false)
 
 /** The payload of a `group_progress` or `goal_completed` feed event: only a goal key and counts are read. */
 @Serializable
@@ -174,17 +174,13 @@ internal data class JoinGroupArgs(val code: String)
 @Serializable
 internal data class LeaveGroupArgs(@SerialName("group_id") val groupId: String)
 
-/** `demo_subscribe(plan_id)`: `plus` or `organisation`. There is no payment of any kind. */
+/** `demo_subscribe(plan_id)`: `monthly`, `yearly` or `organisation`. There is no payment of any kind. */
 @Serializable
 internal data class PlanArgs(@SerialName("plan_id") val planId: String)
 
-/** `create_gift_code(kind)`: `week` or `month`. */
+/** `use_referral_code(code)`: the code as typed; the server ignores case and spaces. */
 @Serializable
-internal data class GiftKindArgs(val kind: String)
-
-/** `redeem_gift_code(code)`: the code as typed; the server ignores case and spaces. */
-@Serializable
-internal data class RedeemGiftArgs(val code: String)
+internal data class UseReferralArgs(val code: String)
 
 @Serializable
 internal data class StartGoalArgs(

@@ -17,11 +17,11 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > layers (#14: tint, time bar, haptics), the group, goal and feed repositories (#20), the wiring
 > from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
-> `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card) and the Plus contract (#77:
-> `0005_plus_gifts.sql`, `PlusRepository` and its fake) and the access rule with `AccessGate` and the phone's
-> Plus and referral cache (#98, not used by anything yet) exist.
+> `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card), the Plus and referral contract
+> (#77, #100: `0005_plus_gifts.sql`, `0006_referrals.sql`, `PlusRepository` and its fake) and the access rule with
+> `AccessGate` and the phone's Plus and referral cache (#98, not used by anything yet) exist.
 > Everything else here is the planned design, including the paywall, Plus and referrals
-> (ADR 0007): see "Free period, Plus and referrals (planned)". The gift codes of 0005 are being replaced.
+> (ADR 0007): see "Free period, Plus and referrals (planned)". The gift codes of 0005 are gone (0006).
 
 ## Overview
 
@@ -380,8 +380,8 @@ object MandarinGrowth { fun state(goodDays: Int, planWeek: Int, storedMaxStage: 
 - **It never shrinks:** `SettingsStore.mandarinMaxStage` keeps the highest stage shown (demo mode has its own value,
   reset by every demo start and restored by `stopDemo`).
 - The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N", and an
-  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftRules`, `GiftConfig` and `gift.*` are
-  removed. `GiftKind` goes in #100.
+  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
+  removed.
 
 **Access rule** (built in #98; `engine/access/`, pure):
 ```kotlin
@@ -412,7 +412,7 @@ is in `AppContainer.accessGate`; #83 applies it at:
 - `BootReceiver` doesn't start the service while locked; `GoalSyncWorker` skips goal sync while locked.
 - Buying Plus or earning a bonus week writes the cache, the gate opens, and the app starts the monitor again.
 
-**Plus and referral contract** (`data/remote/PlusRepository.kt`, `data/remote/model/Plus.kt`), changed from #77:
+**Plus and referral contract** (`data/remote/PlusRepository.kt`, `data/remote/model/Plus.kt`, built in #100):
 ```kotlin
 enum class PlusSource { DEMO, GIFT }                     // GIFT only for old 0005 rows
 enum class PlusPlan(val id: String) { MONTHLY("monthly"), YEARLY("yearly"), ORGANISATION("organisation") }
@@ -429,8 +429,13 @@ interface PlusRepository {
 ```
 - `SettingsStore` caches `plusUntil`, `bonusDays`, `inviteCodeUsed` (so onboarding doesn't send it twice) and
   `qualificationReported`. `refresh()` runs on every app start and when the paywall opens; a failure keeps the cache.
-- `createGift`, `redeemGift`, `myGifts`, `GiftCode` and `GIFT_NOT_FOUND` go. `ALREADY_REDEEMED` becomes
-  `ALREADY_INVITED`; `OWN_CODE` stays with new text.
+- `createGift`, `redeemGift`, `myGifts`, `GiftCode`, `GiftKind` and `GIFT_NOT_FOUND` are gone. `ALREADY_REDEEMED` became
+  `ALREADY_INVITED`; `OWN_CODE` has new text. `invalid_code` from `use_referral_code` becomes `INVITE_NOT_FOUND` (the
+  group message would talk about a group invite).
+- `SupabasePlusRepository` takes the `SettingsStore` and writes the cache itself, after a call that succeeded:
+  `refresh()` writes `plusUntil` and `bonusDays`, `demoSubscribe` the end date, `useReferralCode` `inviteCodeUsed` (also
+  on `already_invited`, the server already has an inviter), `reportQualified` `qualificationReported`. A failed call
+  writes nothing. `FakePlusRepository` does the same when given a `SettingsStore`.
 
 **Qualification report** (`sync/`): `ReferralReporter` works out the mandarin like the Today screen (good days since
 install, plan week, stored max stage). When it's ripe, an invite code was used and nothing was reported yet, it calls
@@ -613,7 +618,7 @@ class FeedRepository {
   `group_full` → `GROUP_FULL`, `invalid_code` → `INVALID_CODE`, `not_member` → `NOT_MEMBER`, `too_many_goals` →
   `TOO_MANY_GOALS`, `invalid_template` / `invalid_params` / `invalid_duration` / `invalid_required` → `INVALID_GOAL`,
   `invalid_name` / `invalid_emoji` → `INVALID_GROUP`, `invalid_plan` → `INVALID_PLUS`, `own_code` →
-  `OWN_CODE`, `already_invited` → `ALREADY_INVITED` (planned; replaces `invalid_kind` and `already_redeemed`), `not_authenticated` → `AUTH`. Each kind has a friendly string
+  `OWN_CODE`, `already_invited` → `ALREADY_INVITED` (replaced `invalid_kind` and `already_redeemed`), `not_authenticated` → `AUTH`. A referral's `invalid_code` becomes `INVITE_NOT_FOUND` in `PlusRepository`. Each kind has a friendly string
   (`error_remote_*`). Other failures keep `NETWORK`, `AUTH` (401) or `SERVER`; `invalid_day`, `invalid_week` and
   `invalid_half_hours` are the caller's bugs and stay `SERVER`. To add a code, add it to that map and a string.
 - **The feed flow.** It emits a `Result` after the first read and again on every live change: a new event, a reaction on an

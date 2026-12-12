@@ -1,17 +1,24 @@
 package app.unscroll.data.remote
 
 import app.unscroll.R
+import app.unscroll.data.local.InMemoryDataStore
+import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.remote.MockSupabase.Companion.json
-import app.unscroll.data.remote.model.GiftCode
+import app.unscroll.data.remote.model.AccessInfo
+import app.unscroll.data.remote.model.PlusPlan
 import app.unscroll.data.remote.model.PlusSource
 import app.unscroll.data.remote.model.PlusStatus
-import app.unscroll.engine.mandarin.GiftKind
+import app.unscroll.data.remote.model.ReferralSummary
 import app.unscroll.engine.time.FakeClock
+import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,10 +29,30 @@ class PlusRepositoryTest {
     private val until = Instant.parse("2026-12-19T10:00:00.123456Z")
     private val untilJson = "2026-12-19T10:00:00.123456+00:00"
 
+    // The phone keeps the end date as epoch milliseconds.
+    private val untilCached = Instant.ofEpochMilli(until.toEpochMilli())
+    private val store = InMemoryDataStore()
+    private val settings = SettingsStore(store, emptySet())
+
     private fun repository(remote: Remote, at: Instant = now) =
-        SupabasePlusRepository(remote.provider, remote.auth, FakeClock(at))
+        SupabasePlusRepository(remote.provider, remote.auth, FakeClock(at), settings)
 
     private fun errorOf(result: Result<*>) = result.exceptionOrNull() as RemoteError
+
+    private fun accessRow(
+        plusUntil: String? = untilJson,
+        source: String? = "demo",
+        invited: Int = 0,
+        qualified: Int = 0,
+        bonusDays: Int = 0
+    ): String {
+        val until = if (plusUntil == null) "null" else "\"$plusUntil\""
+        val src = if (source == null) "null" else "\"$source\""
+        return """[{"plus_until":$until,"source":$src,"invited":$invited,""" +
+            """"qualified":$qualified,"bonus_days":$bonusDays}]"""
+    }
+
+    private suspend fun cached() = settings.settings.first()
 
     @Test
     fun theStatusIsFreeBeforeTheFirstRefresh() = runTest {
@@ -36,43 +63,68 @@ class PlusRepositoryTest {
     }
 
     @Test
-    fun refreshWithoutARowIsFree() = runTest {
-        val remote = Remote { json("[]") }
+    fun refreshForAPersonWithNothingIsFreeWithNoReferrals() = runTest {
+        val remote = Remote { json(accessRow(plusUntil = null, source = null)) }
         val repository = repository(remote)
 
-        assertEquals(Result.success(PlusStatus.FREE), repository.refresh())
+        assertEquals(
+            Result.success(AccessInfo(PlusStatus.FREE, ReferralSummary.NONE)),
+            repository.refresh()
+        )
 
         val call = remote.backend.restCalls().single()
         assertEquals(HttpMethod.Post, call.method)
-        assertEquals("/rest/v1/rpc/my_plus", call.path)
+        assertEquals("/rest/v1/rpc/my_access", call.path)
+        assertNull(cached().plusUntil)
+        assertEquals(0, cached().bonusDays)
     }
 
     @Test
-    fun refreshMapsTheRowAndPublishesIt() = runTest {
-        val remote = Remote { json("""[{"plus_until":"$untilJson","source":"gift"}]""") }
+    fun anEmptyAnswerIsTreatedAsNothing() = runTest {
+        val repository = repository(Remote { json("[]") })
+
+        assertEquals(AccessInfo(PlusStatus.FREE, ReferralSummary.NONE), repository.refresh().getOrThrow())
+    }
+
+    @Test
+    fun refreshMapsTheRowPublishesItAndWritesTheCache() = runTest {
+        val remote = Remote { json(accessRow(source = "demo", invited = 3, qualified = 2, bonusDays = 14)) }
         val repository = repository(remote)
 
-        val status = repository.refresh().getOrThrow()
+        val info = repository.refresh().getOrThrow()
 
-        assertEquals(PlusStatus(active = true, until = until, source = PlusSource.GIFT), status)
-        assertEquals(status, repository.status.value)
+        assertEquals(PlusStatus(active = true, until = until, source = PlusSource.DEMO), info.plus)
+        assertEquals(ReferralSummary(invited = 3, qualified = 2, bonusDays = 14), info.referrals)
+        assertEquals(info.plus, repository.status.value)
+        assertEquals(untilCached, cached().plusUntil)
+        assertEquals(14, cached().bonusDays)
     }
 
     @Test
-    fun anEndDateInThePastIsNotActive() = runTest {
-        val remote = Remote { json("""[{"plus_until":"$untilJson","source":"demo"}]""") }
+    fun anOldGiftRowIsStillPlus() = runTest {
+        val remote = Remote { json(accessRow(source = "gift")) }
+
+        val info = repository(remote).refresh().getOrThrow()
+
+        assertEquals(PlusStatus(active = true, until = until, source = PlusSource.GIFT), info.plus)
+    }
+
+    @Test
+    fun anEndDateInThePastIsNotActiveButIsCached() = runTest {
+        val remote = Remote { json(accessRow()) }
         val repository = repository(remote, at = Instant.parse("2026-12-20T00:00:00Z"))
 
-        val status = repository.refresh().getOrThrow()
+        val info = repository.refresh().getOrThrow()
 
-        assertEquals(PlusStatus(active = false, until = until, source = PlusSource.DEMO), status)
+        assertEquals(PlusStatus(active = false, until = until, source = PlusSource.DEMO), info.plus)
+        assertEquals(untilCached, cached().plusUntil)
     }
 
     @Test
     fun aSourceTheAppDoesNotKnowKeepsTheDates() = runTest {
-        val remote = Remote { json("""[{"plus_until":"$untilJson","source":"purchase"}]""") }
+        val remote = Remote { json(accessRow(source = "purchase")) }
 
-        val status = repository(remote).refresh().getOrThrow()
+        val status = repository(remote).refresh().getOrThrow().plus
 
         assertTrue(status.active)
         assertEquals(until, status.until)
@@ -80,157 +132,172 @@ class PlusRepositoryTest {
     }
 
     @Test
-    fun aFailedRefreshKeepsTheLastStatus() = runTest {
+    fun aFailedRefreshKeepsTheLastStatusAndTheCache() = runTest {
         var failing = false
         val remote = Remote {
-            if (failing) rpcError("not_authenticated") else json("""[{"plus_until":"$untilJson","source":"gift"}]""")
+            if (failing) rpcError("not_authenticated") else json(accessRow(bonusDays = 7))
         }
         val repository = repository(remote)
         val known = repository.refresh().getOrThrow()
+        val writes = store.writes
 
         failing = true
         val result = repository.refresh()
 
         assertEquals(RemoteError.Kind.AUTH, errorOf(result).kind)
-        assertEquals(known, repository.status.value)
+        assertEquals(known.plus, repository.status.value)
+        assertEquals(writes, store.writes)
+        assertEquals(untilCached, cached().plusUntil)
+        assertEquals(7, cached().bonusDays)
     }
 
     @Test
-    fun demoSubscribeSendsThePlanAndPublishesADemoStatus() = runTest {
+    fun aCacheWriteThatFailsDoesNotFailTheCall() = runTest {
+        store.failWrites = true
+        val repository = repository(Remote { json(accessRow()) })
+
+        val info = repository.refresh().getOrThrow()
+
+        assertTrue(info.plus.active)
+        assertEquals(info.plus, repository.status.value)
+    }
+
+    @Test
+    fun demoSubscribeSendsThePlanIdAndPublishesADemoStatus() = runTest {
         val remote = Remote { json("\"$untilJson\"") }
         val repository = repository(remote)
 
-        val status = repository.demoSubscribe("plus").getOrThrow()
+        val status = repository.demoSubscribe(PlusPlan.YEARLY).getOrThrow()
 
         assertEquals(PlusStatus(active = true, until = until, source = PlusSource.DEMO), status)
         assertEquals(status, repository.status.value)
+        assertEquals(untilCached, cached().plusUntil)
         val call = remote.backend.restCalls().single()
         assertEquals("/rest/v1/rpc/demo_subscribe", call.path)
-        assertEquals(JsonObject(mapOf("plan_id" to JsonPrimitive("plus"))), call.bodyJson())
+        assertEquals(JsonObject(mapOf("plan_id" to JsonPrimitive("yearly"))), call.bodyJson())
     }
 
     @Test
-    fun demoSubscribeWithAnUnknownPlanIsAFriendlyError() = runTest {
+    fun everyPlanIsSentWithTheServersName() = runTest {
+        val remote = Remote { json("\"$untilJson\"") }
+        val repository = repository(remote)
+
+        for (plan in PlusPlan.entries) repository.demoSubscribe(plan).getOrThrow()
+
+        assertEquals(
+            listOf("monthly", "yearly", "organisation"),
+            remote.backend.restCalls().map { (it.bodyJson()["plan_id"] as JsonPrimitive).content }
+        )
+    }
+
+    @Test
+    fun demoSubscribeWithAPlanTheServerRefusesIsAFriendlyErrorAndWritesNothing() = runTest {
         val remote = Remote { rpcError("invalid_plan") }
         val repository = repository(remote)
 
-        val error = errorOf(repository.demoSubscribe("gold"))
+        val error = errorOf(repository.demoSubscribe(PlusPlan.MONTHLY))
 
         assertEquals(RemoteError.Kind.INVALID_PLUS, error.kind)
         assertEquals(R.string.error_remote_invalid_plus, error.messageRes)
         assertEquals(PlusStatus.FREE, repository.status.value)
+        assertEquals(0, store.writes)
     }
 
     @Test
-    fun createGiftSendsTheLowercaseKindAndReadsWhetherItWasUsed() = runTest {
-        val remote = Remote { request ->
-            when {
-                request.url.encodedPath.endsWith("/rpc/create_gift_code") ->
-                    json("""{"code":"K7M2QX","kind":"month","days":30}""")
-                else -> json("""[{"code":"K7M2QX","kind":"month","days":30,"redeemed":true}]""")
-            }
-        }
+    fun myReferralCodeReadsTheCode() = runTest {
+        val remote = Remote { json("\"K7M2QX\"") }
 
-        val gift = repository(remote).createGift(GiftKind.MONTH).getOrThrow()
+        assertEquals("K7M2QX", repository(remote).myReferralCode().getOrThrow())
 
-        assertEquals(GiftCode("K7M2QX", GiftKind.MONTH, 30, redeemed = true), gift)
-        val calls = remote.backend.restCalls()
-        assertEquals(listOf("/rest/v1/rpc/create_gift_code", "/rest/v1/rpc/my_gift_codes"), calls.map { it.path })
-        assertEquals(JsonObject(mapOf("kind" to JsonPrimitive("month"))), calls.first().bodyJson())
-    }
-
-    @Test
-    fun createGiftFallsBackToTheCreatedCodeWhenTheListLacksIt() = runTest {
-        val remote = Remote { request ->
-            if (request.url.encodedPath.endsWith("/rpc/create_gift_code")) {
-                json("""{"code":"K7M2QX","kind":"week","days":7}""")
-            } else {
-                json("[]")
-            }
-        }
-
-        val gift = repository(remote).createGift(GiftKind.WEEK).getOrThrow()
-
-        assertEquals(GiftCode("K7M2QX", GiftKind.WEEK, 7, redeemed = false), gift)
-    }
-
-    @Test
-    fun createGiftMapsInvalidKind() = runTest {
-        val remote = Remote { rpcError("invalid_kind") }
-
-        assertEquals(RemoteError.Kind.INVALID_PLUS, errorOf(repository(remote).createGift(GiftKind.WEEK)).kind)
-    }
-
-    @Test
-    fun redeemGiftSendsTheCodeAsTypedAndPublishesAGiftStatus() = runTest {
-        val remote = Remote { json("\"$untilJson\"") }
-        val repository = repository(remote)
-
-        val status = repository.redeemGift(" k7m 2qx\n").getOrThrow()
-
-        assertEquals(PlusStatus(active = true, until = until, source = PlusSource.GIFT), status)
-        assertEquals(status, repository.status.value)
         val call = remote.backend.restCalls().single()
-        assertEquals("/rest/v1/rpc/redeem_gift_code", call.path)
-        assertEquals(JsonObject(mapOf("code" to JsonPrimitive(" k7m 2qx\n"))), call.bodyJson())
+        assertEquals("/rest/v1/rpc/my_referral_code", call.path)
+        assertEquals(0, store.writes)
     }
 
     @Test
-    fun redeemGiftMapsEachRefusalToItsFriendlyMessage() = runTest {
+    fun useReferralCodeSendsTheCodeAsTypedAndSavesThatItWasUsed() = runTest {
+        val remote = Remote { respond("", HttpStatusCode.NoContent) }
+
+        assertEquals(Result.success(Unit), repository(remote).useReferralCode(" k7m 2qx\n"))
+
+        val call = remote.backend.restCalls().single()
+        assertEquals("/rest/v1/rpc/use_referral_code", call.path)
+        assertEquals(JsonObject(mapOf("code" to JsonPrimitive(" k7m 2qx\n"))), call.bodyJson())
+        assertTrue(cached().inviteCodeUsed)
+    }
+
+    @Test
+    fun useReferralCodeMapsEachRefusalToItsFriendlyMessage() = runTest {
         val expected = mapOf(
             "own_code" to (RemoteError.Kind.OWN_CODE to R.string.error_remote_own_code),
-            "already_redeemed" to (RemoteError.Kind.ALREADY_REDEEMED to R.string.error_remote_already_redeemed),
-            // The group flow's invite message must not show for a gift.
-            "invalid_code" to (RemoteError.Kind.GIFT_NOT_FOUND to R.string.error_remote_gift_not_found)
+            "already_invited" to (RemoteError.Kind.ALREADY_INVITED to R.string.error_remote_already_invited),
+            // The group flow's invite message must not show for a referral.
+            "invalid_code" to (RemoteError.Kind.INVITE_NOT_FOUND to R.string.error_remote_invite_not_found),
+            "not_authenticated" to (RemoteError.Kind.AUTH to R.string.error_remote_auth)
         )
 
         for ((code, kindAndMessage) in expected) {
             val repository = repository(Remote { rpcError(code) })
 
-            val error = errorOf(repository.redeemGift("K7M2QX"))
+            val error = errorOf(repository.useReferralCode("K7M2QX"))
 
             assertEquals(kindAndMessage.first, error.kind, code)
             assertEquals(kindAndMessage.second, error.messageRes, code)
-            assertEquals(PlusStatus.FREE, repository.status.value, code)
         }
     }
 
     @Test
-    fun myGiftsMapsTheListAndSkipsAKindTheAppDoesNotKnow() = runTest {
-        val remote = Remote {
-            json(
-                """[{"code":"AAAAAA","kind":"week","days":7,"redeemed":false},""" +
-                    """{"code":"BBBBBB","kind":"year","days":365,"redeemed":false},""" +
-                    """{"code":"CCCCCC","kind":"month","days":30,"redeemed":true}]"""
-            )
+    fun aCodeThatIsRefusedIsNotSavedAsUsedExceptWhenTheServerAlreadyHasAnInviter() = runTest {
+        for (code in listOf("own_code", "invalid_code", "not_authenticated")) {
+            repository(Remote { rpcError(code) }).useReferralCode("K7M2QX")
+            assertFalse(cached().inviteCodeUsed, code)
         }
 
-        val gifts = repository(remote).myGifts().getOrThrow()
+        repository(Remote { rpcError("already_invited") }).useReferralCode("K7M2QX")
 
-        assertEquals(
-            listOf(
-                GiftCode("AAAAAA", GiftKind.WEEK, 7, redeemed = false),
-                GiftCode("CCCCCC", GiftKind.MONTH, 30, redeemed = true)
-            ),
-            gifts
-        )
-        assertEquals("/rest/v1/rpc/my_gift_codes", remote.backend.restCalls().single().path)
+        assertTrue(cached().inviteCodeUsed)
     }
 
     @Test
-    fun withoutSupabaseEveryCallIsOfflineAndTheStatusStaysFree() = runTest {
+    fun reportQualifiedCallsTheRpcWithNoArgumentsAndSavesIt() = runTest {
+        val remote = Remote { respond("", HttpStatusCode.NoContent) }
+
+        assertEquals(Result.success(Unit), repository(remote).reportQualified())
+
+        val call = remote.backend.restCalls().single()
+        assertEquals("/rest/v1/rpc/report_referral_qualified", call.path)
+        assertTrue(cached().qualificationReported)
+    }
+
+    @Test
+    fun aFailedReportIsNotSavedSoTheNextRunRetries() = runTest {
+        var failing = true
+        val remote = Remote { if (failing) rpcError("not_authenticated") else respond("", HttpStatusCode.NoContent) }
+        val repository = repository(remote)
+
+        assertEquals(RemoteError.Kind.AUTH, errorOf(repository.reportQualified()).kind)
+        assertFalse(cached().qualificationReported)
+
+        failing = false
+        assertEquals(Result.success(Unit), repository.reportQualified())
+        assertTrue(cached().qualificationReported)
+    }
+
+    @Test
+    fun withoutSupabaseEveryCallIsOfflineAndNothingIsWritten() = runTest {
         val provider = SupabaseProvider(url = "", anonKey = "")
-        val repository = SupabasePlusRepository(provider, AuthRepository(provider), FakeClock(now))
+        val repository = SupabasePlusRepository(provider, AuthRepository(provider), FakeClock(now), settings)
 
         val results = listOf(
             repository.refresh(),
-            repository.demoSubscribe("plus"),
-            repository.createGift(GiftKind.WEEK),
-            repository.redeemGift("K7M2QX"),
-            repository.myGifts()
+            repository.demoSubscribe(PlusPlan.MONTHLY),
+            repository.myReferralCode(),
+            repository.useReferralCode("K7M2QX"),
+            repository.reportQualified()
         )
 
         for (result in results) assertEquals(RemoteError.Kind.OFFLINE, errorOf(result).kind)
         assertEquals(PlusStatus.FREE, repository.status.value)
+        assertEquals(0, store.writes)
     }
 }

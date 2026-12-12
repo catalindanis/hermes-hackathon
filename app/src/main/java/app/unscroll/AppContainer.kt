@@ -216,7 +216,7 @@ class AppContainer(val context: Context) {
     val feedRepository = FeedRepository(supabase, authRepository)
 
     /** "Has Plus" (ADR 0006). Real time, not the demo clock: the server's end date is real time. */
-    val plusRepository: PlusRepository = SupabasePlusRepository(supabase, authRepository, wallClock)
+    val plusRepository: PlusRepository = SupabasePlusRepository(supabase, authRepository, wallClock, settingsStore)
 
     /** The demo's server side: the "Night Owls" group and its goal. */
     val demoGroupSeeder: DemoGroupSeeder by lazy {
