@@ -93,6 +93,17 @@ class SessionTrackerTest {
     }
 
     @Test
+    fun aQuickSwitchBackStartsANewSessionSoNoneOverlap() {
+        open(IG)
+        elapse(10)
+        open(TIKTOK)
+        elapse(30)
+
+        assertEquals(listOf(Session(TIKTOK, at(10), at(40)), Session(IG, at(40), null)), open(IG))
+        assertEquals(start, tracker.currentStart)
+    }
+
+    @Test
     fun timerStopsAtTheLastCloseAndResetsAfterTheGap() {
         open()
         elapse(120)

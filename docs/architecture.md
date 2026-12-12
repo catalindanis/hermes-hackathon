@@ -115,7 +115,8 @@ object DangerZones { fun compute(opens: List<OpenEvent>, sessions: List<Session>
 ```
 
 **Sessions and friction.** A break shorter than `session.gapSeconds` does not end a session and counts
-toward its length. Sessions are recorded per app, but the friction timer keeps running across target apps.
+toward its length. Sessions are recorded per app and never overlap, but the friction timer keeps running across
+target apps. Event times come from the injected `Clock`, and sensing sends `AppClosed` on screen off.
 `FrictionModel.level` is `weights.session × min(minutes / friction.sessionFullMinutes, 1) +
 weights.opens × min(opensToday / friction.opensFull, 1) + weights.dangerZone` (only in a danger zone),
 clamped to 0..1.

@@ -14,23 +14,26 @@ import java.time.Instant
  * `session.gapSeconds` does not end a session, and counts toward its length.
  *
  * Sessions are recorded per app, while the friction timer ([sessionMinutes]) keeps running across target apps,
- * so switching between them does not reset it. State is kept in memory.
+ * so switching between them does not reset it. A session resumes only if no other target app was used in between,
+ * so sessions never overlap. State is kept in memory.
+ *
+ * Event times must come from the same [Clock] (demo mode runs it faster than the phone's clock). The caller must
+ * also send [AppClosed] when the screen turns off, or the session keeps running.
  */
 class SessionTracker(config: SessionConfig, private val clock: Clock) {
     private val gap = Duration.ofSeconds(config.gapSeconds.toLong())
-    private val closedSessions = mutableMapOf<String, Session>()
     private var openSession: Session? = null
     private var timerStart: Instant? = null
-    private var lastClosedAt: Instant? = null
+    private var lastClosed: Session? = null
 
     /** When the friction timer started, or null when there is no current session. */
     val currentStart: Instant?
-        get() = timerStart.takeIf { openSession != null || lastClosedAt.isWithinGapOf(clock.now()) }
+        get() = timerStart.takeIf { openSession != null || lastClosed?.end.isWithinGapOf(clock.now()) }
 
     /** Length of the current session across target apps. While none is in front, it stops at the last close. */
     fun sessionMinutes(): Double {
         val start = currentStart ?: return 0.0
-        val end = if (openSession != null) clock.now() else lastClosedAt ?: return 0.0
+        val end = if (openSession != null) clock.now() else lastClosed?.end ?: return 0.0
         return Duration.between(start, end).toMillis().coerceAtLeast(0) / MILLIS_PER_MINUTE
     }
 
@@ -48,9 +51,9 @@ class SessionTracker(config: SessionConfig, private val clock: Clock) {
         if (previous?.pkg == event.pkg) return emptyList()
 
         val switchedFrom = previous?.let { close(it, event.at) }
-        if (switchedFrom == null && !lastClosedAt.isWithinGapOf(event.at)) timerStart = event.at
+        if (switchedFrom == null && !lastClosed?.end.isWithinGapOf(event.at)) timerStart = event.at
 
-        val resumed = closedSessions[event.pkg]?.takeIf { it.end.isWithinGapOf(event.at) }
+        val resumed = lastClosed?.takeIf { it.pkg == event.pkg && it.end.isWithinGapOf(event.at) }
         val session = resumed?.copy(end = null) ?: Session(event.pkg, start = event.at, end = null)
         openSession = session
         return listOfNotNull(switchedFrom, session)
@@ -58,8 +61,7 @@ class SessionTracker(config: SessionConfig, private val clock: Clock) {
 
     private fun close(session: Session, at: Instant): Session {
         val closed = session.copy(end = at)
-        closedSessions[closed.pkg] = closed
-        lastClosedAt = at
+        lastClosed = closed
         openSession = null
         return closed
     }
