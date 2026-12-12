@@ -148,11 +148,14 @@ fun PauseCard(state: CardUiState, prompt: String, reduceMotion: Boolean, actions
     }
 }
 
-/** A small dark card at the top: the stopping point is near. */
+/** The wind-down chip leaves like a notification: off either side or off the top. */
+private val WindDownSwipe = setOf(SwipeDirection.LEFT, SwipeDirection.RIGHT, SwipeDirection.UP)
+
+/** A small dark card at the top: the stopping point is near. Swiping it away is the same as OK. */
 @Composable
 fun WindDownCard(state: CardUiState, prompt: String, actions: CardActions) {
     Surface(
-        Modifier.fillMaxWidth().padding(12.dp),
+        Modifier.fillMaxWidth().swipeToClose(WindDownSwipe, actions.onClose).padding(12.dp),
         shape = RoundedCornerShape(24.dp),
         color = UnscrollColors.Ink,
         contentColor = Color.White,
@@ -203,7 +206,10 @@ fun SoftLandingCard(state: CardUiState, prompt: String, actions: CardActions) {
     }
 }
 
-/** The cream sheet with a handle, the mascot, the prompt, the buttons and "Did this card help?". */
+/**
+ * The cream sheet with a handle, the mascot, the prompt, the buttons and "Did this card help?". Dragging it down is
+ * the same as its close button.
+ */
 @Composable
 private fun BottomSheet(
     mood: ClemiMood,
@@ -213,7 +219,7 @@ private fun BottomSheet(
     buttons: @Composable () -> Unit
 ) {
     Surface(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().dragDownToClose(actions.onClose),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         color = UnscrollColors.Cream,
         contentColor = UnscrollColors.Ink,
