@@ -38,6 +38,11 @@ object ConfigOverrides {
             targets = base.targets.copy(
                 defaultPackages = overrides["targets.defaultPackages"].asStringList() ?: base.targets.defaultPackages
             ),
+            poll = base.poll.copy(
+                activeMs = int("poll.activeMs", base.poll.activeMs, min = 100),
+                idleMs = int("poll.idleMs", base.poll.idleMs, min = 100),
+                queryOverlapMs = int("poll.queryOverlapMs", base.poll.queryOverlapMs, min = 0)
+            ),
             session = base.session.copy(gapSeconds = int("session.gapSeconds", base.session.gapSeconds, min = 0)),
             friction = base.friction.copy(
                 opensHalfLifeMinutes =

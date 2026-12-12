@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
+import app.unscroll.engine.config.AppConfig
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,13 +45,16 @@ class UsageMonitorService : Service() {
     private val nowMillis: () -> Long = System::currentTimeMillis
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val tracker = ForegroundTracker(SensingDefaults.targetPackages)
+
+    // Kotlin defaults match assets/config/defaults.json. #13 reads the loaded config through AppContainer.
+    private val config = AppConfig()
+    private val tracker = ForegroundTracker(config.targets.defaultPackages.toSet())
     private lateinit var overlay: OverlayManager
     private lateinit var usageStats: UsageStatsManager
     private var pollJob: Job? = null
 
     @Volatile private var screenOn = true
-    private val window = EventWindow()
+    private val window = EventWindow(config.poll.queryOverlapMs.toLong())
 
     private val screenReceiver =
         object : BroadcastReceiver() {
@@ -144,7 +148,12 @@ class UsageMonitorService : Service() {
                 tracker.reset()
                 while (isActive) {
                     pollOnce()
-                    val wait = PollSchedule.nextDelayMs(tracker.inTarget, screenOn) ?: break
+                    val wait = PollSchedule.nextDelayMs(
+                        inTarget = tracker.inTarget,
+                        screenOn = screenOn,
+                        activeMs = config.poll.activeMs.toLong(),
+                        idleMs = config.poll.idleMs.toLong()
+                    ) ?: break
                     delay(wait)
                 }
             }

@@ -73,7 +73,7 @@ class ForegroundTrackerTest {
             1_500,
             PollSchedule.nextDelayMs(inTarget = false, screenOn = true, activeMs = 1_000, idleMs = 1_500)
         )
-        assertNull(PollSchedule.nextDelayMs(inTarget = true, screenOn = false))
-        assertNull(PollSchedule.nextDelayMs(inTarget = false, screenOn = false))
+        assertNull(PollSchedule.nextDelayMs(inTarget = true, screenOn = false, activeMs = 1_000, idleMs = 1_500))
+        assertNull(PollSchedule.nextDelayMs(inTarget = false, screenOn = false, activeMs = 1_000, idleMs = 1_500))
     }
 }
