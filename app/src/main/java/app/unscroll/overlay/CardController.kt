@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -52,7 +53,7 @@ class CardController(
     private val variantPicker: (InterventionId, List<String>) -> String,
     var onOutcome: (CardOutcome) -> Unit = {}
 ) {
-    private class CardWindow(val view: ComposeView, val owner: OverlayLifecycleOwner)
+    private class CardWindow(val view: ComposeView, val owner: OverlayLifecycleOwner, val viewModel: CardViewModel)
 
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val strings = StringKeys(context)
@@ -69,12 +70,24 @@ class CardController(
 
     /** Shows the card for [decision]. [pkg] is the target app, needed by the breath pause. Returns false if not shown. */
     fun show(decision: InterventionDecision, pkg: String? = null): Boolean {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "CardController.show must run on the main thread" }
         if (!Settings.canDrawOverlays(context)) return false
+        // A bad catalog or a window error must never crash the service that calls this.
+        return try {
+            showCard(decision, pkg)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not show the ${decision.id} card", e)
+            false
+        }
+    }
+
+    private fun showCard(decision: InterventionDecision, pkg: String?): Boolean {
         val suggestion = if (decision.id == InterventionId.SOFT_LANDING) suggestions.pick() else null
         val initial = CardMapper.toUiState(decision, prompts, suggestion, config.openPause.minSeconds) ?: return false
         val prompt = promptText(initial) ?: return false
         hide(decision.id)
 
+        lateinit var window: CardWindow
         val viewModel = CardViewModel(
             initial,
             pkg,
@@ -83,7 +96,8 @@ class CardController(
             scope,
             onOutcome = { onOutcome(it) },
             // Removed on the next frame, not inside the click that ended the card.
-            onExit = { exit -> scope.launch { onCardExit(decision.id, exit) } }
+            // Only if this card is still the one shown: a newer card of the same kind may have replaced it.
+            onExit = { exit -> scope.launch { if (windows[decision.id] === window) onCardExit(decision.id, exit) } }
         )
         val actions = CardActions(
             onRate = viewModel::rate,
@@ -103,6 +117,7 @@ class CardController(
             }
         }
         val owner = OverlayLifecycleOwner().also { it.attachTo(view) }
+        window = CardWindow(view, owner, viewModel)
         try {
             windowManager.addView(view, layoutParams(decision.id))
         } catch (e: RuntimeException) {
@@ -110,13 +125,14 @@ class CardController(
             Log.w(TAG, "Could not add the ${decision.id} card", e)
             return false
         }
-        windows[decision.id] = CardWindow(view, owner)
+        windows[decision.id] = window
         viewModel.start()
         return true
     }
 
     fun hide(id: InterventionId) {
         val window = windows.remove(id) ?: return
+        window.viewModel.dispose()
         window.owner.destroy()
         try {
             windowManager.removeView(window.view)

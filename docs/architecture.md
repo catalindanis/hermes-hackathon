@@ -272,13 +272,15 @@ evening before.
 - A `ComposeView` in a service window needs a lifecycle: `OverlayLifecycleOwner` gives it a `LifecycleOwner` and a
   `SavedStateRegistryOwner`. `CardViewModel` is a plain class (a service has no `ViewModelStoreOwner`).
 - Writes go through `CardRecorder` (`RoomCardRecorder` → `LocalRepository`): the `InterventionShow` when the card is
-  on screen, its rating ("This helped" / "Annoying", tap again to clear), the pause's `OpenEvent`
+  on screen, its rating ("This helped" / "Annoying", tap again to clear), `dismissed` when the card is closed (close,
+  "Not now", the stopping point's OK) or "I don't need this now" is tapped, the pause's `OpenEvent`
   (`DISMISSED` for "I don't need this now", `INTENTIONAL` for "Open anyway"; leaving without a choice is `IGNORED`,
   recorded by #16) and `SuggestionDone` when a soft landing is accepted.
 - "I don't need this now" opens the home screen (the overlay permission allows a background start) and then shows a
   soft landing with a suggestion from `SuggestionPicker` (seeded `Random`) and a wording from `variantPicker`.
-- `CardController.onOutcome` reports `(interventionId, variantId, helped)` for each rating (`HELPED` = helped) and for
-  "I don't need this now" (helped). #16 sets it to `VariantSelector.reward` and passes `VariantSelector.pick` as
+- `CardController.onOutcome` reports `(interventionId, variantId, helped)` once per show: the first rating
+  (`HELPED` = helped) or "I don't need this now" (helped), whichever comes first. `show` must run on the main thread
+  and never throws; it returns false when nothing was shown. #16 sets it to `VariantSelector.reward` and passes `VariantSelector.pick` as
   `variantPicker`.
 
 ## Data model

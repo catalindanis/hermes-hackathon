@@ -142,6 +142,14 @@ class LocalRepositoryTest {
     }
 
     @Test
+    fun interventionShowCanBeMarkedDismissed() = runTest {
+        val id = repo.recordInterventionShow(InterventionShow(InterventionId.WIND_DOWN, "v1", at(10, 9), false))
+        repo.markInterventionShowDismissed(id)
+
+        assertEquals(listOf(true), repo.interventionShowsBetween(at(10, 0), at(11, 0)).map { it.dismissed })
+    }
+
+    @Test
     fun dailySummaryIsUpsertedByDate() = runTest {
         repo.saveDailySummary(DailySummary(day, mapOf("a" to 10), 1, 4))
         repo.saveDailySummary(DailySummary(day, mapOf("a" to 12), 2, 5))

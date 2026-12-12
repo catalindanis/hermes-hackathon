@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +55,7 @@ data class CardActions(
 
 private val MinTouch = 48.dp
 private val BigTouch = 56.dp
+private val BreathSize = 180.dp
 private const val BREATH_HALF_CYCLE_MS = 4_000
 private const val BREATH_MIN_SCALE = 0.6f
 
@@ -84,15 +86,22 @@ fun PauseCard(state: CardUiState, prompt: String, reduceMotion: Boolean, actions
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            if (state.secondsLeft > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.card_pause_seconds_left, state.secondsLeft),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    TextButton(onClick = actions.onSkipCountdown, modifier = Modifier.heightIn(min = MinTouch)) {
-                        Text(stringResource(R.string.card_pause_skip))
+            // The row keeps its height when the countdown ends, so the buttons below never jump under a finger.
+            Box(Modifier.heightIn(min = MinTouch), contentAlignment = Alignment.Center) {
+                if (state.secondsLeft > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.card_pause_seconds_left,
+                                state.secondsLeft,
+                                state.secondsLeft
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = actions.onSkipCountdown, modifier = Modifier.heightIn(min = MinTouch)) {
+                            Text(stringResource(R.string.card_pause_skip))
+                        }
                     }
                 }
             }
@@ -236,10 +245,10 @@ private fun BreathingCircle(reduceMotion: Boolean) {
         )
         animated
     }
-    Box(Modifier.size(180.dp).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(BreathSize).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(180.dp)
+                .size(BreathSize)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale

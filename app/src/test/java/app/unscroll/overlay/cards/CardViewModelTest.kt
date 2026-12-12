@@ -107,7 +107,7 @@ class CardViewModelTest {
         viewModel.rate(InterventionRating.HELPED)
         runCurrent()
         assertEquals<Pair<Long, InterventionRating?>>(SHOW_ID to InterventionRating.HELPED, recorder.ratings.last())
-        assertEquals(true, outcomes.last().helped)
+        assertEquals(1, outcomes.size)
     }
 
     @Test
@@ -144,6 +144,64 @@ class CardViewModelTest {
         assertEquals(listOf(CardExit.CLOSED), exits)
     }
 
+    @Test
+    fun theBanditLearnsOncePerShow() = runTest {
+        val viewModel = started(pause)
+        viewModel.rate(InterventionRating.ANNOYING)
+        viewModel.rate(InterventionRating.HELPED)
+        viewModel.dontNeedThis()
+        runCurrent()
+        assertEquals(listOf(CardOutcome(InterventionId.OPEN_PAUSE, "pause_a", helped = false)), outcomes)
+        assertEquals(2, recorder.ratings.size)
+    }
+
+    @Test
+    fun closeAndDontNeedThisMarkTheShowDismissed() = runTest {
+        started(landing).close()
+        started(pause).dontNeedThis()
+        runCurrent()
+        assertEquals(listOf(SHOW_ID, SHOW_ID), recorder.dismissals)
+    }
+
+    @Test
+    fun openAnywayAndAcceptAreNotDismissals() = runTest {
+        started(pause).openAnyway()
+        started(landing).acceptSuggestion()
+        runCurrent()
+        assertTrue(recorder.dismissals.isEmpty())
+    }
+
+    @Test
+    fun ratingAfterTheCardEndedIsIgnored() = runTest {
+        val viewModel = started(landing)
+        viewModel.close()
+        viewModel.rate(InterventionRating.HELPED)
+        runCurrent()
+        assertTrue(recorder.ratings.isEmpty() && outcomes.isEmpty())
+    }
+
+    @Test
+    fun ratingBeforeStartIsIgnoredAndStartRecordsOnce() = runTest {
+        val viewModel = CardViewModel(landing, PKG, recorder, clock, backgroundScope, outcomes::add, exits::add)
+        viewModel.rate(InterventionRating.HELPED)
+        viewModel.start()
+        viewModel.start()
+        runCurrent()
+        assertEquals(1, recorder.shows.size)
+        assertTrue(recorder.ratings.isEmpty())
+    }
+
+    @Test
+    fun noOpenEventWithoutATargetOrOutsideThePause() = runTest {
+        CardViewModel(pause, null, recorder, clock, backgroundScope, outcomes::add, exits::add).apply {
+            start()
+            dontNeedThis()
+        }
+        started(landing).dontNeedThis()
+        runCurrent()
+        assertTrue(recorder.opens.isEmpty())
+    }
+
     private data class Shown(val id: InterventionId, val variant: String, val at: Instant)
 
     private data class Open(val pkg: String, val at: Instant, val outcome: OpenOutcome)
@@ -152,6 +210,7 @@ class CardViewModelTest {
         val shows = mutableListOf<Shown>()
         val ratings = mutableListOf<Pair<Long, InterventionRating?>>()
         val opens = mutableListOf<Open>()
+        val dismissals = mutableListOf<Long>()
         val suggestions = mutableListOf<Pair<String, Instant>>()
 
         override suspend fun shown(interventionId: InterventionId, variantId: String, at: Instant): Long {
@@ -161,6 +220,10 @@ class CardViewModelTest {
 
         override suspend fun rated(showId: Long, rating: InterventionRating?) {
             ratings += showId to rating
+        }
+
+        override suspend fun dismissed(showId: Long) {
+            dismissals += showId
         }
 
         override suspend fun openOutcome(pkg: String, at: Instant, outcome: OpenOutcome) {

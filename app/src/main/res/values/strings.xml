@@ -104,7 +104,10 @@
     <!-- Intervention cards (overlay/cards/Cards.kt). -->
     <string name="card_pause_dont_need">I don\'t need this now</string>
     <string name="card_pause_open_anyway">Open anyway</string>
-    <string name="card_pause_seconds_left">Breathe with the circle: %1$d s</string>
+    <plurals name="card_pause_seconds_left">
+        <item quantity="one">Take a slow breath: %1$d second</item>
+        <item quantity="other">Take a slow breath: %1$d seconds</item>
+    </plurals>
     <string name="card_pause_skip">Skip</string>
     <string name="card_pause_breath_description">A circle that grows as you breathe in and shrinks as you breathe out</string>
     <string name="card_stop_ok">OK, I will stop here</string>

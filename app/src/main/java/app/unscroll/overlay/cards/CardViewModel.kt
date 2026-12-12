@@ -4,10 +4,9 @@ import app.unscroll.data.local.model.InterventionRating
 import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,15 +33,28 @@ class CardViewModel(
     private val state = MutableStateFlow(initial)
     val uiState: StateFlow<CardUiState> = state.asStateFlow()
 
-    private var showId: Deferred<Long>? = null
+    private var showId: CompletableDeferred<Long>? = null
     private var countdown: Job? = null
+
+    // The bandit learns once per show: the first rating or "I don't need this now" counts.
+    private var reported = false
 
     /** Call once the card is on screen: records the show and starts the countdown. */
     fun start() {
         if (showId != null) return
         val initial = state.value
         val at = clock.now()
-        showId = scope.async { recorder.shown(initial.interventionId, initial.variantId, at) }
+        val id = CompletableDeferred<Long>()
+        showId = id
+        scope.launch {
+            try {
+                id.complete(recorder.shown(initial.interventionId, initial.variantId, at))
+            } catch (e: Exception) {
+                // Later writes for this show are skipped; the scope's handler logs the failure.
+                id.completeExceptionally(e)
+                throw e
+            }
+        }
         if (initial.secondsLeft > 0) {
             countdown = scope.launch {
                 while (state.value.secondsLeft > 0) {
@@ -51,6 +63,11 @@ class CardViewModel(
                 }
             }
         }
+    }
+
+    /** Stops the countdown of a card whose window was removed without an action (replaced or hidden). */
+    fun dispose() {
+        countdown?.cancel()
     }
 
     fun skipCountdown() {
@@ -72,6 +89,7 @@ class CardViewModel(
     fun dontNeedThis() {
         if (!finish()) return
         recordOpen(OpenOutcome.DISMISSED)
+        recordDismissed()
         report(helped = true)
         onExit(CardExit.WENT_HOME)
     }
@@ -94,8 +112,10 @@ class CardViewModel(
         onExit(CardExit.CLOSED)
     }
 
+    /** Close, "Not now" and the stopping point's OK: the card is dismissed. */
     fun close() {
         if (!finish()) return
+        recordDismissed()
         onExit(CardExit.CLOSED)
     }
 
@@ -113,7 +133,14 @@ class CardViewModel(
         scope.launch { recorder.openOutcome(target, at, outcome) }
     }
 
+    private fun recordDismissed() {
+        val show = showId ?: return
+        scope.launch { recorder.dismissed(show.await()) }
+    }
+
     private fun report(helped: Boolean) {
+        if (reported) return
+        reported = true
         val current = state.value
         onOutcome(CardOutcome(current.interventionId, current.variantId, helped))
     }

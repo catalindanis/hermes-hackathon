@@ -57,6 +57,9 @@ interface InterventionShowDao {
     @Query("UPDATE intervention_shows SET rating = :rating WHERE id = :id")
     suspend fun setRating(id: Long, rating: String?)
 
+    @Query("UPDATE intervention_shows SET dismissed = 1 WHERE id = :id")
+    suspend fun setDismissed(id: Long)
+
     @Query("SELECT * FROM intervention_shows WHERE at >= :from AND at < :to ORDER BY at")
     suspend fun between(from: Long, to: Long): List<InterventionShowEntity>
 }

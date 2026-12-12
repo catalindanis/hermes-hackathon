@@ -16,6 +16,9 @@ interface CardRecorder {
 
     suspend fun rated(showId: Long, rating: InterventionRating?)
 
+    /** The person closed the card or chose "I don't need this now". */
+    suspend fun dismissed(showId: Long)
+
     suspend fun openOutcome(pkg: String, at: Instant, outcome: OpenOutcome)
 
     suspend fun suggestionDone(suggestionId: String, at: Instant)
@@ -27,6 +30,8 @@ class RoomCardRecorder(private val repository: LocalRepository) : CardRecorder {
 
     override suspend fun rated(showId: Long, rating: InterventionRating?) =
         repository.rateInterventionShow(showId, rating)
+
+    override suspend fun dismissed(showId: Long) = repository.markInterventionShowDismissed(showId)
 
     override suspend fun openOutcome(pkg: String, at: Instant, outcome: OpenOutcome) {
         repository.recordOpen(OpenEvent(pkg, at, outcome))
