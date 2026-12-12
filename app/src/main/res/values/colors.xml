@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Warm, muted taupe. Its strength comes from the window alpha in OverlayManager. -->
-    <color name="overlay_test_tint">#FF8C7B6B</color>
+    <!-- Overlay tints, drawn at the alpha of the TINT_FADE decision. Warm and calm, never red. -->
+    <color name="overlay_tint_muted">#FF8C7B6B</color>
+    <color name="overlay_tint_warm">#FFC98A4B</color>
+    <!-- The time bar, drawn at the overlay window's alpha (0.8). -->
+    <color name="overlay_time_bar_track">#33FFF8F0</color>
+    <color name="overlay_time_bar_fill">#FFE0B07A</color>
 </resources>

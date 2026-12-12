@@ -20,6 +20,8 @@ import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
 import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.interventions.InterventionDecision
+import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and shows the test overlay
+ * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and shows the spike's test tint
  * while a target app is in front. Polling stops while the screen is off and slows down when no target is open.
  */
 class UsageMonitorService : Service() {
@@ -96,7 +98,7 @@ class UsageMonitorService : Service() {
         pollJob?.cancel()
         scope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }
-        overlay.hide()
+        overlay.clear()
         super.onDestroy()
     }
 
@@ -128,7 +130,7 @@ class UsageMonitorService : Service() {
         screenOn = false
         pollJob?.cancel()
         // Receivers run on the main thread, like every overlay call.
-        overlay.hide()
+        overlay.clear()
         debugLog("screen off: polling paused")
     }
 
@@ -171,11 +173,11 @@ class UsageMonitorService : Service() {
             when (val change = tracker.onEvents(events)) {
                 is ForegroundChange.EnteredTarget -> {
                     debugLog("open ${change.event.packageName} detected after ${now - change.event.timeMillis}ms")
-                    withContext(Dispatchers.Main) { overlay.show() }
+                    withContext(Dispatchers.Main) { overlay.render(SPIKE_DECISIONS) }
                 }
                 is ForegroundChange.LeftTarget -> {
                     debugLog("exit detected after ${now - change.event.timeMillis}ms")
-                    withContext(Dispatchers.Main) { overlay.hide() }
+                    withContext(Dispatchers.Main) { overlay.clear() }
                 }
                 null -> Unit
             }
@@ -211,6 +213,10 @@ class UsageMonitorService : Service() {
         private const val TAG = "UsageMonitor"
         private const val CHANNEL_ID = "usage_monitor"
         private const val NOTIFICATION_ID = 1
+
+        /** The spike's fixed test tint, shown on entering a target app until #16 renders the policy's decisions. */
+        private val SPIKE_DECISIONS =
+            listOf(InterventionDecision(InterventionId.TINT_FADE, "muted", mapOf("alpha" to 0.35)))
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, UsageMonitorService::class.java))
