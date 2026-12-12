@@ -17,6 +17,7 @@ data class AppConfig(
     val group: GroupConfig = GroupConfig(),
     val goals: GoalsConfig = GoalsConfig(),
     val recap: RecapConfig = RecapConfig(),
+    val insights: InsightsConfig = InsightsConfig(),
     val demo: DemoConfig = DemoConfig()
 )
 
@@ -54,5 +55,16 @@ data class GroupConfig(val maxMembers: Int = 6)
 data class GoalsConfig(val maxActivePerGroup: Int = 2)
 
 data class RecapConfig(val minMembers: Int = 3)
+
+data class InsightsConfig(
+    val maxCount: Int = 2,
+    val minSessionsPerHour: Int = 2,
+    val minOpens: Int = 5,
+    /** How far above the average the busiest day or the longest hour has to be to stand out. */
+    val minExtraOpens: Int = 2,
+    val minExtraMinutes: Int = 5,
+    val minDaysPerWeek: Int = 3,
+    val minImprovementMinutes: Int = 5
+)
 
 data class DemoConfig(val timeScale: Int = 60)

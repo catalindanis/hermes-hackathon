@@ -5,8 +5,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 **only on the device**.
 
 > **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
-> (#6: theme and navigation with placeholder screens), and session tracking, the decayed open count and
-> `FrictionModel` (#8) exist. Everything else here is the planned design.
+> (#6: theme and navigation with placeholder screens), session tracking, the decayed open count and
+> `FrictionModel` (#8), and the weekly insight rules (#28) exist. Everything else here is the planned design.
 
 ## Overview
 
@@ -109,7 +109,15 @@ data class DayUsage(val date: LocalDate, val appMinutes: Map<String, Int>,
 interface GoalMetric { val type: String; fun isMet(day: DayUsage, history: List<DayUsage>, params: JsonObject): Boolean }
 object GoalMetricRegistry { fun get(type: String): GoalMetric }
 
-interface InsightRule { val id: String; fun evaluate(week: List<DayUsage>, opens: List<OpenEvent>): Insight? }
+data class Insight(val ruleId: String, val strength: Double, val args: Map<String, Int>)  // strength 0..1, no text
+data class WeekData(val days: List<DayUsage>, val previousDays: List<DayUsage>,   // already cut to the target apps
+                    val sessions: List<Session>, val opens: List<OpenEvent>, val zone: ZoneId)
+interface InsightRule { val id: String; fun evaluate(data: WeekData): Insight? }  // register in InsightRuleRegistry
+class WeeklyReflection(config: AppConfig, clock: Clock, catalog: InsightCatalog) {
+  // Reflection(insights: at most insights.maxCount, strongest first; experiment: one from insights.json)
+  fun build(days: List<DayUsage>, sessions: List<Session>, opens: List<OpenEvent>,
+            targetPackages: Set<String>): Reflection   // pass at least 14 days; today is left out
+}
 object PlanSchedule { fun week(installDate: LocalDate, today: LocalDate): Int; fun rampMultiplier(week: Int, c: PlanConfig): Double }
 object DangerZones { fun compute(opens: List<OpenEvent>, sessions: List<Session>): Set<ZoneKey> } // weekday × hour × app
 ```
@@ -120,6 +128,13 @@ target apps. Event times come from the injected `Clock`, and sensing sends `AppC
 `FrictionModel.level` is `weights.session × min(minutes / friction.sessionFullMinutes, 1) +
 weights.opens × min(opensToday / friction.opensFull, 1) + weights.dangerZone` (only in a danger zone),
 clamped to 0..1.
+
+**Weekly insights.** This week is the seven full days before today, last week the seven before those. The
+rules are the hour with the longest sessions, the weekday with the most opens, and less time per day than
+last week (a worse week says nothing). Small differences and ties are left out (`insights.min*`). The
+experiment follows the strongest insight, or is a general one, and rotates on Mondays. It can also change
+on another day when the strongest insight does, so save the one the person tries. The app renders text from
+`ruleId` + `args` and from the experiment's `textKey`.
 
 **The 8-week model.** `week = floor(daysSinceInstall / 7) + 1`. Week 1 (`plan.observationDays`) shows
 only the time bar and haptics. From week 2 to week `plan.weeks` (8) the friction multiplier ramps
@@ -241,6 +256,9 @@ renders text from the string templates in `FeedRenderers`.
   "plan.weeks": 8, "plan.observationDays": 7, "plan.rampStart": 0.2,
   "group.maxMembers": 6, "goals.maxActivePerGroup": 2,
   "recap.minMembers": 3,
+  "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
+  "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
+  "insights.minDaysPerWeek": 3, "insights.minImprovementMinutes": 5,
   "demo.timeScale": 60
 }
 ```

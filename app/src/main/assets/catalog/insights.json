@@ -1,0 +1,12 @@
+{
+  "experiments": [
+    { "id": "water_first", "textKey": "experiment_water_first" },
+    { "id": "morning_distance", "textKey": "experiment_morning_distance" },
+    { "id": "move_before_peak", "insightId": "longest_scroll_time", "textKey": "experiment_move_before_peak" },
+    { "id": "charge_away", "insightId": "longest_scroll_time", "textKey": "experiment_charge_away" },
+    { "id": "message_a_friend", "insightId": "most_opened_day", "textKey": "experiment_message_a_friend" },
+    { "id": "plan_an_activity", "insightId": "most_opened_day", "textKey": "experiment_plan_an_activity" },
+    { "id": "hobby_time", "insightId": "improvement_vs_last_week", "textKey": "experiment_hobby_time" },
+    { "id": "note_what_helped", "insightId": "improvement_vs_last_week", "textKey": "experiment_note_what_helped" }
+  ]
+}
