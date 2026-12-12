@@ -281,7 +281,10 @@ overrides of config values.
   ones included.
 - `DayUsage` for a date comes from the day's sessions through the engine's `DayUsages.forDate`: sessions are cut
   at local midnight, a running session counts up to now, minutes are rounded down, and the active intervals are the
-  cut sessions. `DailySummary` is stored separately for open counts. A session left running (null end) after
+  cut sessions. `DailySummary` is stored separately for open counts. A past day counts as recorded only if it
+  has sessions or a `DailySummary` (the Today screen leaves other days out of good days and the trend), so
+  sensing (#13) must save a summary for every monitored day, days without target app use and missed rollovers
+  included. A session left running (null end) after
   the process died counts up to now on every day since, so sensing (#13) must close orphaned sessions on start.
   `observeDayUsage` re-emits on session writes only.
 - `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>`. Target packages fall back to

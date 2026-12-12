@@ -1,5 +1,6 @@
 package app.unscroll.ui.today
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -59,7 +60,8 @@ class TodayViewModel(
     settings: Flow<Settings>,
     private val clock: Clock,
     private val config: AppConfig,
-    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val onReadError: (Throwable) -> Unit = {}
 ) : ViewModel() {
     private val refreshes = MutableStateFlow(0)
     private val progress = ForgivingProgress(config.progress, clock)
@@ -90,7 +92,10 @@ class TodayViewModel(
         )
     }
         // Caught here, so that the next refresh reads again.
-        .catch { emit(TodayUiState(isLoading = false, loadFailed = true)) }
+        .catch {
+            onReadError(it)
+            emit(TodayUiState(isLoading = false, loadFailed = true))
+        }
         .flowOn(computeDispatcher)
 
     private fun stateOf(
@@ -149,7 +154,9 @@ class TodayViewModel(
                     settings = container.settingsStore.settings,
                     clock = container.clock,
                     // Matches assets/config/defaults.json until the loaded config is wired (#30).
-                    config = AppConfig()
+                    config = AppConfig(),
+                    // The type only: a message could name apps.
+                    onReadError = { Log.w("TodayViewModel", "Could not read: ${it.javaClass.simpleName}") }
                 )
             }
         }

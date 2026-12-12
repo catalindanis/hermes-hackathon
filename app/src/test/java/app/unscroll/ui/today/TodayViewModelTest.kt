@@ -48,6 +48,8 @@ class TodayViewModelTest {
         )
     )
 
+    private val readErrors = mutableListOf<Throwable>()
+
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -61,12 +63,17 @@ class TodayViewModelTest {
         return Session(pkg, start, start + Duration.ofMinutes(minutes))
     }
 
+    private fun summary(date: LocalDate, minutes: Int) =
+        DailySummary(date, appMinutes = mapOf(APP to minutes), intentionalOpens = 0, totalOpens = 0)
+
     private fun open(outcome: OpenOutcome, date: LocalDate = today, pkg: String = APP) =
         OpenEvent(pkg, at(date, hour = 9), outcome)
 
     /** Collects the state for the whole test, as the screen would. */
     private fun TestScope.viewModel(): TodayViewModel {
-        val viewModel = TodayViewModel(repository, settings, clock, AppConfig(), UnconfinedTestDispatcher())
+        val viewModel = TodayViewModel(repository, settings, clock, AppConfig(), UnconfinedTestDispatcher()) {
+            readErrors += it
+        }
         backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -155,6 +162,47 @@ class TodayViewModelTest {
     }
 
     @Test
+    fun usesTheMinutesOfSavedSummaries() = runTest {
+        repository.summaries.value = (1L..3L).map { summary(today.minusDays(it), minutes = 30) } +
+            (8L..10L).map { summary(today.minusDays(it), minutes = 60) }
+
+        assertEquals(TrendDirection.LESS, viewModel().uiState.value.trend)
+    }
+
+    @Test
+    fun aRunningSessionCountsUpToNow() = runTest {
+        repository.sessions.value = listOf(Session(APP, at(today, hour = 19), end = null))
+        val viewModel = viewModel()
+        assertEquals(60, viewModel.uiState.value.targetMinutes)
+
+        clock.advance(Duration.ofMinutes(30))
+        viewModel.refresh()
+
+        assertEquals(90, viewModel.uiState.value.targetMinutes)
+    }
+
+    @Test
+    fun readsTheWeekBeforeTheFirstOfTheMonth() = runTest {
+        // 30 March: the good day is the 2nd, compared with three days in February.
+        clock.advance(Duration.ofDays(12))
+        repository.sessions.value = (26..28).map { session(LocalDate.of(2026, 2, it), minutes = 60) } +
+            session(LocalDate.of(2026, 3, 2), minutes = 30)
+
+        assertEquals(1, viewModel().uiState.value.goodDays)
+    }
+
+    @Test
+    fun readsTwoWeeksBackEarlyInTheMonth() = runTest {
+        // 2 April: last week is 19 to 25 March, before the week that ends on the 1st.
+        clock.advance(Duration.ofDays(15))
+        val now = LocalDate.of(2026, 4, 2)
+        repository.sessions.value = (1L..3L).map { session(now.minusDays(it), minutes = 30) } +
+            (12L..14L).map { session(now.minusDays(it), minutes = 60) }
+
+        assertEquals(TrendDirection.LESS, viewModel().uiState.value.trend)
+    }
+
+    @Test
     fun comparesThisWeekWithLastWeek() = runTest {
         repository.sessions.value = (1L..3L).map { session(today.minusDays(it), minutes = 30) } +
             (8L..10L).map { session(today.minusDays(it), minutes = 60) }
@@ -187,6 +235,7 @@ class TodayViewModelTest {
         repository.failReads = true
         val viewModel = viewModel()
         assertTrue(viewModel.uiState.value.loadFailed)
+        assertEquals(1, readErrors.size)
 
         repository.failReads = false
         viewModel.refresh()
