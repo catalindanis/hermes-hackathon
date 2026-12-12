@@ -46,7 +46,10 @@ object ConfigOverrides {
                     session = weight("session", base.friction.weights.session),
                     opens = weight("opens", base.friction.weights.opens),
                     dangerZone = weight("dangerZone", base.friction.weights.dangerZone)
-                )
+                ),
+                sessionFullMinutes =
+                int("friction.sessionFullMinutes", base.friction.sessionFullMinutes, min = 1),
+                opensFull = int("friction.opensFull", base.friction.opensFull, min = 1)
             ),
             fade = if (fade.startMinutes < fade.endMinutes) {
                 fade

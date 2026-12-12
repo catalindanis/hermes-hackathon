@@ -4,8 +4,9 @@ Unscroll is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine`
 all the decision logic, and a Supabase backend that stores only group data. Usage data is processed
 **only on the device**.
 
-> **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2) and the app shell
-> (#6: theme and navigation with placeholder screens) exist. Everything else here is the planned design.
+> **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
+> (#6: theme and navigation with placeholder screens), and session tracking, the decayed open count and
+> `FrictionModel` (#8) exist. Everything else here is the planned design.
 
 ## Overview
 
@@ -81,6 +82,14 @@ data class FrictionInputs(
 )
 object FrictionModel { fun level(i: FrictionInputs, c: FrictionConfig): Double } // 0.0..1.0
 
+sealed interface AppEvent { val pkg: String; val at: Instant } // AppOpened, AppClosed; target apps only
+class SessionTracker(config: SessionConfig, clock: Clock) {
+  fun onEvent(event: AppEvent): List<Session>    // changed sessions; save them by (pkg, start)
+  val currentStart: Instant?                     // the friction timer, shared across target apps
+  fun sessionMinutes(): Double
+}
+object OpenCounter { fun decayed(opens: List<OpenEvent>, now: Instant, halfLife: Duration): Double }
+
 enum class InterventionId { TIME_BAR, HAPTIC_PULSE, TINT_FADE, SYSTEM_GRAYSCALE,
                             OPEN_PAUSE, WIND_DOWN, STOPPING_POINT, SOFT_LANDING }
 data class InterventionDecision(val id: InterventionId, val variantId: String, val params: Map<String, Double>)
@@ -104,6 +113,13 @@ interface InsightRule { val id: String; fun evaluate(week: List<DayUsage>, opens
 object PlanSchedule { fun week(installDate: LocalDate, today: LocalDate): Int; fun rampMultiplier(week: Int, c: PlanConfig): Double }
 object DangerZones { fun compute(opens: List<OpenEvent>, sessions: List<Session>): Set<ZoneKey> } // weekday × hour × app
 ```
+
+**Sessions and friction.** A break shorter than `session.gapSeconds` does not end a session and counts
+toward its length. Sessions are recorded per app and never overlap, but the friction timer keeps running across
+target apps. Event times come from the injected `Clock`, and sensing sends `AppClosed` on screen off.
+`FrictionModel.level` is `weights.session × min(minutes / friction.sessionFullMinutes, 1) +
+weights.opens × min(opensToday / friction.opensFull, 1) + weights.dangerZone` (only in a danger zone),
+clamped to 0..1.
 
 **The 8-week model.** `week = floor(daysSinceInstall / 7) + 1`. Week 1 (`plan.observationDays`) shows
 only the time bar and haptics. From week 2 to week `plan.weeks` (8) the friction multiplier ramps
@@ -216,6 +232,7 @@ renders text from the string templates in `FeedRenderers`.
   "session.gapSeconds": 60,
   "friction.opensHalfLifeMinutes": 180,
   "friction.weights": { "session": 0.6, "opens": 0.25, "dangerZone": 0.15 },
+  "friction.sessionFullMinutes": 30, "friction.opensFull": 10,
   "fade.startMinutes": 15, "fade.endMinutes": 30, "fade.maxAlpha": 0.55,
   "haptic.intervalMinutes": 10,
   "openPause.seconds": [3, 8],

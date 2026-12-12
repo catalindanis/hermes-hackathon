@@ -26,7 +26,12 @@ data class TargetsConfig(
 
 data class SessionConfig(val gapSeconds: Int = 60)
 
-data class FrictionConfig(val opensHalfLifeMinutes: Int = 180, val weights: FrictionWeights = FrictionWeights())
+data class FrictionConfig(
+    val opensHalfLifeMinutes: Int = 180,
+    val weights: FrictionWeights = FrictionWeights(),
+    val sessionFullMinutes: Int = 30,
+    val opensFull: Int = 10
+)
 
 data class FrictionWeights(val session: Double = 0.6, val opens: Double = 0.25, val dangerZone: Double = 0.15)
 

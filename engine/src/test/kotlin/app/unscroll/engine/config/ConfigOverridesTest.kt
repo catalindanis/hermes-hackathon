@@ -62,6 +62,8 @@ class ConfigOverridesTest {
                       "plan.rampStart": -1,
                       "openPause.seconds": [8, 3],
                       "friction.opensHalfLifeMinutes": 0,
+                      "friction.sessionFullMinutes": 0,
+                      "friction.opensFull": 0,
                       "friction.weights": { "session": -0.5, "opens": Infinity, "dangerZone": NaN },
                       "demo.timeScale": 0
                     }

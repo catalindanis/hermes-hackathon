@@ -3,6 +3,8 @@
   "session.gapSeconds": 60,
   "friction.opensHalfLifeMinutes": 180,
   "friction.weights": { "session": 0.6, "opens": 0.25, "dangerZone": 0.15 },
+  "friction.sessionFullMinutes": 30,
+  "friction.opensFull": 10,
   "fade.startMinutes": 15,
   "fade.endMinutes": 30,
   "fade.maxAlpha": 0.55,
