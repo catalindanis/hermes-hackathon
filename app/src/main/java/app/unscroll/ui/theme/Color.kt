@@ -35,6 +35,9 @@ object UnscrollColors {
     val AmberSoft = Color(0xFFFFF1D6)
     val AmberPale = Color(0xFFFFE3AE)
 
+    /** A lighter orange than Clemi's body, so Clemi stands out on it (the breath pause). */
+    val AmberBright = Color(0xFFFFC56B)
+
     /** Amber text on a dark card. */
     val AmberOnInk = Color(0xFFF5C46B)
 
