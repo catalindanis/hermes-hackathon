@@ -15,7 +15,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
 > settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the
 > Debug screen until #16 wires the service), the ambient overlay layers (#14: tint, time bar, haptics, system
-> grayscale; the service still shows a fixed test tint until #16) and the group, goal and feed repositories (#20) exist.
+> grayscale; the service still shows a fixed test tint until #16), the group, goal and feed repositories (#20) and the
+> daily goal evaluation and submission worker (#21) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -52,6 +53,7 @@ flowchart LR
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. The previous values are saved in SharedPreferences before the change and written back by `restore()`, which also runs when the app process starts and when `OverlayManager` is created, so a killed process can't leave the phone gray. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
+| Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
@@ -346,7 +348,8 @@ install date), the user's overrides of config values and the experiment being tr
   target app use and missed rollovers included. A session left running (null end) after the process died would
   count up to now on every day since, so sensing closes orphaned sessions on start.
   `observeDayUsage` re-emits on session writes only.
-- `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>` (including `historyImported`). Target packages fall back to
+- `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>` (including `historyImported`, the goal sync's
+  `hiddenNameDay`, `submittedResults` and `submittedGains`). Target packages fall back to
   `targets.defaultPackages`. Config overrides are stored as a JSON object in the `ConfigOverrides.merge` format.
 - The schema is version 1 with `fallbackToDestructiveMigration()`: a schema change wipes local history until real
   migrations are added.
@@ -480,6 +483,36 @@ class FeedRepository {
   the server has not marked `ended` yet (only `start_goal` does that). The last day of a goal still has to be evaluated
   after midnight, so callers decide with `Goal.lastDay` and `day in goal`.
 
+## Daily goal evaluation (#21)
+- **Who runs it.** `GoalSyncScheduler.schedule` (from `AppContainer.startGoalSync()` on every app start, only when Supabase
+  is configured) plans a unique 24 h periodic `GoalSyncWorker` whose first run is the next local midnight plus
+  `goals.evaluateDelayMinutes` (10, so sensing has saved the day), and one unique run right away for days a sleeping
+  or offline phone missed. Both need a network. The worker returns `retry` only for a `NETWORK` error, does nothing in
+  demo mode (the demo clock is faster than WorkManager) and never throws.
+- **What a run does** (`GoalEvaluator.run`, one run at a time):
+  1. `activeGoals()`. A goal with no `metricType` (template off), an unknown type or params that can't be read is
+     skipped and only its metric type is logged.
+  2. For each goal, every day of its window (`Goal.contains`, so the last day is still sent after the window ended) from
+     its start to yesterday that was not sent yet: build `DayUsage` and the days before it from Room (`recordedDays`:
+     sessions or a daily summary), ask `GoalMetricRegistry.get(type).isMet`, and `submitDailyResult(goalId, day, met,
+     showName)`. `showName` is false only for the day in `Settings.hiddenNameDay`. A finished day with no data is not
+     reported (the service may not have run) and is tried again on the next run.
+  3. The week before the current one (Monday to Sunday): for each group not done for that week,
+     `ForgivingProgress.weeklyGain` is sent with `submitWeeklyGain` (nothing when either week has too little data), then
+     `postWeeklyRecap`. The group is marked done after both succeeded.
+  The first server failure ends the run: what was sent stays sent and the rest is tried next time.
+- **What is remembered.** `Settings.submittedResults` (`goalId|epochDay`) and `Settings.submittedGains`
+  (`groupId|epochDay of the week`) are written after the server accepted a result, so a day is sent once and an
+  existing `show_name` is never rewritten. Entries of goals and groups that are gone are dropped on each run.
+- **Hide my name.** `SettingsStore.setHiddenNameDay(day)` stores the one day whose result is sent without a name. The
+  switch for it comes with the group screens (#27).
+- **Demo.** Settings, Demo section: **Evaluate today now** runs the same code with `includeToday = true`. Today is
+  judged although it isn't over (no sessions yet counts as no time in the apps) and is not remembered, so the real result
+  is still sent after midnight; the server keeps a day that was met. The line below the button shows how many results
+  were sent, or the friendly error. Days the demo clock moved past the server's date are refused by the server.
+- **Privacy.** The evaluator's only outputs are the `GoalSyncRemote` calls: ids, a day, `met`, `show_name`, a week start
+  and rounded half-hours. `GoalEvaluatorTest` checks that no package name or minute count reaches them.
+
 ## Directory layout
 ```
 .
@@ -498,7 +531,7 @@ class FeedRepository {
 │   └── src/main/
 │       ├── java/app/unscroll/
 │       │   ├── UnscrollApp.kt, AppContainer.kt      # manual DI
-│       │   ├── config/ sensing/ overlay/ notifications/ demo/
+│       │   ├── config/ sensing/ overlay/ sync/ notifications/ demo/
 │       │   ├── data/local/ data/remote/
 │       │   └── ui/{theme,nav,components,onboarding,today,quests,reflection,groups,feed,settings}/
 │       ├── assets/config/defaults.json
@@ -526,7 +559,7 @@ class FeedRepository {
   "bandit.noveltyWindow": 3,
   "plan.weeks": 8, "plan.observationDays": 7, "plan.rampStart": 0.2,
   "zones.topN": 5, "zones.minPercentile": 0.75, "zones.historyDays": 28,
-  "group.maxMembers": 6, "goals.maxActivePerGroup": 2,
+  "group.maxMembers": 6, "goals.maxActivePerGroup": 2, "goals.evaluateDelayMinutes": 10,
   "recap.minMembers": 3,
   "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
   "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
@@ -566,7 +599,7 @@ not read by the build. Never commit real values.
   AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
 - Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21 (KSP 2.0.21-1.0.28), Compose BOM 2024.10.01, Room 2.6.1,
-  DataStore 1.1.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine):
+  DataStore 1.1.1, WorkManager 2.9.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine):
   3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
   Android (Room) run on Robolectric 4.14.1. The first run downloads its Android jar.
 - Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
@@ -596,6 +629,10 @@ not read by the build. Never commit real values.
   the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**
   right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
   two demo days.
+- Goal sync check (#21): with Supabase configured and a group goal running, turn on demo mode, tap **Evaluate today now**
+  in the Demo section and read "Goal results sent: N". The `daily_results` row for today (`met`, `show_name`) is in
+  Supabase and the feed shows the goal event. After `adb shell am force-stop app.unscroll` and a start, a run for missed
+  days is queued (`adb logcat -s GoalSync`).
 - Demo mode manual check: the Demo section appears on the fifth tap; after enabling it offers **Load sample data
   again** and **Turn off demo mode**, and it is still there after a force stop. Turning it off brings back the
   old install date and the real clock.
