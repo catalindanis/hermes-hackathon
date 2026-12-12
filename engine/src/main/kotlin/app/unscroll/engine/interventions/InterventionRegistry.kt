@@ -8,7 +8,6 @@ object InterventionRegistry {
         TimeBar(),
         HapticPulse(config.haptic),
         TintFade(config.fade),
-        SystemGrayscaleAtFadeEnd(config.fade),
         OpenPause(config.openPause),
         WindDown(config.windDown),
         StoppingPoint(),

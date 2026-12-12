@@ -18,14 +18,13 @@ enum class TintVariant {
 data class Tint(val variant: TintVariant, val alpha: Float)
 
 /**
- * What the ambient layers should show after one batch of decisions. Layers (tint, bar, grayscale) are on only while
+ * What the ambient layers should show after one batch of decisions. Layers (tint, bar) are on only while
  * their decision is in the batch. A haptic pulse is a one-off.
  */
 data class AmbientState(
     val tint: Tint? = null,
     /** Fill fraction of the time bar, 0..1, or null to hide it. */
     val timeBarProgress: Float? = null,
-    val grayscale: Boolean = false,
     val pulse: Boolean = false
 ) {
     companion object {
@@ -45,7 +44,6 @@ data class AmbientState(
                             timeBarProgress = decision.params["progress"]?.toFloat()
                                 ?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f) ?: 0f
                         )
-                    InterventionId.SYSTEM_GRAYSCALE -> state.copy(grayscale = true)
                     InterventionId.HAPTIC_PULSE -> state.copy(pulse = true)
                     // Cards are rendered by #15.
                     else -> state

@@ -46,23 +46,17 @@ import app.unscroll.sensing.UsageMonitorService
  * overlay layer by hand with made-up decisions (#14).
  */
 class DebugActivity : ComponentActivity() {
-    private data class PermissionState(
-        val usage: Boolean,
-        val overlay: Boolean,
-        val notifications: Boolean,
-        val grayscale: Boolean
-    )
+    private data class PermissionState(val usage: Boolean, val overlay: Boolean, val notifications: Boolean)
 
     /** The layers the debug buttons turned on. Each press renders all of them, as a policy tick would. */
     private data class Layers(
         val tintVariant: String = "muted",
         val tintAlpha: Double = 0.0,
-        val barProgress: Double? = null,
-        val grayscale: Boolean = false
+        val barProgress: Double? = null
     )
 
     private var state by mutableStateOf(
-        PermissionState(usage = false, overlay = false, notifications = false, grayscale = false)
+        PermissionState(usage = false, overlay = false, notifications = false)
     )
     private var layers by mutableStateOf(Layers())
     private val overlay: OverlayManager get() = (application as UnscrollApp).container.overlay
@@ -126,17 +120,12 @@ class DebugActivity : ComponentActivity() {
     @Composable
     private fun LayerControls() {
         Text(stringResource(R.string.debug_layers_title), style = MaterialTheme.typography.titleLarge)
-        PermissionRow(R.string.debug_grayscale, state.grayscale, onGrant = null)
-        if (!state.grayscale) {
-            Text(stringResource(R.string.debug_grayscale_adb), style = MaterialTheme.typography.bodySmall)
-        }
         Text(
             stringResource(
                 R.string.debug_layers_state,
                 layers.tintVariant,
                 layers.tintAlpha,
-                layers.barProgress ?: 0.0,
-                layers.grayscale.toString()
+                layers.barProgress ?: 0.0
             )
         )
         LayerButton(R.string.debug_tint_muted) { stepTint("muted") }
@@ -147,9 +136,6 @@ class DebugActivity : ComponentActivity() {
         }
         LayerButton(R.string.debug_haptic) {
             overlay.render(decisions(layers) + InterventionDecision(InterventionId.HAPTIC_PULSE, "default", emptyMap()))
-        }
-        LayerButton(R.string.debug_grayscale_toggle, enabled = state.grayscale) {
-            update(layers.copy(grayscale = !layers.grayscale))
         }
         OutlinedButton(
             onClick = {
@@ -180,7 +166,6 @@ class DebugActivity : ComponentActivity() {
             add(InterventionDecision(InterventionId.TINT_FADE, l.tintVariant, mapOf("alpha" to l.tintAlpha)))
         }
         l.barProgress?.let { add(InterventionDecision(InterventionId.TIME_BAR, "default", mapOf("progress" to it))) }
-        if (l.grayscale) add(InterventionDecision(InterventionId.SYSTEM_GRAYSCALE, "default", emptyMap()))
     }
 
     override fun onResume() {
@@ -222,8 +207,7 @@ class DebugActivity : ComponentActivity() {
         state = PermissionState(
             usage = Permissions.hasUsageAccess(this),
             overlay = Permissions.canDrawOverlays(this),
-            notifications = Permissions.hasPostNotifications(this),
-            grayscale = overlay.canUseGrayscale
+            notifications = Permissions.hasPostNotifications(this)
         )
     }
 }
@@ -234,19 +218,19 @@ private fun CardButton(label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PermissionRow(label: Int, granted: Boolean, onGrant: (() -> Unit)?) {
+private fun PermissionRow(label: Int, granted: Boolean, onGrant: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(if (granted) R.string.debug_granted else R.string.debug_missing))
         }
-        if (!granted && onGrant != null) Button(onClick = onGrant) { Text(stringResource(R.string.debug_grant)) }
+        if (!granted) Button(onClick = onGrant) { Text(stringResource(R.string.debug_grant)) }
     }
 }
 
 @Composable
-private fun LayerButton(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
+private fun LayerButton(label: Int, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
 }
 
 private const val TINT_STEP = 0.2

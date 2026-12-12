@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 interface InterventionSurface {
     /**
      * One tick's ambient decisions: a layer stays on only while it is in the list. Returns the ids that reached the
-     * screen (no overlay permission or no grayscale permission leaves some out).
+     * screen (no overlay permission leaves the layers out).
      */
     fun renderAmbient(decisions: List<InterventionDecision>): Set<InterventionId>
 
@@ -35,7 +35,6 @@ class AndroidInterventionSurface(private val overlay: OverlayManager, private va
         return decisions.map { it.id }.filterTo(HashSet()) { id ->
             when (id) {
                 InterventionId.HAPTIC_PULSE -> true
-                InterventionId.SYSTEM_GRAYSCALE -> overlay.canUseGrayscale
                 else -> overlay.isShowing
             }
         }

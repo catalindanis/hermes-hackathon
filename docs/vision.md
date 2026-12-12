@@ -47,7 +47,7 @@ seeds 7 days of history, so every step shows within seconds.
 - Usage sensing with no AccessibilityService: a foreground service and `UsageStatsManager`.
 - Session tracking. Friction grows with session length and with opens today, and resets over time.
 - Ambient cues: a time bar that fills, a vibration every 10 minutes, a fading colour overlay over
-  15–30 minutes, and true system grayscale at the end where the permission is granted.
+  15–30 minutes. The app never changes system display settings.
 - Pause on opening ("Still want to open it?") with an easy "I don't need this now".
 - "Wind down in 2 minutes" heads-up, a dismissible "good stopping point" card and a soft landing
   with the next suggestion.

@@ -14,7 +14,7 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > the Today screen (#24), the remote config overlay (#30), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
 > settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`), the ambient overlay
-> layers (#14: tint, time bar, haptics, system grayscale), the group, goal and feed repositories (#20), the wiring
+> layers (#14: tint, time bar, haptics), the group, goal and feed repositories (#20), the wiring
 > from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
 > `FriendsListener`), the mandarin engine (#76: `MandarinGrowth`, `GiftRules`) and the Plus contract (#77:
@@ -30,7 +30,7 @@ flowchart LR
     svc[UsageMonitorService<br/>foreground service] --> sess[Session + open events]
     hist[UsageHistoryImporter<br/>~7 days backfill] --> room
     sess --> pol[engine: InterventionPolicy]
-    pol --> ovl[OverlayManager<br/>tint, time bar, cards, haptics, grayscale]
+    pol --> ovl[OverlayManager<br/>tint, time bar, cards, haptics]
     ovl --> room[(Room DB)]
     room --> ui[Compose UI<br/>Onboarding, Today, Quests, Reflection, Groups]
     room --> goals[engine: GoalMetrics<br/>daily evaluation]
@@ -52,8 +52,7 @@ flowchart LR
 | Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
 | Config | Loads `assets/config/defaults.json`, overlays the cached Supabase `app_config` table and the user's overrides, and exposes a typed `AppConfig` (see "Configuration & env vars") | `app/.../config/` |
 | Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It feeds `UsageMonitor` (built in `AppContainer`), which records opens and sessions and publishes `events: SharedFlow<SensingEvent>`. `UsageHistoryImporter` backfills what Android still keeps on first run, and `BootReceiver` restarts the service. See "Sensing (#13)" below. | `app/.../sensing/` |
-| Overlay | `OverlayManager.render(decisions)` takes each tick's decisions: a layer is on only while its decision is in the list. `TintLayer` (`muted` warm gray, or `warm` amber; any other variant is muted) and `TimeBarLayer` (slim top bar, glides unless animations are off) share one touch-through `TYPE_APPLICATION_OVERLAY` window. `HAPTIC_PULSE` calls `Haptics.pulse()`. `clear()` removes everything and restores the display colours when you leave the target app, the screen turns off or the service stops. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
-| System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. The previous values are saved in SharedPreferences before the change and written back by `restore()`, which also runs when the app process starts and when `OverlayManager` is created, so a killed process can't leave the phone gray. | `app/.../overlay/SystemGrayscale.kt` |
+| Overlay | `OverlayManager.render(decisions)` takes each tick's decisions: a layer is on only while its decision is in the list. `TintLayer` (`muted` warm gray, or `warm` amber; any other variant is muted) and `TimeBarLayer` (slim top bar, glides unless animations are off) share one touch-through `TYPE_APPLICATION_OVERLAY` window. `HAPTIC_PULSE` calls `Haptics.pulse()`. `clear()` removes everything when you leave the target app, the screen turns off or the service stops. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below), and `PlusRepository` the Plus and gift RPCs (see "Grow, harvest, gift"). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
@@ -114,7 +113,7 @@ class SessionTracker(config: SessionConfig, clock: Clock) {
 }
 object OpenCounter { fun decayed(opens: List<OpenEvent>, now: Instant, halfLife: Duration): Double }
 
-enum class InterventionId { TIME_BAR, HAPTIC_PULSE, TINT_FADE, SYSTEM_GRAYSCALE,
+enum class InterventionId { TIME_BAR, HAPTIC_PULSE, TINT_FADE,
                             OPEN_PAUSE, WIND_DOWN, STOPPING_POINT, SOFT_LANDING }
 data class InterventionDecision(val id: InterventionId, val variantId: String, val params: Map<String, Double>)
 data class SessionContext(val pkg: String, val sessionStart: Instant, val inputs: FrictionInputs)
@@ -186,7 +185,7 @@ target apps. Event times come from the injected `Clock`, and sensing sends `AppC
 weights.opens × min(opensToday / friction.opensFull, 1) + weights.dangerZone` (only in a danger zone),
 clamped to 0..1.
 
-**Interventions.** A decision with `TIME_BAR`, `TINT_FADE` or `SYSTEM_GRAYSCALE` is a layer: it is returned on
+**Interventions.** A decision with `TIME_BAR` or `TINT_FADE` is a layer: it is returned on
 every tick while it should be on. Every other decision is returned once and is shown when it arrives.
 
 | Intervention | When | Params |
@@ -194,7 +193,6 @@ every tick while it should be on. Every other decision is returned once and is s
 | `TIME_BAR` | every tick, also in the observation week | `minutes`, `progress` (0..1 toward the stopping point) |
 | `HAPTIC_PULSE` | every `haptic.intervalMinutes`, also in the observation week | `pulse` |
 | `TINT_FADE` | from `fade.startMinutes`; `fade.maxAlpha` × fade progress × level | `alpha` |
-| `SYSTEM_GRAYSCALE` | from `fade.endMinutes` | |
 | `OPEN_PAUSE` | on every open; `openPause.seconds` interpolated by level | `seconds` |
 | `WIND_DOWN` | once, `windDown.leadMinutes` before the stopping point | `minutesLeft` |
 | `STOPPING_POINT` | once, at `stoppingPoint.minutes`, minus `stoppingPoint.dangerZoneEarlyMinutes` in a danger zone | `minutes` |
@@ -350,7 +348,7 @@ evening before.
   answer (the soft landing) is shown. It renders through `InterventionSurface` (`AndroidInterventionSurface` in the
   app, a fake in tests).
 - Every shown intervention is an `InterventionShow`: cards record their own; the coordinator records each ambient
-  layer (time bar, tint, grayscale) once per session (`sessionStart`) and each haptic pulse.
+  layer (time bar, tint) once per session (`sessionStart`) and each haptic pulse.
 - `BanditStore` keeps `VariantSelector` in Room: `restore` loads the `BanditArm`s (Room's `Double` counts rounded to
   the engine's `Int`) and rebuilds `recent` from `InterventionShow`, oldest first; each `CardOutcome` calls `reward`
   and upserts that arm. Writes run in a scope that logs failures and never throws.
@@ -785,8 +783,8 @@ not read by the build. Never commit real values.
 ## Permissions
 `PACKAGE_USAGE_STATS` (granted by the user in Settings), `SYSTEM_ALERT_WINDOW`,
 `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`,
-`INTERNET`. `WRITE_SECURE_SETTINGS` is optional and needed only for true grayscale:
-`adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS`.
+`INTERNET`. The app never changes system display settings, so there is no `WRITE_SECURE_SETTINGS` (dropped in #74,
+see ADR 0002).
 `android:allowBackup="false"`.
 
 ## Running locally
@@ -816,11 +814,8 @@ not read by the build. Never commit real values.
   `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
 - Overlay layers (#14): in **Clemio Debug**, under Overlay layers, each tint button raises the tint by 0.2
   up to 0.8 and then turns it off. The time bar button fills a quarter at a time, and Haptic pulse vibrates
-  once. Check that touches pass through to the screen below. For grayscale, run
-  `adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS` and reopen the screen. The row
-  should then say Granted, and Grayscale on/off turns the display monochrome. The colours come back after
-  Clear all layers, leaving the screen, stopping the monitor while a target app is open, and after
-  `adb shell am force-stop app.unscroll` while grayscale is on, followed by opening the app again.
+  once. Check that touches pass through to the screen below. Clear all layers, leaving the screen and stopping
+  the monitor while a target app is open each remove the layers.
 - Friend notifications (#22), two devices A and B in the same group, both with notifications allowed and the
   monitor running: from A, insert an encouragement to B (Encourage button once #27 lands, or
   `insert into encouragements (group_id, from_user, to_user, template_key) values ('<group>', '<A>', '<B>', 'keep_going')`
@@ -829,7 +824,7 @@ not read by the build. Never commit real values.
   airplane mode on B for a minute, turn it off, wait up to 30 s, send again: it arrives. Then reboot B, do not open the
   app (the boot receiver restarts the monitor), wait a minute and send again: it arrives too. A build without
   `SUPABASE_URL` runs with no notifications and no crash.
-- Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
+- Demo: grant usage access and overlay permission, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
   the phone and sets the plan to week 3 (the **Week 1 / 4 / 8** buttons jump to another week). One demo day is 24 real minutes, so tap **Load sample data again**
   right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
