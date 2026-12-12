@@ -3,7 +3,8 @@
 //
 //   node .claude/scripts/worktree.mjs --issue 42 --type feat --slug login-page
 //
-// Creates branch `<type>/<issue>-<slug>` from the freshest base (origin/main, else main) in
+// Fetches, fast-forwards local main to origin/main ("pull" without touching your working folder),
+// then creates branch `<type>/<issue>-<slug>` from that fresh main in
 // `<repo>/.claude/worktrees/<issue>-<slug>`, copies local env files (.env, .env.local, ...),
 // runs the configured install command, and prints JSON: {"path": "...", "branch": "...", "created": true}.
 // Then enter it from Claude Code with the EnterWorktree tool: EnterWorktree({ path: "<path>" }).
@@ -35,12 +36,35 @@ if (fs.existsSync(dir)) {
   process.exit(0);
 }
 
-git(root, ['fetch', config.remote, '--prune']);
-const remoteBase = `${config.remote}/${config.baseBranch}`;
-const base = git(root, ['rev-parse', '--verify', '--quiet', remoteBase]) ? remoteBase
-  : git(root, ['rev-parse', '--verify', '--quiet', config.baseBranch]) ? config.baseBranch : null;
+const warnings = [];
+if (git(root, ['fetch', config.remote, '--prune']) === null) warnings.push(`git fetch ${config.remote} failed. The base may be stale.`);
+
+// "Pull" the base branch: fast-forward local main to origin/main (never merge or reset).
+const baseBranch = config.baseBranch;
+const remoteBase = `${config.remote}/${baseBranch}`;
+const hasRemoteBase = git(root, ['rev-parse', '--verify', '--quiet', remoteBase]) !== null;
+const hasLocalBase = git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${baseBranch}`]) !== null;
+if (hasRemoteBase) {
+  const checkedOutAt = (git(root, ['worktree', 'list', '--porcelain']) ?? '')
+    .split(/\r?\n\r?\n/)
+    .find((block) => block.includes(`branch refs/heads/${baseBranch}`))
+    ?.match(/^worktree (.+)$/m)?.[1];
+  if (!hasLocalBase) {
+    git(root, ['branch', '--track', baseBranch, remoteBase]);
+  } else if (checkedOutAt) {
+    if (git(checkedOutAt, ['merge', '--ff-only', remoteBase]) === null) {
+      warnings.push(`Could not fast-forward local '${baseBranch}' in ${checkedOutAt} (diverged or conflicting local changes). Branched from ${remoteBase} instead.`);
+    }
+  } else if (git(root, ['merge-base', '--is-ancestor', baseBranch, remoteBase]) !== null) {
+    git(root, ['update-ref', `refs/heads/${baseBranch}`, remoteBase]);
+  } else {
+    warnings.push(`Local '${baseBranch}' has diverged from ${remoteBase}. Left it untouched and branched from ${remoteBase}.`);
+  }
+}
+// Branch from the freshly updated main (identical to origin/main when the fast-forward worked).
+const base = hasRemoteBase ? remoteBase : hasLocalBase ? baseBranch : null;
 if (!base) {
-  console.error(`No base branch found (${remoteBase} or ${config.baseBranch}). Make the initial commit first.`);
+  console.error(`No base branch found (${remoteBase} or ${baseBranch}). Make the initial commit first.`);
   process.exit(1);
 }
 
@@ -66,4 +90,6 @@ if (install) {
   if (res.status !== 0) console.error(`⚠ install command failed in worktree: ${install}`);
 }
 
-console.log(JSON.stringify({ path: dir, branch, base, created: true }));
+if (branchExists) warnings.push(`Branch ${branch} already existed. Reused it as is (it may be behind ${baseBranch}).`);
+const baseCommit = git(root, ['log', '-1', '--format=%h %s', base]);
+console.log(JSON.stringify({ path: dir, branch, base, baseCommit, created: true, ...(warnings.length ? { warning: warnings.join(' ') } : {}) }));

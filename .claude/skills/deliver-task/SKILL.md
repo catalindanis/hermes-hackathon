@@ -42,16 +42,25 @@ Ask with AskUserQuestion: **"Where should I work on #N?"**
 - **New worktree (isolated)**: lets you run several tasks in parallel and leaves your current folder alone.
 - **Current folder**: a simple branch switch in this checkout.
 
-Then:
-- **Worktree**: run `node .claude/scripts/worktree.mjs --issue <N> --type <type> --slug <slug>`, read
-  the JSON it prints, then call the **EnterWorktree** tool with `path` set to that path. All later work
-  happens there.
-- **Current folder**: run `git status --porcelain`. If there are uncommitted changes, ask how to handle
-  them (stash / commit on their branch / abort). Never discard them. Then `git fetch origin` and
-  `git switch -c <branch> origin/main`. If `origin/main` doesn't exist yet, use `main`. If the branch
-  already exists, use `git switch <branch>`.
+**Every new task branch starts from an up-to-date `main`.** Never branch off another feature branch
+or a stale `main`.
 
-Confirm in one line: branch + folder.
+Then:
+- **Current folder**:
+  1. `git status --porcelain`. If there are uncommitted changes, ask how to handle them (stash /
+     commit on their branch / abort). Never discard them.
+  2. `git switch main`
+  3. `git pull --ff-only origin main`. If it fails (local `main` has diverged), stop and tell the user.
+     Don't reset or merge on your own.
+  4. `git switch -c <branch>`. If the branch already exists (resuming), use `git switch <branch>`
+     and tell the user it may be behind `main`.
+- **Worktree**: run `node .claude/scripts/worktree.mjs --issue <N> --type <type> --slug <slug>`. It
+  fetches, fast-forwards local `main` to `origin/main` (and warns if it can't), then creates the
+  branch from the fresh `main` in its own folder. Read the JSON it prints. If it contains a `warning`,
+  show it to the user. Then call the **EnterWorktree** tool with `path` set to that path. All later
+  work happens there.
+
+Confirm in one line: branch, folder, and the `main` commit it started from (`git log -1 --oneline main`).
 
 ## Phase 2: Gather context
 
