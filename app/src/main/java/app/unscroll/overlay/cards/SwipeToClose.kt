@@ -3,7 +3,10 @@ package app.unscroll.overlay.cards
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -19,7 +22,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -86,7 +91,6 @@ private const val EXIT_MS = 150
 fun Modifier.swipeToClose(directions: Set<SwipeDirection>, onClose: () -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     val close by rememberUpdatedState(onClose)
-    val flingPx = with(LocalDensity.current) { FlingVelocity.toPx() }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(0) }
@@ -105,56 +109,72 @@ fun Modifier.swipeToClose(directions: Set<SwipeDirection>, onClose: () -> Unit):
             alpha = minOf(SwipeDismiss.alpha(offsetX, width.toFloat()), SwipeDismiss.alpha(offsetY, height.toFloat()))
         }
         .pointerInput(directions) {
-            val tracker = VelocityTracker()
-            var axis: SwipeAxis? = null
-            var total = Offset.Zero
+            val flingPx = FlingVelocity.toPx()
 
-            fun release() {
-                val locked = axis ?: return
-                val velocity = tracker.calculateVelocity()
-                val horizontal = locked == SwipeAxis.HORIZONTAL
-                val offset = if (horizontal) offsetX else offsetY
+            // Both offsets go back to 0, or the locked one leaves the screen (and the other goes back).
+            fun settleTo(axis: SwipeAxis, dismiss: Boolean) {
+                val horizontal = axis == SwipeAxis.HORIZONTAL
                 val extent = (if (horizontal) width else height).toFloat()
-                val dismiss = SwipeDismiss.shouldDismiss(
-                    offset,
-                    extent,
-                    if (horizontal) velocity.x else velocity.y,
-                    flingPx
-                )
+                val spec = if (dismiss) tween<Float>(EXIT_MS) else spring()
+                val targetX = if (dismiss && horizontal) sign(offsetX) * extent else 0f
+                val targetY = if (dismiss && !horizontal) sign(offsetY) * extent else 0f
                 if (dismiss) closing = true
                 settle = scope.launch {
-                    val target = if (dismiss) sign(offset) * extent else 0f
-                    val spec = if (dismiss) tween<Float>(EXIT_MS) else spring()
-                    animate(offset, target, animationSpec = spec) { value, _ ->
-                        if (horizontal) offsetX = value else offsetY = value
-                    }
+                    val x = launch { animate(offsetX, targetX, animationSpec = spec) { v, _ -> offsetX = v } }
+                    val y = launch { animate(offsetY, targetY, animationSpec = spec) { v, _ -> offsetY = v } }
+                    x.join()
+                    y.join()
                     if (dismiss) close()
                 }
             }
 
-            detectDragGestures(
-                onDragStart = {
-                    settle?.cancel()
-                    tracker.resetTracking()
-                    axis = null
-                    total = Offset.Zero
-                },
-                onDragEnd = ::release,
-                onDragCancel = ::release,
-                onDrag = { change, amount ->
-                    if (closing) return@detectDragGestures
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // A card that is leaving ignores new touches, so its exit always finishes.
+                if (closing) return@awaitEachGesture
+                val tracker = VelocityTracker()
+                var axis = SwipeAxis.HORIZONTAL
+                // The card moves under the finger, so track the drag's own sum, not the local position.
+                var total = Offset.Zero
+
+                fun move(change: PointerInputChange, delta: Offset) {
                     change.consume()
-                    // The card moves under the finger, so track the drag's own sum, not the local position.
-                    total += amount
+                    total += delta
                     tracker.addPosition(change.uptimeMillis, total)
-                    when (axis ?: SwipeDismiss.lockAxis(amount.x, amount.y).also { axis = it }) {
+                    when (axis) {
                         SwipeAxis.HORIZONTAL ->
-                            offsetX = SwipeDismiss.clamp(offsetX + amount.x, SwipeAxis.HORIZONTAL, directions)
+                            offsetX = SwipeDismiss.clamp(offsetX + delta.x, SwipeAxis.HORIZONTAL, directions)
                         SwipeAxis.VERTICAL ->
-                            offsetY = SwipeDismiss.clamp(offsetY + amount.y, SwipeAxis.VERTICAL, directions)
+                            offsetY = SwipeDismiss.clamp(offsetY + delta.y, SwipeAxis.VERTICAL, directions)
                     }
                 }
-            )
+
+                val start = awaitTouchSlopOrCancellation(down.id) { change, overSlop ->
+                    settle?.cancel()
+                    axis = SwipeDismiss.lockAxis(overSlop.x, overSlop.y)
+                    move(change, overSlop)
+                } ?: return@awaitEachGesture
+
+                val completed = drag(start.id) { change -> move(change, change.positionChange()) }
+                if (!completed) {
+                    // A cancel by the system springs back rather than closing the card.
+                    settleTo(axis, dismiss = false)
+                    return@awaitEachGesture
+                }
+                // The lift counts too, so a drag that stopped before lifting is not a fling.
+                currentEvent.changes.firstOrNull { it.id == start.id }?.let {
+                    tracker.addPosition(it.uptimeMillis, total)
+                }
+                val velocity = tracker.calculateVelocity()
+                val horizontal = axis == SwipeAxis.HORIZONTAL
+                val dismiss = SwipeDismiss.shouldDismiss(
+                    if (horizontal) offsetX else offsetY,
+                    (if (horizontal) width else height).toFloat(),
+                    if (horizontal) velocity.x else velocity.y,
+                    flingPx
+                )
+                settleTo(axis, dismiss)
+            }
         }
 }
 
@@ -172,7 +192,7 @@ fun Modifier.dragDownToClose(onClose: () -> Unit): Modifier {
     var settle by remember { mutableStateOf<Job?>(null) }
     var closing by remember { mutableStateOf(false) }
 
-    val connection = remember {
+    val connection = remember(flingPx) {
         object : NestedScrollConnection {
             /** Moves the sheet by [delta] (never above its place) and returns what it used. */
             fun dragBy(delta: Float): Offset {
