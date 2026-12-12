@@ -26,10 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
 import app.unscroll.ui.components.CircleIconButton
@@ -93,13 +96,8 @@ fun QuestsScreen(
             )
         }
         if (uiState.saveFailed) StatusText(stringResource(R.string.quests_save_failed))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            uiState.suggestions.chunked(COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { SuggestionTile(it, onDone, Modifier.weight(1f)) }
-                    repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+        EqualTileGrid(columns = COLUMNS, spacing = 10.dp) {
+            uiState.suggestions.forEach { SuggestionTile(it, onDone, Modifier) }
         }
         Spacer(Modifier.height(TabBarClearance))
     }
@@ -160,12 +158,23 @@ private fun SuggestionTile(suggestion: SuggestionItem, onDone: (String) -> Unit,
 @Composable
 private fun QuestDone(celebration: Celebration, onContinue: () -> Unit, modifier: Modifier) {
     BackHandler(onBack = onContinue)
+    // The content scrolls on its own and Continue stays at the bottom. The tab bar is hidden while this shows.
     Column(
         modifier
             .fillMaxSize()
             .background(UnscrollColors.Cream)
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        QuestDoneContent(celebration, onContinue, Modifier.weight(1f))
+        PrimaryButton(stringResource(R.string.quest_done_continue), onContinue)
+    }
+}
+
+@Composable
+private fun QuestDoneContent(celebration: Celebration, onContinue: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -201,8 +210,27 @@ private fun QuestDone(celebration: Celebration, onContinue: () -> Unit, modifier
             color = UnscrollColors.Teal,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.weight(1f))
-        PrimaryButton(stringResource(R.string.quest_done_continue), onContinue)
+    }
+}
+
+/**
+ * A grid of [columns] equal cells. Every cell gets the height of the tallest one in the whole grid, so a long label
+ * doesn't make its tile bigger than the others.
+ */
+@Composable
+private fun EqualTileGrid(columns: Int, spacing: Dp, content: @Composable () -> Unit) {
+    Layout(content) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val cell = ((constraints.maxWidth - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val tallest = measurables.maxOfOrNull { it.maxIntrinsicHeight(cell) } ?: 0
+        val placeables = measurables.map { it.measure(Constraints.fixed(cell, tallest)) }
+        val rows = (placeables.size + columns - 1) / columns
+        val height = (rows * tallest + (rows - 1) * gap).coerceAtLeast(0)
+        layout(constraints.maxWidth, height) {
+            placeables.forEachIndexed { index, placeable ->
+                placeable.place((index % columns) * (cell + gap), (index / columns) * (tallest + gap))
+            }
+        }
     }
 }
 
