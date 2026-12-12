@@ -11,8 +11,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25) and
-> production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart) exist.
+> `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
+> the Today screen (#24) and production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot
+> restart) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -262,7 +263,7 @@ evening before.
   uses the chosen targets even when a reboot starts the service mid-onboarding. Monitor calls finish even when the poll is cancelled
   (`NonCancellable`), so Room and the in-memory state agree.
 - **Day rollover** is checked on every poll. It writes a `DailySummary` (`DailySummaries.build`) for each finished
-  day after the newest saved one (or from the oldest session), and reloads danger zones and today's opens.
+  day after the newest saved one (or from the install date or oldest session, whichever is first), and reloads danger zones and today's opens.
 - **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is
   granted. Every poll, callback and start step is caught and logged; release builds log only the exception type.
 - **Debug builds** still show the spike's test tint on `Opened` and hide it on `Closed`, until #14/#16.
@@ -309,8 +310,11 @@ overrides of config values.
   ones included.
 - `DayUsage` for a date comes from the day's sessions through the engine's `DayUsages.forDate`: sessions are cut
   at local midnight, a running session counts up to now, minutes are rounded down, and the active intervals are the
-  cut sessions. `DailySummary` is stored separately for open counts. A session left running (null end) after
-  the process died would count up to now on every day since, so sensing closes orphaned sessions on start.
+  cut sessions. `DailySummary` is stored separately for open counts. A past day counts as recorded only if it
+  has sessions or a `DailySummary` (the Today screen leaves other days out of good days and the trend), so
+  sensing saves a summary for every monitored day, from the install date (or the oldest session) on, days without
+  target app use and missed rollovers included. A session left running (null end) after the process died would
+  count up to now on every day since, so sensing closes orphaned sessions on start.
   `observeDayUsage` re-emits on session writes only.
 - `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>` (including `historyImported`). Target packages fall back to
   `targets.defaultPackages`. Config overrides are stored as a JSON object in the `ConfigOverrides.merge` format.
