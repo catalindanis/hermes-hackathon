@@ -37,8 +37,11 @@ import kotlinx.coroutines.withContext
  * while a target app is in front. Polling stops while the screen is off and slows down when no target is open.
  */
 class UsageMonitorService : Service() {
-    /** Wall-clock time: usage event timestamps are wall-clock, so this must not be the demo clock. */
-    var nowMillis: () -> Long = System::currentTimeMillis
+    /**
+     * Wall-clock time: usage event timestamps are wall-clock, so this must not be the demo clock.
+     * The single composition point until #13 wires sensing through `AppContainer`.
+     */
+    private val nowMillis: () -> Long = System::currentTimeMillis
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val tracker = ForegroundTracker(SensingDefaults.targetPackages)
@@ -47,8 +50,7 @@ class UsageMonitorService : Service() {
     private var pollJob: Job? = null
 
     @Volatile private var screenOn = true
-    private var lastQueryEnd = 0L
-    private var lastSeenEventMillis = 0L
+    private val window = EventWindow()
 
     private val screenReceiver =
         object : BroadcastReceiver() {
@@ -67,7 +69,6 @@ class UsageMonitorService : Service() {
         overlay = OverlayManager(this)
         usageStats = getSystemService(UsageStatsManager::class.java)
         screenOn = getSystemService(PowerManager::class.java).isInteractive
-        lastQueryEnd = nowMillis() - QUERY_OVERLAP_MS
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -152,12 +153,11 @@ class UsageMonitorService : Service() {
     private suspend fun pollOnce() {
         try {
             val now = nowMillis()
-            // Re-read a short overlap: events can be written with a timestamp slightly before the last query end.
-            val events = queryResumeEvents(lastQueryEnd - QUERY_OVERLAP_MS, now)
-                .filter { it.timeMillis > lastSeenEventMillis }
-            lastQueryEnd = now
+            val range = window.range(now)
+            // queryEvents is a blocking binder call.
+            val queried = withContext(Dispatchers.IO) { queryResumeEvents(range.first, now) }
+            val events = window.accept(queried, now)
             if (events.isEmpty()) return
-            lastSeenEventMillis = events.maxOf { it.timeMillis }
             events.forEach { debugLog("resumed ${it.packageName} latency=${now - it.timeMillis}ms") }
             when (val change = tracker.onEvents(events)) {
                 is ForegroundChange.EnteredTarget -> {
@@ -202,7 +202,6 @@ class UsageMonitorService : Service() {
         private const val TAG = "UsageMonitor"
         private const val CHANNEL_ID = "usage_monitor"
         private const val NOTIFICATION_ID = 1
-        private const val QUERY_OVERLAP_MS = 2_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, UsageMonitorService::class.java))

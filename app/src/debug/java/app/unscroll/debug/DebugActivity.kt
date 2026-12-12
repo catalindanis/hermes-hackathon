@@ -1,8 +1,12 @@
 package app.unscroll.debug
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,6 +41,8 @@ class DebugActivity : ComponentActivity() {
 
     private var state by mutableStateOf(PermissionState(usage = false, overlay = false, notifications = false))
 
+    private var askedForNotifications = false
+
     private val notificationRequest =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
@@ -52,16 +58,12 @@ class DebugActivity : ComponentActivity() {
                     ) {
                         Text(stringResource(R.string.debug_title), style = MaterialTheme.typography.headlineSmall)
                         PermissionRow(R.string.debug_usage_access, state.usage) {
-                            startActivity(Permissions.usageAccessSettingsIntent())
+                            open(Permissions.usageAccessSettingsIntent())
                         }
                         PermissionRow(R.string.debug_overlay, state.overlay) {
-                            startActivity(Permissions.overlaySettingsIntent(this@DebugActivity))
+                            open(Permissions.overlaySettingsIntent(this@DebugActivity))
                         }
-                        PermissionRow(R.string.debug_notifications, state.notifications) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
+                        PermissionRow(R.string.debug_notifications, state.notifications) { requestNotifications() }
                         Button(
                             onClick = { UsageMonitorService.start(this@DebugActivity) },
                             modifier = Modifier.fillMaxWidth()
@@ -80,6 +82,29 @@ class DebugActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+    }
+
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (askedForNotifications && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            // Denied twice: the system no longer shows the dialog, so send the user to the app's settings.
+            open(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
+        } else {
+            askedForNotifications = true
+            notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /** Some OEM builds lack a settings screen; a missing one must not crash the debug screen. */
+    private fun open(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Log.w("DebugActivity", "No settings screen for ${intent.action}", e)
+        }
     }
 
     private fun refresh() {

@@ -6,7 +6,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 
 > **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
 > (#6: theme and navigation with placeholder screens), session tracking, the decayed open count and
-> `FrictionModel` (#8), and the weekly insight rules (#28) exist. Everything else here is the planned design.
+> `FrictionModel` (#8), the weekly insight rules (#28) and the sensing spike (#3: a first
+> `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only `DebugActivity`) exist.
+> Everything else here is the planned design.
 
 ## Overview
 
@@ -37,7 +39,7 @@ flowchart LR
 |---|---|---|
 | Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
 | Config | Loads `assets/config/defaults.json`, overlays the Supabase `app_config` table (cached) and exposes a typed `AppConfig` | `app/.../config/` |
-| Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` about every 1 s and emits `AppOpened`/`AppClosed`. `UsageHistoryImporter` backfills about 7 days on first run. | `app/.../sensing/` |
+| Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It emits `AppOpened`/`AppClosed` (the #3 spike emits `ForegroundChange` from `ForegroundTracker`; #13 renames it). `UsageHistoryImporter` backfills about 7 days on first run. | `app/.../sensing/` |
 | Overlay | `OverlayManager` puts layers in a `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (touch-through, alpha grows), `TimeBarLayer`, plus the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`) and `Haptics`. It restores everything when you leave the target app. | `app/.../overlay/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
@@ -151,6 +153,24 @@ week 8 the multiplier stays at 1.0 and the plan says "step one done". The final 
 | `curfew` | `{ "from": "23:00", "to": "05:00" }` | no active interval overlaps the window |
 | `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 |
 
+## Sensing findings (spike #3)
+- **Latency:** an open is detected after 0.1 to 0.85 s on an API 37 emulator. That is the poll interval
+  plus the time the system takes to write the event. The phone numbers are in the #3 PR.
+- **Screen off:** the service listens for `ACTION_SCREEN_OFF`/`ON` (runtime receiver) and stops polling
+  while the screen is off. The first poll after the screen comes back on covers the whole gap, and the
+  tracker resets, so the next resume counts as a fresh open.
+- **Late events:** the system can write an event with a timestamp before a query that already ran. Each
+  query re-reads `poll.queryOverlapMs`, and `EventWindow` drops events it already returned.
+- **Touch-through:** Android 12+ only passes touches through an untrusted overlay whose **window**
+  `LayoutParams.alpha` is ≤ 0.8. The tint's strength comes from the window alpha, not the colour alpha.
+- **Hidden overlays:** some system screens (Settings, permission dialogs) hide non-system overlays, so the
+  tint isn't visible there. That's expected.
+- **Insets:** on Android 11+ a `MATCH_PARENT` overlay doesn't cover the navigation bar. #14 sets
+  `fitInsetsTypes(0)` if the full screen matters.
+- **Android 14+:** `startForeground` passes `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`, and the manifest declares
+  `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`. A service that isn't exported can only be started from the app, so
+  `adb shell am start-foreground-service` fails. Use the Debug screen.
+
 ## Data model
 
 ### Local (Room, never leaves the device)
@@ -251,6 +271,7 @@ renders text from the string templates in `FeedRenderers`.
 ```json
 {
   "targets.defaultPackages": ["com.instagram.android", "com.zhiliaoapp.musically"],
+  "poll.activeMs": 1000, "poll.idleMs": 1500, "poll.queryOverlapMs": 2000,
   "session.gapSeconds": 60,
   "friction.opensHalfLifeMinutes": 180,
   "friction.weights": { "session": 0.6, "opens": 0.25, "dangerZone": 0.15 },
@@ -288,7 +309,8 @@ not read by the build. Never commit real values.
 `android:allowBackup="false"`.
 
 ## Running locally
-- Needs JDK 17 (Gradle doesn't download one) and the Android SDK with platform 35. Set
+- Needs JDK 17 (Gradle doesn't download one; JDK 21+ won't run Gradle 8.9) and the Android SDK.
+  AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
 - Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01; minSdk 26, compileSdk and
   targetSdk 35.
@@ -299,5 +321,12 @@ not read by the build. Never commit real values.
   use `node scripts/gradle.mjs installDebug`.
 - Supabase: create a project, apply `supabase/migrations/*` and then `supabase/seed.sql`, turn on
   **Anonymous sign-ins**, and put the URL and key in `local.properties`.
+- Windows: if Gradle fails with `Unable to establish loopback connection`, your temp path has a space or an
+  8.3 short name. Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/Users/Public/gradle-tmp` (any folder
+  path without spaces).
+- Sensing spike: install the debug build and open **Unscroll Debug**. Grant the three permissions, tap
+  Start monitor, then open a target app and watch `adb logcat -s UsageMonitor`. On an emulator you can grant
+  them faster with `adb shell appops set app.unscroll GET_USAGE_STATS allow`, the same for
+  `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   turn on demo mode in Settings.

@@ -39,6 +39,26 @@ class ForegroundTracker(private val targets: Set<String>) {
     }
 }
 
+/**
+ * Chooses each poll's query range and drops events already seen. Each query re-reads [overlapMs] before the last
+ * query end, because the system can write an event with a timestamp slightly before a query that already ran.
+ */
+class EventWindow(private val overlapMs: Long = SensingDefaults.QUERY_OVERLAP_MS) {
+    private var lastQueryEnd: Long? = null
+    private var lastSeenMillis = Long.MIN_VALUE
+
+    /** The `[from, to)` range to query now. After a pause (screen off) it covers the whole gap. */
+    fun range(now: Long): LongRange = ((lastQueryEnd ?: now) - overlapMs) until now
+
+    /** Records that the range ending at [now] was queried and returns only events not returned before. */
+    fun accept(events: List<ResumeEvent>, now: Long): List<ResumeEvent> {
+        lastQueryEnd = now
+        val fresh = events.filter { it.timeMillis > lastSeenMillis }
+        fresh.maxOfOrNull { it.timeMillis }?.let { lastSeenMillis = it }
+        return fresh
+    }
+}
+
 /** How long to wait before the next poll; null means don't poll (screen off). */
 object PollSchedule {
     fun nextDelayMs(
