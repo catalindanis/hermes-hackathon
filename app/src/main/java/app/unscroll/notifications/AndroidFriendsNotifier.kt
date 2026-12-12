@@ -45,6 +45,14 @@ class AndroidFriendsNotifier(private val context: Context) : FriendsNotifier {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openGroup(notice.group.id))
+            // The lock screen shows only a neutral line, never the group.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(context.getString(R.string.friends_public_text))
+                    .build()
+            )
             .build()
         NotificationManagerCompat.from(context).notify(tag(notice), id(notice), notification)
     }

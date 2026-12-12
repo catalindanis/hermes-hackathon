@@ -41,9 +41,12 @@ class ConfigOverridesTest {
 
     @Test
     fun overridesTheFriendsReconnectDelay() {
-        val merged = ConfigOverrides.merge(base, overrides("""{ "friends.reconnectDelaySeconds": 5 }"""))
+        val merged = ConfigOverrides.merge(
+            base,
+            overrides("""{ "friends.reconnectDelaySeconds": 5, "friends.joinTimeoutSeconds": 7 }""")
+        )
 
-        assertEquals(FriendsConfig(reconnectDelaySeconds = 5), merged.friends)
+        assertEquals(FriendsConfig(reconnectDelaySeconds = 5, joinTimeoutSeconds = 7), merged.friends)
     }
 
     @Test
@@ -96,6 +99,7 @@ class ConfigOverridesTest {
                       "progress.minHistoryDays": 0,
                       "progress.minDaysPerWeek": 0,
                       "friends.reconnectDelaySeconds": 0,
+                      "friends.joinTimeoutSeconds": 0,
                       "demo.timeScale": 0
                     }
                     """

@@ -87,7 +87,7 @@ data class InsightsConfig(
  */
 data class ProgressConfig(val minHistoryDays: Int = 3, val minDaysPerWeek: Int = 3)
 
-/** Friend notifications: how long to wait before listening again after the live connection failed or ended. */
-data class FriendsConfig(val reconnectDelaySeconds: Int = 30)
+/** Friend notifications: how long a join may take, and how long to wait before listening again after a failure. */
+data class FriendsConfig(val reconnectDelaySeconds: Int = 30, val joinTimeoutSeconds: Int = 20)
 
 data class DemoConfig(val timeScale: Int = 60)

@@ -4,6 +4,7 @@ import app.unscroll.data.remote.model.FriendNotice
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -90,6 +91,31 @@ class FriendsListenerTest {
         runCurrent()
         assertEquals(3, connections)
         assertEquals(listOf<FriendNotice>(notice(3)), recorder.shown)
+        job.cancel()
+    }
+
+    @Test
+    fun aCancellationFromInsideTheConnectionIsRetriedLikeAFailure() = runTest {
+        var connections = 0
+        val failures = mutableListOf<String>()
+        val notices = {
+            connections++
+            if (connections ==
+                1
+            ) {
+                flow<FriendNotice> { throw CancellationException("library scope ended") }
+            } else {
+                flowOf()
+            }
+        }
+        val job = launch { listener(notices, failures = failures).run() }
+
+        runCurrent()
+        advanceTimeBy(30.seconds)
+        runCurrent()
+
+        assertEquals(2, connections)
+        assertEquals("Friend listener failed", failures.first())
         job.cancel()
     }
 

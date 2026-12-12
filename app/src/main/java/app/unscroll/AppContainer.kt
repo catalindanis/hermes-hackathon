@@ -18,6 +18,7 @@ import app.unscroll.data.remote.FriendsRepository
 import app.unscroll.data.remote.GoalRepository
 import app.unscroll.data.remote.GroupRepository
 import app.unscroll.data.remote.ProfileRepository
+import app.unscroll.data.remote.RealtimeFriendChangeSource
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.demo.DemoController
@@ -205,12 +206,20 @@ class AppContainer(val context: Context) {
     val groupRepository = GroupRepository(supabase, authRepository)
     val goalRepository = GoalRepository(supabase, authRepository)
     val feedRepository = FeedRepository(supabase, authRepository)
-    private val friendsRepository = FriendsRepository(supabase, authRepository, groupRepository)
+    private val friendsRepository by lazy {
+        FriendsRepository(
+            supabase,
+            authRepository,
+            groupRepository,
+            RealtimeFriendChangeSource(supabase, config.friends.joinTimeoutSeconds.seconds)
+        )
+    }
 
     /** Encouragements and reactions to local notifications. `UsageMonitorService` runs it while it is alive. */
     val friendsListener: FriendsListener by lazy {
         FriendsListener(
-            isConfigured = { supabase.isConfigured },
+            // Null too when the URL is malformed: no point retrying that every few seconds.
+            isConfigured = { supabase.client != null },
             notices = friendsRepository::notices,
             notifier = AndroidFriendsNotifier(context),
             reconnectDelay = config.friends.reconnectDelaySeconds.seconds,

@@ -113,7 +113,8 @@ object ConfigOverrides {
                     "friends.reconnectDelaySeconds",
                     base.friends.reconnectDelaySeconds,
                     min = 1
-                )
+                ),
+                joinTimeoutSeconds = int("friends.joinTimeoutSeconds", base.friends.joinTimeoutSeconds, min = 1)
             ),
             demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1))
         )

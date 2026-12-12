@@ -17,14 +17,13 @@ class FriendsRepository(
     private val provider: SupabaseProvider,
     private val auth: AuthRepository,
     private val groups: GroupRepository,
-    private val changes: FriendChangeSource = RealtimeFriendChangeSource(provider)
+    private val changes: FriendChangeSource
 ) {
     private val remote = RemoteSession(provider, auth)
 
     /**
-     * Notices while one live connection lasts. Fails when signing in fails (offline, unconfigured) or the connection
-     * can't join, and ends when it was lost, so the caller decides when to listen again. A lookup that fails drops
-     * that one notice, never the stream.
+     * Notices until the collector stops. Fails when signing in fails (offline, unconfigured) or the connection can't
+     * join, so the caller decides when to listen again. A lookup that fails drops that one notice, never the stream.
      */
     fun notices(): Flow<FriendNotice> = flow {
         // The socket must join as the signed-in user (the anon role can read nothing), so sign in first.
