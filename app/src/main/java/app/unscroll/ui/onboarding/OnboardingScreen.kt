@@ -1,6 +1,7 @@
 package app.unscroll.ui.onboarding
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -129,10 +131,9 @@ private fun StepHeader(step: OnboardingStep, onBack: () -> Unit) {
 @Composable
 private fun ColumnScope.WelcomeStep(onNext: () -> Unit) {
     Spacer(Modifier.height(24.dp))
-    Text(
-        stringResource(R.string.welcome_wordmark),
-        style = MaterialTheme.typography.displayLarge,
-        color = UnscrollColors.Ink,
+    Image(
+        painterResource(R.drawable.ic_logo_horizontal),
+        contentDescription = stringResource(R.string.app_name),
         modifier = Modifier.semantics { heading() }
     )
     Text(

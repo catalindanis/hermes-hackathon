@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from design/brand/clemio-icon.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.1" android:scaleY="0.1" android:translateX="2.8" android:translateY="3.8">
+        <path
+            android:fillColor="#F8A420"
+            android:pathData="M512 332C560 312 642 316 700 368C744 409 768 474 768 546C768 692 660 780 512 780C364 780 256 692 256 546C256 474 280 409 324 368C382 316 464 312 512 332Z" />
+        <path
+            android:fillColor="#FFE0A7"
+            android:pathData="M316.87 468.13A54 31 -42 1 0 397.13 395.87A54 31 -42 1 0 316.87 468.13Z" />
+        <path
+            android:pathData="M512 340V276"
+            android:strokeColor="#318963"
+            android:strokeLineCap="round"
+            android:strokeWidth="32" />
+        <path
+            android:fillColor="#318963"
+            android:pathData="M508 302C482 244 424 224 366 246C386 310 456 336 508 302Z" />
+        <path
+            android:fillColor="#318963"
+            android:pathData="M516 300C534 240 590 214 650 228C640 294 574 326 516 300Z" />
+        <path
+            android:pathData="M380 540Q422 584 464 540"
+            android:strokeColor="#17181C"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M560 540Q602 584 644 540"
+            android:strokeColor="#17181C"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M472 632Q512 664 552 632"
+            android:strokeColor="#17181C"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+    </group>
+</vector>

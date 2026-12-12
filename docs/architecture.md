@@ -60,6 +60,11 @@ flowchart LR
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 
+**Brand.** The product is Clemio; the `applicationId`, packages, the `unscroll://` scheme and `unscroll.db` keep
+the working name, so installs, data and invite links carry over. The logo sources are in `design/brand/`. The
+launcher icon (`ic_launcher_foreground`, `ic_launcher_monochrome`), the notification icon (`ic_notification`) and
+the welcome logo (`ic_logo_horizontal`) in `res/drawable/` are drawn from those SVGs, so change them together.
+
 ## Extension points (how to add things)
 | Add | Do this |
 |---|---|

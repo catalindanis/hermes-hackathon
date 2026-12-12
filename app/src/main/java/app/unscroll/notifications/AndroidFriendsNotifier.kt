@@ -38,6 +38,7 @@ class AndroidFriendsNotifier(private val context: Context) : FriendsNotifier {
         val message = FriendMessages.of(notice)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.brand_orange))
             .setContentTitle(resolve(message.title))
             .setContentText(resolve(message.body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -50,6 +51,7 @@ class AndroidFriendsNotifier(private val context: Context) : FriendsNotifier {
             .setPublicVersion(
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification)
+                    .setColor(context.getColor(R.color.brand_orange))
                     .setContentTitle(context.getString(R.string.friends_public_text))
                     .build()
             )
