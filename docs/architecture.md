@@ -11,7 +11,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`), onboarding (#23) and the intervention policy (#11) exist.
+> `AppContainer`), onboarding (#23), the intervention policy (#11) and the quests and suggestions screen (#25)
+> exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -188,13 +189,15 @@ rebuild `recent` from `InterventionShow`.
 
 **Catalogs** (`assets/catalog/`, wording only through string keys):
 `prompts.json` `{id, intervention, textKey}` (the `id` is the bandit's variant id; soft landing texts take the
-suggestion as `%1$s`) · `suggestions.json` `{id, titleKey, nextKey}` · `quests.json`
+suggestion as `%1$s`) · `suggestions.json` `{id, titleKey, nextKey, hobbies?}` (`hobbies` holds onboarding hobby ids;
+`SuggestionOrder` lists a matching suggestion first) · `quests.json`
 `{id, titleKey, suggestionIds?, openOutcome?, weeklyTarget}` (at least one of the two) · `categories.json`
 `{id, packages}`.
 
 **Quests** count steps in the current week (Monday to Sunday, local time): each suggestion in `suggestionIds`
 marked done, and each open that ended with `openOutcome` (`let_it_go` counts `DISMISSED`, "I don't need this
-now"). The count stops at `weeklyTarget`, and every week starts again at 0.
+now"). The count stops at `weeklyTarget`, and every week starts again at 0. The Quests screen records a
+suggestion at most once per local day, and saves the computed counts to `QuestProgress` while it is open.
 
 **Forgiving progress.** A good day has no time in the target apps, or less than the average of the seven days
 before it (at least `progress.minHistoryDays` of them with data). "Good days this month" counts them from the 1st
