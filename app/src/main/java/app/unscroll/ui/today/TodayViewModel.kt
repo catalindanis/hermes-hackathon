@@ -132,8 +132,7 @@ class TodayViewModel(
                     history = LocalUsageHistory(container.localRepository),
                     settings = container.settingsStore.settings,
                     clock = container.clock,
-                    // Matches assets/config/defaults.json until the loaded config is wired (#30).
-                    config = AppConfig(),
+                    config = container.config,
                     // The type only: a message could name apps.
                     onReadError = { Log.w("TodayViewModel", "Could not read: ${it.javaClass.simpleName}") }
                 )

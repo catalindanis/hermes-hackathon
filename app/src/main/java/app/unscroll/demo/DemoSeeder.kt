@@ -19,14 +19,17 @@ import java.time.LocalTime
  * evening is a danger zone on the day of seeding and the next one. A demo day is short, so reseed right before
  * presenting.
  */
-class DemoSeeder(private val repository: LocalRepository, private val clock: Clock) {
+class DemoSeeder(
+    private val repository: LocalRepository,
+    private val clock: Clock,
+    private val defaultTargets: List<String> = AppConfig().targets.defaultPackages
+) {
     /** The install date that puts the plan in week 3 on [today]. */
     fun installDate(today: LocalDate): LocalDate = today.minusWeeks(DEMO_PLAN_WEEK - 1L)
 
     /** Adds the history; it doesn't delete what is there. Without a target app it uses the default ones. */
     suspend fun seed(today: LocalDate, targetPackages: Set<String>) {
-        // Matches assets/config/defaults.json until the loaded config is wired (#30).
-        val apps = targetPackages.ifEmpty { AppConfig().targets.defaultPackages.toSet() }.sorted()
+        val apps = targetPackages.ifEmpty { defaultTargets.toSet() }.sorted()
         val main = apps.first()
         val other = apps.getOrElse(1) { main }
 

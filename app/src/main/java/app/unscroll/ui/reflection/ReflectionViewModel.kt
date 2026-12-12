@@ -134,8 +134,7 @@ fun reflectionViewModelFactory(container: AppContainer): ViewModelProvider.Facto
             history = LocalUsageHistory(container.localRepository),
             settings = container.settingsStore,
             clock = container.clock,
-            // Matches assets/config/defaults.json until the loaded config is wired (#30).
-            config = AppConfig(),
+            config = container.config,
             catalog = container.insightCatalog,
             // The type only: a message could name apps.
             onReadError = { Log.w("ReflectionViewModel", "Could not read: ${it.javaClass.simpleName}") }
