@@ -40,6 +40,16 @@ class ConfigOverridesTest {
     }
 
     @Test
+    fun overridesTheFriendsReconnectDelay() {
+        val merged = ConfigOverrides.merge(
+            base,
+            overrides("""{ "friends.reconnectDelaySeconds": 5, "friends.joinTimeoutSeconds": 7 }""")
+        )
+
+        assertEquals(FriendsConfig(reconnectDelaySeconds = 5, joinTimeoutSeconds = 7), merged.friends)
+    }
+
+    @Test
     fun partialWeightsKeepTheOtherWeights() {
         val merged = ConfigOverrides.merge(base, overrides("""{ "friction.weights": { "opens": 0.5 } }"""))
 
@@ -88,6 +98,8 @@ class ConfigOverridesTest {
                       "friction.weights": { "session": -0.5, "opens": Infinity, "dangerZone": NaN },
                       "progress.minHistoryDays": 0,
                       "progress.minDaysPerWeek": 0,
+                      "friends.reconnectDelaySeconds": 0,
+                      "friends.joinTimeoutSeconds": 0,
                       "demo.timeScale": 0
                     }
                     """

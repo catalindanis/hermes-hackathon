@@ -15,8 +15,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
 > settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`), the ambient overlay
 > layers (#14: tint, time bar, haptics, system grayscale), the group, goal and feed repositories (#20), the wiring
-> from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`)
-> and the daily goal evaluation and submission worker (#21) exist.
+> from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
+> the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
+> `FriendsListener`) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -54,7 +55,7 @@ flowchart LR
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
-| Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
+| Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `unscroll://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
@@ -550,6 +551,26 @@ class FeedRepository {
   its window is over, and a goal already running isn't offered again. Goal days are compared with the real clock in
   UTC, because their dates come from the server.
 
+## Friend notifications
+- **What notifies.** An `encouragements` row addressed to me, and a `reactions` row by someone else on one of my own
+  feed events (`actor_id = me`). `RealtimeFriendChangeSource` listens to INSERT on `encouragements` filtered by
+  `to_user` and INSERT on `reactions` (no filter, never DELETE). `FriendsRepository` looks up the reacted event
+  (`id, group_id, actor_id`) and drops it unless it is mine. A reaction on an event with a hidden name (null actor)
+  can't be attributed, so it doesn't notify.
+- **Text.** The title is the group's emoji and name (read once per connection, "Your group" when it can't be read);
+  the body never names the friend: "A friend sent you: Keep going!" or "A friend reacted 👏 to your update."
+  `EncouragementTemplate` maps each `template_key` to a string (`keep_going`, `proud_of_you`, `you_got_this`,
+  `take_a_breath`); the Encourage button (#27) sends one of these keys. An unknown key gets a generic text. To add one,
+  add an entry and a string.
+- **Ids.** One notification per Encourage row; reactions share one per feed event, which a new reaction updates
+  without sounding again. No notification without `POST_NOTIFICATIONS`.
+- **Reconnects.** Once joined, supabase-kt reconnects the socket and rejoins the channel by itself after a network
+  loss. The source fails when sign-in fails or the first join takes longer than `friends.joinTimeoutSeconds` (20, a
+  join the server refuses never ends otherwise); `FriendsListener` then waits `friends.reconnectDelaySeconds` (30)
+  and listens again. Without a Supabase config it
+  returns at once. Failures are caught and only their type is logged. Changes that happen while the phone is
+  offline are not replayed (they show in the feed).
+
 ## Directory layout
 ```
 .
@@ -602,6 +623,7 @@ class FeedRepository {
   "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
   "insights.minDaysPerWeek": 3, "insights.minImprovementMinutes": 5,
   "progress.minHistoryDays": 3, "progress.minDaysPerWeek": 3,
+  "friends.reconnectDelaySeconds": 30, "friends.joinTimeoutSeconds": 20,
   "demo.timeScale": 60
 }
 ```
@@ -661,6 +683,14 @@ not read by the build. Never commit real values.
   should then say Granted, and Grayscale on/off turns the display monochrome. The colours come back after
   Clear all layers, leaving the screen, stopping the monitor while a target app is open, and after
   `adb shell am force-stop app.unscroll` while grayscale is on, followed by opening the app again.
+- Friend notifications (#22), two devices A and B in the same group, both with notifications allowed and the
+  monitor running: from A, insert an encouragement to B (Encourage button once #27 lands, or
+  `insert into encouragements (group_id, from_user, to_user, template_key) values ('<group>', '<A>', '<B>', 'keep_going')`
+  in the SQL editor). B shows "A friend sent you: Keep going!" titled with the group. B reacts to one of A's feed events;
+  A gets one notification, and a second reaction updates it silently. Tapping opens the group screen. Turn on
+  airplane mode on B for a minute, turn it off, wait up to 30 s, send again: it arrives. Then reboot B, do not open the
+  app (the boot receiver restarts the monitor), wait a minute and send again: it arrives too. A build without
+  `SUPABASE_URL` runs with no notifications and no crash.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
   the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**

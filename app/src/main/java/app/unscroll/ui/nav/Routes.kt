@@ -20,7 +20,12 @@ object Routes {
     /** Must match the intent filter in AndroidManifest.xml. */
     const val JOIN_DEEP_LINK = "unscroll://$JOIN"
 
+    /** Opened by friend notifications through an explicit intent, so it needs no intent filter. */
+    const val GROUP_DEEP_LINK = "unscroll://$GROUP"
+
     fun group(id: String) = "group/$id"
+
+    fun groupDeepLink(id: String) = "unscroll://${group(id)}"
 
     fun join(code: String) = "join/$code"
 }

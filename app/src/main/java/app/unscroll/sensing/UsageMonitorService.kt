@@ -37,8 +37,8 @@ import kotlinx.coroutines.withContext
 /**
  * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and feeds [UsageMonitor], which
  * records opens and sessions and publishes `SensingEvent`s, which `InterventionCoordinator` turns into policy
- * decisions on screen. Polling stops while the screen is off and slows down when no target is open. Every failure is
- * caught and logged: the service never crashes.
+ * decisions on screen. Polling stops while the screen is off and slows down when no target is open. It also runs the
+ * `FriendsListener` for friend notifications. Every failure is caught and logged: the service never crashes.
  */
 class UsageMonitorService : Service() {
     private val container by lazy { (application as UnscrollApp).container }
@@ -100,6 +100,8 @@ class UsageMonitorService : Service() {
             startJob?.join()
             container.settingsStore.settings.collect { guarded("Settings update failed") { monitor.onSettings(it) } }
         }
+        // Friend notifications (ADR 0003: Realtime in this service, no FCM). It retries by itself and never throws.
+        scope.launch { guarded("Friends listener failed") { container.friendsListener.run() } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
