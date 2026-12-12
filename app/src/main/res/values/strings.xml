@@ -56,6 +56,12 @@
     <string name="error_remote_auth">Could not sign you in. Please try again in a moment.</string>
     <string name="error_remote_server">The server could not complete this request. Please try again later.</string>
     <string name="error_remote_invalid_input">Please enter a name between 1 and %1$d characters.</string>
+    <string name="error_remote_group_full">This group already has the most members it can have.</string>
+    <string name="error_remote_invalid_code">We could not find a group with this invite code. Check the code and try again.</string>
+    <string name="error_remote_not_member">You are not a member of this group.</string>
+    <string name="error_remote_too_many_goals">This group already has the most goals it can have at once. You can start a new one when a goal ends.</string>
+    <string name="error_remote_invalid_goal">This goal could not be started. Pick another goal or change its numbers.</string>
+    <string name="error_remote_invalid_group">Please give the group a short name and use one emoji at most.</string>
     <string name="error_remote_unknown">Something did not work. Please try again.</string>
 
     <!-- Weekly experiments. The keys are listed in assets/catalog/insights.json. -->
