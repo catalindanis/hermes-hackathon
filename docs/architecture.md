@@ -11,9 +11,10 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25), the
-> Today screen (#24) and the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the Debug
-> screen until #16 wires the service) exist.
+> `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
+> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17) and the
+> intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the Debug screen until #16 wires the
+> service) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -52,7 +53,7 @@ flowchart LR
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
-| Demo | `DemoClock` (speeds up time, e.g. 1 real s = 1 min) and `DemoSeeder` (7 days of history, a group, feed). Turn it on by tapping the version label in Settings 5 times. | `app/.../demo/` |
+| Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 
 ## Extension points (how to add things)
@@ -71,7 +72,7 @@ flowchart LR
 These are Kotlin signatures in `engine`. Change them only in a dedicated issue.
 
 ```kotlin
-interface Clock { fun now(): Instant; val zone: ZoneId }      // SystemClock, FakeClock (tests)
+interface Clock { fun now(): Instant; val zone: ZoneId }      // SystemClock, DemoClock, FakeClock (tests)
 
 enum class OpenOutcome { DISMISSED, INTENTIONAL, IGNORED }
 data class OpenEvent(val pkg: String, val at: Instant, val outcome: OpenOutcome, val id: Long = 0)
@@ -158,6 +159,10 @@ object DangerZones {
   fun compute(opens: List<OpenEvent>, sessions: List<Session>, config: ZonesConfig, zone: ZoneId): Set<ZoneKey>
 }
 ```
+
+**Demo time.** `AppContainer.clock` is always a `DemoClock`, which is the real time until demo mode starts.
+Android's usage event timestamps are real time, so sensing has to pass them through `DemoClock.toClockTime`
+before they reach the engine or Room (#13).
 
 **Sessions and friction.** A break shorter than `session.gapSeconds` does not end a session and counts
 toward its length. Sessions are recorded per app and never overlap, but the friction timer keeps running across
@@ -290,8 +295,8 @@ evening before.
 `InterventionShow(id, interventionId, variantId, at, dismissed, rating: HELPED|ANNOYING|null)`,
 `BanditArm(interventionId, variantId, alpha, beta)`, `SuggestionDone(id, suggestionId, at)`,
 `QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
-`DataStore` holds the install date, target packages, chosen hobby, demo mode and the user's
-overrides of config values.
+`DataStore` holds the install date, target packages, chosen hobby, demo mode (with its start time and the real
+install date) and the user's overrides of config values.
 
 - Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
   `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis
@@ -331,8 +336,12 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 ```
 **`success_rule` values:**
 - `all_members_same_day`: a day counts when every member met the goal that day. This is the
-  default and drives "4/7 days".
-- `each_member_n_days`: each member must reach `required_days` on their own.
+  default and drives "4/7 days". Only members who had joined by that day (`joined_at::date`) count, so
+  someone joining mid-goal doesn't undo days already counted.
+- `each_member_n_days`: each member must reach `required_days` on their own. `daysDone` is the slowest
+  member's count.
+- A new rule is a new `WHEN` branch in `goal_days_done` (`0004_goals_feed.sql`). A goal with an unknown rule
+  still gets `goal_met` events, but no progress.
 
 **Privacy rules (enforced by schema and RLS):**
 - No minutes, package names or diagnosis ever reach the server.
@@ -344,8 +353,11 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
   days inside the goal's window; `weekly_gains` only through the `submit_weekly_gain` RPC.
 - Clients never write `groups`, `group_members`, `group_goals` or `feed_events` directly. RPCs and
   triggers do. Policies use the `security definer` helper `is_member(group_id)`.
-- `weekly_gains` has no SELECT policy. Phones read it only through the `group_weekly_gain` RPC,
-  which returns the sum and returns `null` when the group has fewer than 3 members.
+- `weekly_gains` has no SELECT policy. The only sum that leaves the database is the one frozen in the
+  week's `weekly_recap`, taken once at least `recap.minMembers` members submitted; `group_weekly_gain`
+  returns that same number. A live sum could be differenced to get one person's gain.
+- `start_goal` overrides only a template's numeric params, so no free text or app name chosen by a user
+  reaches the group.
 - A missed day never creates a feed event.
 - When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
   group…".
@@ -357,21 +369,25 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 | `create_group(name, emoji)` | RPC → `groups` row | Creates the group, adds the caller as a member, writes `member_joined` and generates a 6-character `invite_code` with no look-alike characters (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`). Raises `invalid_name` (blank or over 40) and `invalid_emoji` (over 16). |
 | `join_group(code)` | RPC → `group_id` | Code is case-insensitive and whitespace is ignored. Raises `invalid_code`, and `group_full` when members ≥ `app_config.group.maxMembers`. Idempotent for an existing member (no new event); otherwise writes `member_joined`. |
 | `leave_group(group_id)` | RPC | Removes the caller; deletes the group when nobody is left. No-op for a non-member. No feed event. |
-| `start_goal(group_id, template_id, params?, duration?, required?)` | RPC → `group_goals` row | Fills in the template's defaults. At most `goals.maxActivePerGroup` active goals. Writes a `goal_started` event. |
-| Submit day | upsert `daily_results` | Trigger: if met, a `goal_met` event. Recomputes progress; on a new counted day, a `group_progress` event `{daysDone, daysNeeded}`; on success, a `goal_completed` event. |
-| `submit_weekly_gain(group_id, week_start, half_hours)` | RPC | Upsert of the caller's own row |
-| `group_weekly_gain(group_id, week_start)` | RPC → `int \| null` | Sum of half-hours, or null when there are fewer than 3 members |
-| `post_weekly_recap(group_id, week_start)` | RPC, idempotent | Writes `weekly_recap {hoursGained}` once per week. Any member's app calls it on Monday. |
+| `start_goal(group_id, template_id, params?, duration?, required?)` | RPC → `group_goals` row | Member only. Starts today (server date) from an active template. `params` may override only the template's numeric keys, as whole numbers 1..1440 (text such as a package, category or curfew time always comes from the template); `duration` (1..56) and `required` default to the template's (`required` capped at `duration`). At most `goals.maxActivePerGroup` active goals; goals whose window has passed are set to `ended` first, so a missed goal frees its slot. Writes `goal_started {templateId, durationDays, daysNeeded}`. Raises `not_member`, `invalid_template`, `invalid_params`, `invalid_duration`, `invalid_required`, `too_many_goals`. |
+| Submit day | upsert `daily_results` | A day after tomorrow (server date) raises `invalid_day`, as does an update that moves a row to another goal, user or day. A met day stays met (a later `met = false` is ignored). Trigger, only when `met` turns true: a `goal_met {templateId, day}` event (null actor when `show_name = false`). Then, for an active goal, it recounts by `success_rule`; a count above the last announced one writes `group_progress {daysDone, daysNeeded}`, and reaching `required_days` sets `status = succeeded` and writes `goal_completed`. A miss or a repeated result writes nothing. |
+| `submit_weekly_gain(group_id, week_start, half_hours)` | RPC | Member only. Upserts the caller's own row. `week_start` must be a Monday, `half_hours` 0..336. Raises `not_member`, `invalid_week`, `invalid_half_hours`. |
+| `group_weekly_gain(group_id, week_start)` | RPC → `int \| null` | Member only. The half-hours frozen in that week's `weekly_recap`, or null until it is posted. Later submissions don't change it. |
+| `post_weekly_recap(group_id, week_start)` | RPC → `boolean`, idempotent | Writes `weekly_recap {weekStart, hoursGained}` (half-hours / 2, e.g. 4.5) once per group and week, but only once the week is over (`week_start + 7 <=` server date) and at least `recap.minMembers` members submitted, so the first phone can't post its own gain as the group's. Returns false until then, true once the recap exists. Any member's app calls it on Monday after submitting. |
 | Feed | select `feed_events` + `reactions` | Realtime INSERT on `feed_events` filtered by `group_id`, and INSERT on `reactions` with no filter (it has no `group_id`; RLS limits it to your groups). Don't subscribe to reaction DELETEs: Realtime doesn't apply RLS to them. |
 | Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
 
 **Feed event types:** `member_joined`, `goal_started`, `goal_met`, `group_progress`,
-`goal_completed`, `weekly_recap`. The payload holds only template and goal keys and counts. The app
-renders text from the string templates in `FeedRenderers`.
+`goal_completed`, `weekly_recap`. The payload holds only template and goal keys, the day and counts (goal
+events always carry `goalId` and `templateId`). The app renders text from the string templates in `FeedRenderers`.
 
 **RPC errors:** raised with SQLSTATE `P0001` and a stable code as the message (`not_authenticated`,
-`invalid_name`, `invalid_emoji`, `invalid_code`, `group_full`), which PostgREST passes to the app to map to a
-friendly string.
+`invalid_name`, `invalid_emoji`, `invalid_code`, `group_full`, `not_member`, `invalid_template`, `invalid_params`,
+`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`), which PostgREST
+passes to the app to map to a friendly string.
+
+**Dates:** `start_goal` uses the server's date (UTC) and late joiners are compared by `joined_at::date` (UTC),
+while `daily_results.day` is the phone's local date, so these can differ by a day around midnight.
 
 ## Directory layout
 ```
@@ -399,7 +415,7 @@ friendly string.
 └── supabase/
     ├── migrations/NNNN_*.sql  # schema, RLS, triggers, RPCs
     ├── seed.sql               # goal_templates, app_config
-    ├── tests/rls_check.sql    # manual RLS check for the SQL editor (rolls back)
+    ├── tests/*.sql            # manual checks for the SQL editor (RLS, group RPCs, goals feed); clean up after themselves
     └── README.md              # how to apply (dashboard SQL editor or `supabase db push`)
 ```
 
@@ -469,4 +485,10 @@ not read by the build. Never commit real values.
   them faster with `adb shell appops set app.unscroll GET_USAGE_STATS allow`, the same for
   `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
-  turn on demo mode in Settings.
+  open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
+  the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**
+  right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
+  two demo days.
+- Demo mode manual check: the Demo section appears on the fifth tap; after enabling it offers **Load sample data
+  again** and **Turn off demo mode**, and it is still there after a force stop. Turning it off brings back the
+  old install date and the real clock.

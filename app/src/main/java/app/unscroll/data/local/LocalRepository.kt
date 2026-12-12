@@ -15,9 +15,11 @@ import app.unscroll.engine.model.Session
 import app.unscroll.engine.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * The app's only door to the local database. It speaks engine and app types; callers take every [Instant]
@@ -100,6 +102,9 @@ class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock
         db.dailySummaries().observeBetween(from.toEpochDay(), to.toEpochDay()).map { rows ->
             rows.map { it.toDomain() }
         }
+
+    /** Deletes all local usage history, learned bandit state included. Settings are kept. */
+    suspend fun clearHistory() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
     private fun dayRange(date: LocalDate): Pair<Instant, Instant> =
         date.atStartOfDay(clock.zone).toInstant() to date.plusDays(1).atStartOfDay(clock.zone).toInstant()
