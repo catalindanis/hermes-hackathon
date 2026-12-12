@@ -36,5 +36,6 @@
   "insights.minImprovementMinutes": 5,
   "progress.minHistoryDays": 3,
   "progress.minDaysPerWeek": 3,
+  "friends.reconnectDelaySeconds": 30,
   "demo.timeScale": 60
 }

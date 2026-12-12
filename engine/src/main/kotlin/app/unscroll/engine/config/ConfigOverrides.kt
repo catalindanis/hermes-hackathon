@@ -108,6 +108,13 @@ object ConfigOverrides {
                 minHistoryDays = int("progress.minHistoryDays", base.progress.minHistoryDays, min = 1),
                 minDaysPerWeek = int("progress.minDaysPerWeek", base.progress.minDaysPerWeek, min = 1)
             ),
+            friends = base.friends.copy(
+                reconnectDelaySeconds = int(
+                    "friends.reconnectDelaySeconds",
+                    base.friends.reconnectDelaySeconds,
+                    min = 1
+                )
+            ),
             demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1))
         )
     }

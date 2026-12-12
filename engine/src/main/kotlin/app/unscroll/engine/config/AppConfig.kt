@@ -21,6 +21,7 @@ data class AppConfig(
     val recap: RecapConfig = RecapConfig(),
     val insights: InsightsConfig = InsightsConfig(),
     val progress: ProgressConfig = ProgressConfig(),
+    val friends: FriendsConfig = FriendsConfig(),
     val demo: DemoConfig = DemoConfig()
 )
 
@@ -85,5 +86,8 @@ data class InsightsConfig(
  * and the weekly trend needs [minDaysPerWeek] days of data in each week.
  */
 data class ProgressConfig(val minHistoryDays: Int = 3, val minDaysPerWeek: Int = 3)
+
+/** Friend notifications: how long to wait before listening again after the live connection failed or ended. */
+data class FriendsConfig(val reconnectDelaySeconds: Int = 30)
 
 data class DemoConfig(val timeScale: Int = 60)
