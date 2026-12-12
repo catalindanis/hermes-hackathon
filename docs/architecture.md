@@ -11,8 +11,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`), onboarding (#23), the intervention policy (#11) and the quests and suggestions screen (#25)
-> exist.
+> `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25) and the
+> intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the Debug screen until #16 wires the
+> service) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -45,7 +46,7 @@ flowchart LR
 | Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
 | Config | Loads `assets/config/defaults.json`, overlays the Supabase `app_config` table (cached) and exposes a typed `AppConfig` | `app/.../config/` |
 | Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It emits `AppOpened`/`AppClosed` (the #3 spike emits `ForegroundChange` from `ForegroundTracker`; #13 renames it). `UsageHistoryImporter` backfills about 7 days on first run. | `app/.../sensing/` |
-| Overlay | `OverlayManager` puts layers in a `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (touch-through, alpha grows), `TimeBarLayer`, plus the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`) and `Haptics`. It restores everything when you leave the target app. | `app/.../overlay/` |
+| Overlay | `OverlayManager` puts the ambient layers in a touch-through `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (alpha grows), `TimeBarLayer` and `Haptics`. It restores everything when you leave the target app. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
@@ -261,6 +262,24 @@ evening before.
 - **Android 14+:** `startForeground` passes `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`, and the manifest declares
   `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`. A service that isn't exported can only be started from the app, so
   `adb shell am start-foreground-service` fails. Use the Debug screen.
+
+## Cards (#15)
+- `CardController.show(decision, pkg)` maps an `InterventionDecision` through `CardMapper` (the prompt from
+  `prompts.json`, a pause length from `params["seconds"]` or `openPause.minSeconds`) and adds a touchable,
+  non-focusable overlay window: the breath pause covers the screen, the wind-down chip sits at the top, the stopping
+  point and soft landing at the bottom, so the app around them stays usable. One window per kind; a new one replaces
+  it. Without the overlay permission it shows nothing and returns false.
+- A `ComposeView` in a service window needs a lifecycle: `OverlayLifecycleOwner` gives it a `LifecycleOwner` and a
+  `SavedStateRegistryOwner`. `CardViewModel` is a plain class (a service has no `ViewModelStoreOwner`).
+- Writes go through `CardRecorder` (`RoomCardRecorder` → `LocalRepository`): the `InterventionShow` when the card is
+  on screen, its rating ("This helped" / "Annoying", tap again to clear), the pause's `OpenEvent`
+  (`DISMISSED` for "I don't need this now", `INTENTIONAL` for "Open anyway"; leaving without a choice is `IGNORED`,
+  recorded by #16) and `SuggestionDone` when a soft landing is accepted.
+- "I don't need this now" opens the home screen (the overlay permission allows a background start) and then shows a
+  soft landing with a suggestion from `SuggestionPicker` (seeded `Random`) and a wording from `variantPicker`.
+- `CardController.onOutcome` reports `(interventionId, variantId, helped)` for each rating (`HELPED` = helped) and for
+  "I don't need this now" (helped). #16 sets it to `VariantSelector.reward` and passes `VariantSelector.pick` as
+  `variantPicker`.
 
 ## Data model
 
