@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,7 +26,7 @@ import app.unscroll.engine.progress.TrendDirection
 private const val MINUTES_PER_HOUR = 60
 
 @Composable
-fun TodayScreen(uiState: TodayUiState, modifier: Modifier = Modifier) {
+fun TodayScreen(uiState: TodayUiState, onOpenReflection: () -> Unit, modifier: Modifier = Modifier) {
     if (uiState.isLoading) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
@@ -37,6 +39,9 @@ fun TodayScreen(uiState: TodayUiState, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.today_load_failed), style = MaterialTheme.typography.bodyLarge)
         } else {
             Numbers(uiState)
+        }
+        OutlinedButton(onClick = onOpenReflection, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.today_see_week))
         }
     }
 }

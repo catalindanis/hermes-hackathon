@@ -20,6 +20,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
+/** The experiment the person chose to try, and the Monday of that week. */
+data class TriedExperiment(val id: String, val weekStart: LocalDate)
+
 data class Settings(
     /** Null until onboarding sets it. */
     val installDate: LocalDate?,
@@ -31,7 +34,8 @@ data class Settings(
     /** The real time demo mode was turned on, which the demo clock counts from. */
     val demoStartedAt: Instant? = null,
     /** True once the first-run usage history backfill has been saved. */
-    val historyImported: Boolean = false
+    val historyImported: Boolean = false,
+    val triedExperiment: TriedExperiment? = null
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -47,7 +51,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             demoMode = prefs[DEMO_MODE] ?: false,
             configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty(),
             demoStartedAt = prefs[DEMO_STARTED_AT]?.let(Instant::ofEpochMilli),
-            historyImported = prefs[HISTORY_IMPORTED] ?: false
+            historyImported = prefs[HISTORY_IMPORTED] ?: false,
+            triedExperiment = triedExperiment(prefs)
         )
     }
 
@@ -63,6 +68,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
 
     suspend fun setTargetPackages(packages: Set<String>) {
         dataStore.edit { it[TARGET_PACKAGES] = packages }
+    }
+
+    /** Changes the saved target apps in one step, so quick taps don't overwrite each other. */
+    suspend fun updateTargetPackages(transform: (Set<String>) -> Set<String>) {
+        dataStore.edit { it[TARGET_PACKAGES] = transform(it[TARGET_PACKAGES] ?: defaultTargets) }
     }
 
     suspend fun setHobby(hobby: String?) {
@@ -102,6 +112,27 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         dataStore.edit { it[CONFIG_OVERRIDES] = JsonObject(overrides).toString() }
     }
 
+    /** Like [updateTargetPackages], for the person's own config values. */
+    suspend fun updateConfigOverrides(transform: (Map<String, JsonElement>) -> Map<String, JsonElement>) {
+        dataStore.edit {
+            val current = it[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty()
+            it[CONFIG_OVERRIDES] = JsonObject(transform(current)).toString()
+        }
+    }
+
+    suspend fun setTriedExperiment(experiment: TriedExperiment) {
+        dataStore.edit {
+            it[EXPERIMENT_ID] = experiment.id
+            it[EXPERIMENT_WEEK] = experiment.weekStart.toEpochDay()
+        }
+    }
+
+    private fun triedExperiment(prefs: Preferences): TriedExperiment? {
+        val id = prefs[EXPERIMENT_ID] ?: return null
+        val week = prefs[EXPERIMENT_WEEK] ?: return null
+        return TriedExperiment(id, LocalDate.ofEpochDay(week))
+    }
+
     private companion object {
         val INSTALL_DATE = longPreferencesKey("install_date")
         val TARGET_PACKAGES = stringSetPreferencesKey("target_packages")
@@ -111,6 +142,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val REAL_INSTALL_DATE = longPreferencesKey("real_install_date")
         val CONFIG_OVERRIDES = stringPreferencesKey("config_overrides")
         val HISTORY_IMPORTED = booleanPreferencesKey("history_imported")
+        val EXPERIMENT_ID = stringPreferencesKey("experiment_id")
+        val EXPERIMENT_WEEK = longPreferencesKey("experiment_week")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =
