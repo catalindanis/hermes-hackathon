@@ -94,6 +94,10 @@ internal data class GroupGoalDto(
     @SerialName("goal_templates") val template: TemplateMetricDto? = null
 )
 
+/** The payload of a `group_progress` or `goal_completed` feed event: only a goal key and counts are read. */
+@Serializable
+internal data class ProgressEventDto(val payload: JsonObject = NO_JSON)
+
 /** One reaction embedded in a feed select. */
 @Serializable
 internal data class ReactionRowDto(@SerialName("user_id") val userId: String, val kind: String)

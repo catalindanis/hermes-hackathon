@@ -3,6 +3,7 @@ package app.unscroll.data.remote
 import app.unscroll.data.remote.dto.DailyResultDto
 import app.unscroll.data.remote.dto.GoalTemplateDto
 import app.unscroll.data.remote.dto.GroupGoalDto
+import app.unscroll.data.remote.dto.ProgressEventDto
 import app.unscroll.data.remote.dto.StartGoalArgs
 import app.unscroll.data.remote.dto.SubmitWeeklyGainArgs
 import app.unscroll.data.remote.dto.TemplateMetricDto
@@ -12,6 +13,7 @@ import app.unscroll.data.remote.model.GoalTemplate
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import io.github.jan.supabase.postgrest.rpc
 import java.time.LocalDate
 import kotlinx.serialization.json.Json
@@ -68,17 +70,47 @@ class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
      * has passed stays `active` until the group starts another one, so use [Goal.lastDay]: the last day still has to be
      * evaluated after midnight. [Goal.metricType] is null when its template has been switched off.
      */
-    suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> = remote.run { client, _ ->
-        client.postgrest.from("group_goals")
-            .select(Columns.raw("*,goal_templates(metric_type)")) {
-                filter {
-                    eq("status", "active")
-                    if (groupId != null) eq("group_id", groupId)
+    suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> = goals {
+        eq("status", "active")
+        if (groupId != null) eq("group_id", groupId)
+    }
+
+    /**
+     * The goals of [groupId] that are `active` or already `succeeded`, oldest first, so a screen can still show a goal
+     * the group has just reached. Old succeeded goals are included: check [Goal.lastDay].
+     */
+    suspend fun activeAndReachedGoals(groupId: String): Result<List<Goal>> = goals {
+        eq("group_id", groupId)
+        isIn("status", listOf("active", "succeeded"))
+    }
+
+    private suspend fun goals(matching: PostgrestFilterBuilder.() -> Unit): Result<List<Goal>> =
+        remote.run { client, _ ->
+            client.postgrest.from("group_goals")
+                .select(Columns.raw("*,goal_templates(metric_type)")) {
+                    filter { matching() }
+                    order("start_date", Order.ASCENDING)
                 }
-                order("start_date", Order.ASCENDING)
+                .decodeList<GroupGoalDto>()
+                .map { it.toDomain() }
+        }
+
+    /**
+     * The days each goal of [groupId] has counted so far, by goal id. `daily_results` are private, so this reads the
+     * progress events of the feed. A goal without one yet is not in the map.
+     */
+    suspend fun goalProgress(groupId: String): Result<Map<String, Int>> = remote.run { client, _ ->
+        client.postgrest.from("feed_events")
+            .select(Columns.list("payload")) {
+                filter {
+                    eq("group_id", groupId)
+                    isIn("type", listOf("group_progress", "goal_completed"))
+                }
+                order("id", Order.DESCENDING)
+                limit(PROGRESS_EVENTS)
             }
-            .decodeList<GroupGoalDto>()
-            .map { it.toDomain() }
+            .decodeList<ProgressEventDto>()
+            .toProgress()
     }
 
     /**
@@ -108,5 +140,10 @@ class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
     /** Posts the week's recap once enough members submitted. True when the recap exists, false while it can't yet. */
     suspend fun postWeeklyRecap(groupId: String, weekStart: LocalDate): Result<Boolean> = remote.run { client, _ ->
         client.postgrest.rpc("post_weekly_recap", WeekArgs(groupId, weekStart)).decodeAs<Boolean>()
+    }
+
+    private companion object {
+        /** Far more progress events than the active goals of a group can write. */
+        const val PROGRESS_EVENTS = 200L
     }
 }

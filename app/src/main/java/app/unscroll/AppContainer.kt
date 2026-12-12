@@ -82,8 +82,8 @@ class AppContainer(val context: Context) {
     val clock: Clock = demoClock
 
     /**
-     * The phone's real clock, only for reading `UsageStatsManager` (its event times are wall-clock). Everything
-     * that is recorded or decided uses [clock].
+     * The phone's real clock, for what demo mode can't speed up: reading `UsageStatsManager` (its event times are
+     * wall-clock) and the dates of group goals, which come from the server. Everything else uses [clock].
      */
     val wallClock: Clock = SystemClock()
 

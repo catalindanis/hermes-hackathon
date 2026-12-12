@@ -6,6 +6,7 @@ import app.unscroll.data.remote.dto.GroupDto
 import app.unscroll.data.remote.dto.GroupGoalDto
 import app.unscroll.data.remote.dto.GroupMemberDto
 import app.unscroll.data.remote.dto.ProfileNameDto
+import app.unscroll.data.remote.dto.ProgressEventDto
 import app.unscroll.data.remote.model.FeedItem
 import app.unscroll.data.remote.model.Goal
 import app.unscroll.data.remote.model.GoalStatus
@@ -14,6 +15,8 @@ import app.unscroll.data.remote.model.Group
 import app.unscroll.data.remote.model.Member
 import app.unscroll.data.remote.model.ReactionKind
 import app.unscroll.data.remote.model.ReactionSummary
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 // DTO -> domain. Plain functions, no Android: they are covered by RemoteMappersTest.
 
@@ -63,3 +66,10 @@ internal fun FeedEventDto.toDomain(myId: String): FeedItem {
         )
     )
 }
+
+/** Counted days by goal id: the highest `daysDone` among the events. Events without both values are skipped. */
+internal fun List<ProgressEventDto>.toProgress(): Map<String, Int> = mapNotNull { event ->
+    val goalId = (event.payload["goalId"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val days = (event.payload["daysDone"] as? JsonPrimitive)?.intOrNull
+    if (goalId == null || days == null) null else goalId to days
+}.groupBy({ it.first }, { it.second }).mapValues { (_, days) -> days.max() }
