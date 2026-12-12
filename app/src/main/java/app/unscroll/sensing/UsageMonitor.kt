@@ -1,0 +1,155 @@
+package app.unscroll.sensing
+
+import app.unscroll.data.local.LocalRepository
+import app.unscroll.data.local.Settings
+import app.unscroll.data.local.SettingsStore
+import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.friction.FrictionInputs
+import app.unscroll.engine.friction.OpenCounter
+import app.unscroll.engine.friction.SessionTracker
+import app.unscroll.engine.interventions.SessionContext
+import app.unscroll.engine.model.AppClosed
+import app.unscroll.engine.model.AppEvent
+import app.unscroll.engine.model.AppOpened
+import app.unscroll.engine.model.OpenEvent
+import app.unscroll.engine.model.OpenOutcome
+import app.unscroll.engine.plan.PlanSchedule
+import app.unscroll.engine.time.Clock
+import app.unscroll.engine.zones.DangerZones
+import app.unscroll.engine.zones.ZoneKey
+import java.time.Duration
+import java.time.LocalDate
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * The sensing logic behind `UsageMonitorService`: turns foreground changes of the target apps into opens and
+ * sessions in Room, keeps the live [SessionContext], writes a `DailySummary` for each finished day and publishes
+ * [events]. Every time it records comes from [clock] (the demo clock in demo mode). Calls are serialized.
+ */
+class UsageMonitor(
+    private val repo: LocalRepository,
+    private val settingsStore: SettingsStore,
+    private val importer: UsageHistoryImporter,
+    private val config: AppConfig,
+    private val clock: Clock
+) {
+    private val _events = MutableSharedFlow<SensingEvent>(
+        extraBufferCapacity = EVENT_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    /** Opened, Tick and Closed for the target apps. Hot: a late collector misses earlier events. */
+    val events: SharedFlow<SensingEvent> = _events.asSharedFlow()
+
+    private val mutex = Mutex()
+    private val halfLife = Duration.ofMinutes(config.friction.opensHalfLifeMinutes.toLong())
+    private val sessions = SessionTracker(config.session, clock)
+    private var targetEvents = TargetEvents(config.targets.defaultPackages.toSet())
+    private var installDate: LocalDate? = null
+    private var today: LocalDate? = null
+    private var opensToday: List<OpenEvent> = emptyList()
+    private var zones: Set<ZoneKey> = emptySet()
+
+    /** True while a target app is in front (the service then polls faster). */
+    val inTarget: Boolean get() = targetEvents.openPackage != null
+
+    /**
+     * Closes sessions left running by a dead process, imports the usage history on the first run, then catches up
+     * on daily summaries and loads danger zones. Call it once, before any other call.
+     */
+    suspend fun start() = mutex.withLock {
+        val settings = settingsStore.settings.first()
+        applySettings(settings)
+        importer.closeOrphans()
+        importer.importIfFirstRun(settings.targetPackages)
+        rollOverIfNeeded()
+    }
+
+    /** New target apps or install date (onboarding, settings). */
+    suspend fun onSettings(settings: Settings) = mutex.withLock { applySettings(settings) }
+
+    /** One poll's new resume events. */
+    suspend fun onResumes(events: List<ResumeEvent>) = mutex.withLock {
+        rollOverIfNeeded()
+        handle(targetEvents.onResumes(events, clock.now()))
+    }
+
+    /** The screen turned off or the service is stopping: the open session ends now. */
+    suspend fun onScreenOff() = mutex.withLock { handle(targetEvents.onScreenOff(clock.now())) }
+
+    /** Called on every poll. Rolls the day over and, while a target app is in front, emits a [SensingEvent.Tick]. */
+    suspend fun tick() = mutex.withLock {
+        rollOverIfNeeded()
+        targetEvents.openPackage?.let { _events.emit(SensingEvent.Tick(context(it))) }
+    }
+
+    private suspend fun applySettings(settings: Settings) {
+        installDate = settings.installDate
+        handle(targetEvents.setTargets(settings.targetPackages, clock.now()))
+    }
+
+    private suspend fun handle(appEvents: List<AppEvent>) {
+        appEvents.forEach { event ->
+            sessions.onEvent(event).forEach { repo.saveSession(it) }
+            when (event) {
+                is AppOpened -> {
+                    val open = OpenEvent(event.pkg, event.at, OpenOutcome.IGNORED)
+                    val id = repo.recordOpen(open)
+                    opensToday = opensToday + open.copy(id = id)
+                    _events.emit(SensingEvent.Opened(context(event.pkg), id))
+                }
+                is AppClosed -> _events.emit(SensingEvent.Closed(event.pkg, event.at))
+            }
+        }
+    }
+
+    private fun context(pkg: String): SessionContext {
+        val now = clock.now()
+        val date = now.atZone(clock.zone).toLocalDate()
+        val inputs = FrictionInputs(
+            sessionMinutes = sessions.sessionMinutes(),
+            opensToday = OpenCounter.decayed(opensToday, now, halfLife),
+            planWeek = PlanSchedule.week(installDate ?: date, date),
+            inDangerZone = ZoneKey.of(pkg, now, clock.zone) in zones
+        )
+        return SessionContext(pkg, sessions.currentStart ?: now, inputs)
+    }
+
+    /** On a new local day: summaries for every finished day without one, fresh danger zones, today's opens. */
+    private suspend fun rollOverIfNeeded() {
+        val now = clock.now()
+        val date = now.atZone(clock.zone).toLocalDate()
+        if (date == today) return
+        today = date
+
+        val earliest = repo.earliestSessionStart()?.atZone(clock.zone)?.toLocalDate()
+        DailySummaries.missingDays(repo.latestDailySummaryDate(), earliest, date).forEach { day ->
+            val (from, to) = dayStart(day) to dayStart(day.plusDays(1))
+            repo.saveDailySummary(
+                DailySummaries.build(day, repo.sessionsBetween(from, to), repo.opensBetween(from, to), clock.zone, now)
+            )
+        }
+
+        val historyStart = dayStart(date.minusDays(config.zones.historyDays.toLong()))
+        val todayStart = dayStart(date)
+        zones = DangerZones.compute(
+            repo.opensBetween(historyStart, todayStart),
+            repo.sessionsBetween(historyStart, todayStart),
+            config.zones,
+            clock.zone
+        )
+        opensToday = repo.opensBetween(todayStart, dayStart(date.plusDays(1)))
+    }
+
+    private fun dayStart(date: LocalDate) = date.atStartOfDay(clock.zone).toInstant()
+
+    private companion object {
+        const val EVENT_BUFFER = 64
+    }
+}
