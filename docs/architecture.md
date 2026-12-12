@@ -14,8 +14,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
 > the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
-> settings screens (#29) and the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the
-> Debug screen until #16 wires the service) exist.
+> settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the
+> Debug screen until #16 wires the service) and the group, goal and feed repositories (#20) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -51,7 +51,7 @@ flowchart LR
 | Overlay | `OverlayManager` puts the ambient layers in a touch-through `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (alpha grows), `TimeBarLayer` and `Haptics`. It restores everything when you leave the target app. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
-| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
+| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
@@ -417,6 +417,60 @@ passes to the app to map to a friendly string.
 
 **Dates:** `start_goal` uses the server's date (UTC) and late joiners are compared by `joined_at::date` (UTC),
 while `daily_results.day` is the phone's local date, so these can differ by a day around midnight.
+
+## Remote repositories
+Screens, view models and the worker use these three classes and never touch supabase-kt. They live in
+`app/.../data/remote/` (wire shapes in `dto/`, app types in `model/`, mapping in `RemoteMappers.kt`), are wired in
+`AppContainer` and return `kotlin.Result` whose failure is a `RemoteError`. With no Supabase config every call fails with
+`OFFLINE`.
+
+```kotlin
+class GroupRepository {
+  suspend fun createGroup(name: String, emoji: String?): Result<Group>
+  suspend fun joinGroup(code: String): Result<String>                // the group id; the server ignores case and spaces
+  suspend fun leaveGroup(groupId: String): Result<Unit>
+  suspend fun myGroups(): Result<List<Group>>                         // newest first
+  suspend fun members(groupId: String): Result<List<Member>>          // oldest first; displayName is null until set
+}
+class GoalRepository {
+  suspend fun templates(): Result<List<GoalTemplate>>                 // active ones; params are catalog data
+  suspend fun startGoal(groupId, templateId, params: JsonObject? = null, durationDays: Int? = null, requiredDays: Int? = null): Result<Goal>
+  suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> // status active; use Goal.lastDay, metricType null = template off
+  suspend fun submitDailyResult(goalId, day: LocalDate, met: Boolean, showName: Boolean): Result<Unit>
+  suspend fun submitWeeklyGain(groupId, weekStart: LocalDate, halfHours: Int): Result<Unit>
+  suspend fun groupWeeklyGain(groupId, weekStart: LocalDate): Result<Int?>   // null until the recap is posted
+  suspend fun postWeeklyRecap(groupId, weekStart: LocalDate): Result<Boolean>
+}
+class FeedRepository {
+  fun feed(groupId: String, limit: Int = 50): Flow<Result<List<FeedItem>>>   // newest first, with reaction counts
+  fun refresh()                                                              // reads every open feed again (retry)
+  suspend fun react(eventId: Long, kind: ReactionKind): Result<Unit>         // clap | fire | strong; twice is fine
+  suspend fun unreact(eventId: Long, kind: ReactionKind): Result<Unit>
+  suspend fun encourage(groupId, toUserId: String, templateKey: String): Result<Unit> // a string key, never free text
+}
+```
+
+- **Errors.** The stable `P0001` message of an RPC becomes a `RemoteError.Kind`, through one map in `RemoteError.kt`:
+  `group_full` → `GROUP_FULL`, `invalid_code` → `INVALID_CODE`, `not_member` → `NOT_MEMBER`, `too_many_goals` →
+  `TOO_MANY_GOALS`, `invalid_template` / `invalid_params` / `invalid_duration` / `invalid_required` → `INVALID_GOAL`,
+  `invalid_name` / `invalid_emoji` → `INVALID_GROUP`, `not_authenticated` → `AUTH`. Each kind has a friendly string
+  (`error_remote_*`). Other failures keep `NETWORK`, `AUTH` (401) or `SERVER`; `invalid_day`, `invalid_week` and
+  `invalid_half_hours` are the caller's bugs and stay `SERVER`. To add a code, add it to that map and a string.
+- **The feed flow.** It emits a `Result` after the first read and again on every live change: a new event, a reaction on an
+  event that is on screen, a reconnect, the caller's own `react` / `unreact`, and `refresh()`. A failed read is a failure and
+  the flow stays open, so the next change or a `refresh()` can recover. Live changes come from a `FeedChangeSource`
+  (`RealtimeFeedChangeSource`: INSERT on `feed_events` filtered by `group_id` and INSERT on `reactions`, never DELETE). If
+  that connection fails, the feed keeps working without live updates. Reactions removed by other people show on the next
+  read. Each `FeedItem` has counts per `ReactionKind` and the kinds the signed-in user gave, never other users' ids.
+- **Privacy.** The DTOs the app sends (`DailyResultDto`, `ReactionDto`, `EncouragementDto`, `SubmitWeeklyGainArgs`, `WeekArgs`
+  and the group and goal RPC arguments) hold only ids, a day, `met`, `show_name`, rounded half-hours, a reaction kind and a
+  string key. `OutgoingDtoPrivacyTest` pins their field names, so a new field there fails the test until it is reviewed.
+  `GoalTemplate.params` and `Goal.params` are catalog data read from the server (a package or a threshold the team
+  set, or a number the group chose): the device evaluates them with `GoalMetricRegistry`, and nothing like them is sent
+  back.
+- **Goals and time.** `activeGoals` returns every goal with status `active`, including one whose window has passed but that
+  the server has not marked `ended` yet (only `start_goal` does that). The last day of a goal still has to be evaluated
+  after midnight, so callers decide with `Goal.lastDay` and `day in goal`.
 
 ## Directory layout
 ```
