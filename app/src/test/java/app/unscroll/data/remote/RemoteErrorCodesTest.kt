@@ -24,7 +24,11 @@ class RemoteErrorCodesTest {
             "invalid_duration" to RemoteError.Kind.INVALID_GOAL,
             "invalid_required" to RemoteError.Kind.INVALID_GOAL,
             "invalid_name" to RemoteError.Kind.INVALID_GROUP,
-            "invalid_emoji" to RemoteError.Kind.INVALID_GROUP
+            "invalid_emoji" to RemoteError.Kind.INVALID_GROUP,
+            "invalid_plan" to RemoteError.Kind.INVALID_PLUS,
+            "invalid_kind" to RemoteError.Kind.INVALID_PLUS,
+            "own_code" to RemoteError.Kind.OWN_CODE,
+            "already_redeemed" to RemoteError.Kind.ALREADY_REDEEMED
         )
 
         for ((code, kind) in expected) assertEquals(kind, kindOf(code), code)
@@ -59,6 +63,10 @@ class RemoteErrorCodesTest {
         assertEquals(R.string.error_remote_too_many_goals, RemoteError(RemoteError.Kind.TOO_MANY_GOALS).messageRes)
         assertEquals(R.string.error_remote_invalid_goal, RemoteError(RemoteError.Kind.INVALID_GOAL).messageRes)
         assertEquals(R.string.error_remote_invalid_group, RemoteError(RemoteError.Kind.INVALID_GROUP).messageRes)
+        assertEquals(R.string.error_remote_invalid_plus, RemoteError(RemoteError.Kind.INVALID_PLUS).messageRes)
+        assertEquals(R.string.error_remote_own_code, RemoteError(RemoteError.Kind.OWN_CODE).messageRes)
+        assertEquals(R.string.error_remote_already_redeemed, RemoteError(RemoteError.Kind.ALREADY_REDEEMED).messageRes)
+        assertEquals(R.string.error_remote_gift_not_found, RemoteError(RemoteError.Kind.GIFT_NOT_FOUND).messageRes)
         assertNotEquals(
             RemoteError(RemoteError.Kind.GROUP_FULL).messageRes,
             RemoteError(RemoteError.Kind.INVALID_CODE).messageRes

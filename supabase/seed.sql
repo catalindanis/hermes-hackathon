@@ -5,7 +5,10 @@
 insert into public.app_config (key, value) values
   ('group.maxMembers',        '6'::jsonb),
   ('goals.maxActivePerGroup', '2'::jsonb),
-  ('recap.minMembers',        '3'::jsonb)
+  ('recap.minMembers',        '3'::jsonb),
+  ('gift.weekDays',           '7'::jsonb),
+  ('gift.monthDays',          '30'::jsonb),
+  ('plus.days',               '30'::jsonb)
 on conflict (key) do update set value = excluded.value;
 
 insert into public.goal_templates

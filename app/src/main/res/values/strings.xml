@@ -171,6 +171,10 @@
     <string name="error_remote_too_many_goals">This group already has the most goals it can have at once. You can start a new one when a goal ends.</string>
     <string name="error_remote_invalid_goal">This goal could not be started. Pick another goal or change its numbers.</string>
     <string name="error_remote_invalid_group">Please give the group a short name and use one emoji at most.</string>
+    <string name="error_remote_invalid_plus">This option is not available right now. Please pick another one.</string>
+    <string name="error_remote_own_code">This is your own gift code. Share it with a friend, who can use it on their phone.</string>
+    <string name="error_remote_already_redeemed">This gift code has already been used.</string>
+    <string name="error_remote_gift_not_found">We could not find a gift with this code. Check the code and try again.</string>
     <string name="error_remote_unknown">Something did not work. Please try again.</string>
 
     <!-- Weekly experiments. The keys are listed in assets/catalog/insights.json. -->
@@ -371,9 +375,10 @@
     <string name="settings_grayscale_body">Clemio can turn the whole screen gray at the end of the fade. Android only allows this from a computer: connect the phone with USB debugging on, then run this command once.</string>
     <string name="settings_grayscale_command" translatable="false">adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="settings_privacy_title">What leaves your phone</string>
-    <string name="settings_privacy_summary">Only “goal met: yes/no” and rounded group totals. Never app names or minutes.</string>
+    <string name="settings_privacy_summary">Only “goal met: yes/no”, rounded group totals and the Plus details listed below. Never app names or minutes.</string>
     <string name="settings_privacy_local">Never leaves your phone: which apps you use, when and for how long, how often you open them, your ratings, your hobby and what you try.</string>
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
+    <string name="settings_privacy_plus">If you use Plus or gifts, these are sent too: your Plus end date and how you got it (demo or gift), the gift codes you create (which shows you reached that stage of the mandarin), and who used whose gift code.</string>
 
     <!-- Placeholders until the Plus and gift screens land (#79, #80). -->
     <string name="plus_title">Clemio Plus</string>

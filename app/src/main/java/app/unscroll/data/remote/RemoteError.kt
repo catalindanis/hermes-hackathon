@@ -43,6 +43,21 @@ class RemoteError(val kind: Kind, cause: Throwable? = null, val messageArgs: Lis
 
         /** `invalid_name` or `invalid_emoji` when creating a group. */
         INVALID_GROUP(R.string.error_remote_invalid_group),
+
+        /** `invalid_plan` or `invalid_kind`: a plan or gift kind the server doesn't offer. */
+        INVALID_PLUS(R.string.error_remote_invalid_plus),
+
+        /** `own_code`: redeeming a gift code the person created. */
+        OWN_CODE(R.string.error_remote_own_code),
+
+        /** `already_redeemed`: the gift code was used before. */
+        ALREADY_REDEEMED(R.string.error_remote_already_redeemed),
+
+        /**
+         * `invalid_code` when redeeming a gift code (`PlusRepository.redeemGift` turns [INVALID_CODE] into this one, because
+         * that message talks about a group invite).
+         */
+        GIFT_NOT_FOUND(R.string.error_remote_gift_not_found),
         UNKNOWN(R.string.error_remote_unknown)
     }
 
@@ -53,7 +68,7 @@ class RemoteError(val kind: Kind, cause: Throwable? = null, val messageArgs: Lis
 private const val HTTP_UNAUTHORIZED = 401
 
 /**
- * The stable messages the SQL RPCs raise (SQLSTATE `P0001`, see `supabase/migrations/0003` and `0004`) and the kind the
+ * The stable messages the SQL RPCs raise (SQLSTATE `P0001`, see `supabase/migrations/0003`, `0004` and `0005`) and the kind the
  * app shows for each. This is the one place to add a code. The caller's own mistakes (`invalid_day`, `invalid_week`,
  * `invalid_half_hours`) are not listed: they are bugs, not something to tell the person, so they stay SERVER.
  */
@@ -68,7 +83,11 @@ private val RPC_ERROR_KINDS: Map<String, RemoteError.Kind> = mapOf(
     "invalid_duration" to RemoteError.Kind.INVALID_GOAL,
     "invalid_required" to RemoteError.Kind.INVALID_GOAL,
     "invalid_name" to RemoteError.Kind.INVALID_GROUP,
-    "invalid_emoji" to RemoteError.Kind.INVALID_GROUP
+    "invalid_emoji" to RemoteError.Kind.INVALID_GROUP,
+    "invalid_plan" to RemoteError.Kind.INVALID_PLUS,
+    "invalid_kind" to RemoteError.Kind.INVALID_PLUS,
+    "own_code" to RemoteError.Kind.OWN_CODE,
+    "already_redeemed" to RemoteError.Kind.ALREADY_REDEEMED
 )
 
 /** The kind for an RPC failure, or null when the exception does not carry one of the codes in [RPC_ERROR_KINDS]. */
