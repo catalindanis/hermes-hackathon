@@ -3,8 +3,8 @@
     { "id": "stretch", "titleKey": "suggestion_stretch", "nextKey": "suggestion_stretch_next" },
     { "id": "water", "titleKey": "suggestion_water", "nextKey": "suggestion_water_next" },
     { "id": "text_friend", "titleKey": "suggestion_text_friend", "nextKey": "suggestion_text_friend_next" },
-    { "id": "walk", "titleKey": "suggestion_walk", "nextKey": "suggestion_walk_next" },
-    { "id": "book_page", "titleKey": "suggestion_book_page", "nextKey": "suggestion_book_page_next" },
-    { "id": "hobby_step", "titleKey": "suggestion_hobby_step", "nextKey": "suggestion_hobby_step_next" }
+    { "id": "walk", "titleKey": "suggestion_walk", "nextKey": "suggestion_walk_next", "hobbies": ["walking"] },
+    { "id": "book_page", "titleKey": "suggestion_book_page", "nextKey": "suggestion_book_page_next", "hobbies": ["reading"] },
+    { "id": "hobby_step", "titleKey": "suggestion_hobby_step", "nextKey": "suggestion_hobby_step_next", "hobbies": ["drawing", "music", "cooking"] }
   ]
 }

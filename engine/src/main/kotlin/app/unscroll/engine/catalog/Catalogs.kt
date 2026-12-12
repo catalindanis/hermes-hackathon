@@ -24,9 +24,15 @@ data class PromptCatalog(val prompts: List<Prompt>) {
  *
  * @property titleKey string resource for lists, such as "Drink a glass of water".
  * @property nextKey string resource that fits inside a soft landing prompt, such as "a glass of water".
+ * @property hobbies hobby ids this suggestion fits; it is listed first for a person with one of them.
  */
 @Serializable
-data class Suggestion(val id: String, val titleKey: String, val nextKey: String)
+data class Suggestion(
+    val id: String,
+    val titleKey: String,
+    val nextKey: String,
+    val hobbies: List<String> = emptyList()
+)
 
 /** The content of `assets/catalog/suggestions.json`. */
 @Serializable
