@@ -1,0 +1,21 @@
+{
+  "targets.defaultPackages": ["com.instagram.android", "com.zhiliaoapp.musically"],
+  "session.gapSeconds": 60,
+  "friction.opensHalfLifeMinutes": 180,
+  "friction.weights": { "session": 0.6, "opens": 0.25, "dangerZone": 0.15 },
+  "fade.startMinutes": 15,
+  "fade.endMinutes": 30,
+  "fade.maxAlpha": 0.55,
+  "haptic.intervalMinutes": 10,
+  "openPause.seconds": [3, 8],
+  "stoppingPoint.minutes": 25,
+  "windDown.leadMinutes": 2,
+  "bandit.noveltyWindow": 3,
+  "plan.weeks": 8,
+  "plan.observationDays": 7,
+  "plan.rampStart": 0.2,
+  "group.maxMembers": 6,
+  "goals.maxActivePerGroup": 2,
+  "recap.minMembers": 3,
+  "demo.timeScale": 60
+}

@@ -4,9 +4,8 @@ Unscroll is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine`
 all the decision logic, and a Supabase backend that stores only group data. Usage data is processed
 **only on the device**.
 
-> **Status:** only the scaffold (#1) and the app shell (#6) exist: both Gradle modules, the theme,
-> navigation with placeholder screens, `UnscrollApp` / `AppContainer` stubs and the tooling. Everything
-> else here is the planned design.
+> **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2) and the app shell
+> (#6: theme and navigation with placeholder screens) exist. Everything else here is the planned design.
 
 ## Overview
 
@@ -50,7 +49,7 @@ flowchart LR
 ## Extension points (how to add things)
 | Add | Do this |
 |---|---|
-| A tunable value | Add a key to `defaults.json` and to the `AppConfig` data class. You can override it remotely through `app_config`. |
+| A tunable value | Add a key to `defaults.json` (and its copy in `engine/src/test/resources/config/`), a field to `AppConfig` and a line in `ConfigOverrides.merge`. You can override it remotely through `app_config`. |
 | A goal template on an existing metric | Insert a row in `goal_templates` (seed or migration) |
 | A new goal metric | Implement `GoalMetric` in `engine/goals/`, register it in `GoalMetricRegistry` and add templates that use its `metric_type` |
 | A new intervention | Implement `Intervention` in the engine and its view in `overlay/`, then register both. The bandit picks its variants from the catalog. |
@@ -63,7 +62,16 @@ flowchart LR
 These are Kotlin signatures in `engine`. Change them only in a dedicated issue.
 
 ```kotlin
-interface Clock { fun now(): Instant; val zone: ZoneId }
+interface Clock { fun now(): Instant; val zone: ZoneId }      // SystemClock, FakeClock (tests)
+
+enum class OpenOutcome { DISMISSED, INTENTIONAL, IGNORED }
+data class OpenEvent(val pkg: String, val at: Instant, val outcome: OpenOutcome, val id: Long = 0)
+data class Session(val pkg: String, val start: Instant, val end: Instant?, val id: Long = 0) // null end = running
+
+data class AppConfig(/* nested per prefix: config.friction, config.plan, config.fade, ... */)
+object AppConfigParser { fun parse(json: String): AppConfig }  // missing keys = defaults, unknown ignored
+object ConfigOverrides { fun merge(base: AppConfig, overrides: Map<String, JsonElement>): AppConfig }
+                                                     // a wrong-typed or out-of-range value keeps the base value
 
 data class FrictionInputs(
   val sessionMinutes: Double,     // current continuous session in a target app
@@ -76,6 +84,7 @@ object FrictionModel { fun level(i: FrictionInputs, c: FrictionConfig): Double }
 enum class InterventionId { TIME_BAR, HAPTIC_PULSE, TINT_FADE, SYSTEM_GRAYSCALE,
                             OPEN_PAUSE, WIND_DOWN, STOPPING_POINT, SOFT_LANDING }
 data class InterventionDecision(val id: InterventionId, val variantId: String, val params: Map<String, Double>)
+data class SessionContext(val pkg: String, val sessionStart: Instant, val inputs: FrictionInputs)
 class InterventionPolicy(config: AppConfig, bandit: VariantSelector, clock: Clock) {
   fun onOpen(ctx: SessionContext): List<InterventionDecision>
   fun onTick(ctx: SessionContext): List<InterventionDecision>   // called ~every second while in a target app
@@ -183,7 +192,7 @@ renders text from the string templates in `FeedRenderers`.
 ├── .editorconfig            # ktlint settings
 ├── engine/                  # pure Kotlin/JVM module: no Android imports
 │   └── src/{main,test}/kotlin/app/unscroll/engine/
-│       ├── time/ friction/ plan/ zones/ bandit/ interventions/
+│       ├── config/ model/ time/ friction/ plan/ zones/ bandit/ interventions/
 │       └── goals/ insights/ quests/ progress/
 ├── app/                     # Android application module (package app.unscroll)
 │   └── src/main/
