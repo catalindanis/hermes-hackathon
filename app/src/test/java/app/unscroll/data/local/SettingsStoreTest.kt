@@ -55,8 +55,8 @@ class SettingsStoreTest {
                 targetPackages = setOf("a", "b"),
                 hobby = "guitar",
                 demoMode = true,
-                historyImported = true,
-                configOverrides = mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6))
+                configOverrides = mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6)),
+                historyImported = true
             ),
             settings
         )

@@ -25,10 +25,10 @@ data class Settings(
     val targetPackages: Set<String>,
     val hobby: String?,
     val demoMode: Boolean,
-    /** True once the first-run usage history backfill has been saved. */
-    val historyImported: Boolean,
     /** The person's own config values, in the flat-key format of `ConfigOverrides.merge`. */
-    val configOverrides: Map<String, JsonElement>
+    val configOverrides: Map<String, JsonElement>,
+    /** True once the first-run usage history backfill has been saved. */
+    val historyImported: Boolean = false
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -42,8 +42,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             targetPackages = prefs[TARGET_PACKAGES] ?: defaultTargets,
             hobby = prefs[HOBBY],
             demoMode = prefs[DEMO_MODE] ?: false,
-            historyImported = prefs[HISTORY_IMPORTED] ?: false,
-            configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty()
+            configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty(),
+            historyImported = prefs[HISTORY_IMPORTED] ?: false
         )
     }
 

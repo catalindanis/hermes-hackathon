@@ -174,6 +174,7 @@ class UsageMonitorTest {
     @Test
     fun firstRunImportsHistoryOnceAndSummarizesFinishedDays() = runTest {
         val store = settings()
+        store.setInstallDate(LocalDate.of(2026, 12, 10))
         history = listOf(
             ResumeEvent(insta, at(8, 21).toEpochMilli()),
             ResumeEvent(launcher, at(8, 21, 30).toEpochMilli()),
@@ -216,6 +217,17 @@ class UsageMonitorTest {
         assertEquals(1, summary.totalOpens)
         // The session keeps running across midnight.
         assertTrue(monitor.inTarget)
+    }
+
+    @Test
+    fun historyWaitsForOnboarding() = runTest {
+        val store = settings()
+        history = listOf(ResumeEvent(insta, at(9, 21).toEpochMilli()), ScreenOffEvent(at(9, 21, 10).toEpochMilli()))
+
+        monitor(store).start()
+
+        assertFalse(store.settings.first().historyImported)
+        assertEquals(emptyList(), repo.opensBetween(at(9, 0), at(10, 0)))
     }
 
     @Test

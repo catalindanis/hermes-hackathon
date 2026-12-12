@@ -65,8 +65,8 @@ class UsageMonitor(
     /**
      * Closes sessions left running by a dead process, imports the usage history on the first run, catches up on
      * daily summaries, loads danger zones and picks up a target app that is already in front. Call it before the
-     * other calls each time the service starts; repeating it is safe. The history uses the targets saved now, so
-     * start the service only after onboarding saved them.
+     * other calls each time the service starts; repeating it is safe. The history is imported only once onboarding is
+     * done (install date set), with the targets saved then.
      */
     suspend fun start() = locked {
         val settings = settingsStore.settings.first()
@@ -74,7 +74,8 @@ class UsageMonitor(
         if (targetEvents.openPackage == null) {
             withContext(Dispatchers.IO) {
                 importer.closeOrphans()
-                importer.importIfFirstRun(settings.targetPackages)
+                // Before onboarding saved the targets (a reboot mid-onboarding) the import waits for the next start.
+                if (settings.installDate != null) importer.importIfFirstRun(settings.targetPackages)
             }
             rollOverIfNeeded()
             withContext(Dispatchers.IO) { importer.currentForeground() }?.let {

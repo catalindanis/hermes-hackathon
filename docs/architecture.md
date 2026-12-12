@@ -258,8 +258,8 @@ evening before.
   screen off or other app after their start in the usage events, else now), import the history once
   (`Settings.historyImported`: `queryEvents` from 0, replayed by `HistoryReplay` with the targets of that moment,
   saved in one transaction that skips opens already saved), roll over, then pick up a target already in front
-  (the newest resume of the last day). **Contract:** start the service only after onboarding saved the targets,
-  or the backfill covers the default targets. Monitor calls finish even when the poll is cancelled
+  (the newest resume of the last day). The import waits until onboarding is done (install date set), so it
+  uses the chosen targets even when a reboot starts the service mid-onboarding. Monitor calls finish even when the poll is cancelled
   (`NonCancellable`), so Room and the in-memory state agree.
 - **Day rollover** is checked on every poll. It writes a `DailySummary` (`DailySummaries.build`) for each finished
   day after the newest saved one (or from the oldest session), and reloads danger zones and today's opens.
