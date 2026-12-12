@@ -6,7 +6,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 
 > **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
 > (#6: theme and navigation with placeholder screens), session tracking, the decayed open count and
-> `FrictionModel` (#8), and the weekly insight rules (#28) exist. Everything else here is the planned design.
+> `FrictionModel` (#8), the weekly insight rules (#28), and the plan schedule and danger zones (#9) exist.
+> Everything else here is the planned design.
 
 ## Overview
 
@@ -119,7 +120,10 @@ class WeeklyReflection(config: AppConfig, clock: Clock, catalog: InsightCatalog)
             targetPackages: Set<String>): Reflection   // pass at least 14 days; today is left out
 }
 object PlanSchedule { fun week(installDate: LocalDate, today: LocalDate): Int; fun rampMultiplier(week: Int, c: PlanConfig): Double }
-object DangerZones { fun compute(opens: List<OpenEvent>, sessions: List<Session>): Set<ZoneKey> } // weekday × hour × app
+data class ZoneKey(val day: DayOfWeek, val hour: Int, val pkg: String)   // ZoneKey.of(pkg, at, zone)
+object DangerZones {
+  fun compute(opens: List<OpenEvent>, sessions: List<Session>, config: ZonesConfig, zone: ZoneId): Set<ZoneKey>
+}
 ```
 
 **Sessions and friction.** A break shorter than `session.gapSeconds` does not end a session and counts
@@ -135,6 +139,10 @@ last week (a worse week says nothing). Small differences and ties are left out (
 experiment follows the strongest insight, or is a general one, and rotates on Mondays. It can also change
 on another day when the strongest insight does, so save the one the person tries. The app renders text from
 `ruleId` + `args` and from the experiment's `textKey`.
+
+**Danger zones** are weekday × hour × app buckets in local time. A bucket's size is its session time (a session
+that crosses an hour is split). The result keeps the buckets at or above `zones.minPercentile` of all used ones,
+and at most `zones.topN` of those. Opens only break ties, and running sessions are not counted.
 
 **The 8-week model.** `week = floor(daysSinceInstall / 7) + 1`. Week 1 (`plan.observationDays`) shows
 only the time bar and haptics. From week 2 to week `plan.weeks` (8) the friction multiplier ramps
@@ -261,6 +269,7 @@ renders text from the string templates in `FeedRenderers`.
   "stoppingPoint.minutes": 25, "windDown.leadMinutes": 2,
   "bandit.noveltyWindow": 3,
   "plan.weeks": 8, "plan.observationDays": 7, "plan.rampStart": 0.2,
+  "zones.topN": 5, "zones.minPercentile": 0.75,
   "group.maxMembers": 6, "goals.maxActivePerGroup": 2,
   "recap.minMembers": 3,
   "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
