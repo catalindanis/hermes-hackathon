@@ -18,10 +18,9 @@ import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
 import app.unscroll.UnscrollApp
-import app.unscroll.engine.interventions.InterventionDecision
-import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,14 +29,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and feeds [UsageMonitor], which
- * records opens and sessions and publishes `SensingEvent`s. Polling stops while the screen is off and slows down
- * when no target is open. Every failure is caught and logged: the service never crashes.
+ * records opens and sessions and publishes `SensingEvent`s, which `InterventionCoordinator` turns into policy
+ * decisions on screen. Polling stops while the screen is off and slows down when no target is open. Every failure is
+ * caught and logged: the service never crashes.
  */
 class UsageMonitorService : Service() {
     private val container by lazy { (application as UnscrollApp).container }
@@ -77,12 +78,28 @@ class UsageMonitorService : Service() {
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
-        startJob = scope.launch { guarded("Start failed") { monitor.start() } }
+        startJob = scope.launch {
+            // Before the first pick, so the bandit continues where it was.
+            guarded("Bandit restore failed") { container.banditStore.restore() }
+            // Subscribed before start, which can already report a target app in front.
+            val subscribed = CompletableDeferred<Unit>()
+            scope.launch(Dispatchers.Main) {
+                try {
+                    val coordinator = container.interventionCoordinator
+                    monitor.events
+                        .onSubscription { subscribed.complete(Unit) }
+                        .collect { event -> guarded("Intervention failed") { coordinator.onEvent(event) } }
+                } finally {
+                    subscribed.complete(Unit)
+                }
+            }
+            subscribed.await()
+            guarded("Start failed") { monitor.start() }
+        }
         scope.launch {
             startJob?.join()
             container.settingsStore.settings.collect { guarded("Settings update failed") { monitor.onSettings(it) } }
         }
-        if (BuildConfig.DEBUG) showTestTint()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -104,6 +121,7 @@ class UsageMonitorService : Service() {
         // The app scope outlives the service, so the open session is still saved.
         container.appScope.launch { guarded("Close on stop failed") { monitor.onScreenOff() } }
         runCatching { overlay.clear() }
+        runCatching { container.cardController.hideAll() }
         super.onDestroy()
     }
 
@@ -180,21 +198,6 @@ class UsageMonitorService : Service() {
         monitor.tick()
     }
 
-    /** Debug builds only: the spike's tint shows that detection works until #16 renders the policy's decisions. */
-    private fun showTestTint() {
-        scope.launch {
-            monitor.events.collect { event ->
-                guarded("Test tint failed") {
-                    when (event) {
-                        is SensingEvent.Opened -> withContext(Dispatchers.Main) { overlay.render(SPIKE_DECISIONS) }
-                        is SensingEvent.Closed -> withContext(Dispatchers.Main) { overlay.clear() }
-                        is SensingEvent.Tick -> Unit
-                    }
-                }
-            }
-        }
-    }
-
     private suspend fun guarded(what: String, block: suspend () -> Unit) {
         try {
             block()
@@ -214,10 +217,6 @@ class UsageMonitorService : Service() {
         private const val TAG = "UsageMonitor"
         private const val CHANNEL_ID = "usage_monitor"
         private const val NOTIFICATION_ID = 1
-
-        /** The spike's fixed test tint, shown on entering a target app until #16 renders the policy's decisions. */
-        private val SPIKE_DECISIONS =
-            listOf(InterventionDecision(InterventionId.TINT_FADE, "muted", mapOf("alpha" to 0.35)))
 
         /** Release builds log only the exception type: a message could hold a package name. */
         private fun logError(what: String, e: Throwable) {
