@@ -13,8 +13,11 @@ class RoutesTest {
     }
 
     @Test
-    fun joinDeepLinkUsesTheAppScheme() {
-        assertEquals("unscroll://join/{code}", Routes.JOIN_DEEP_LINK)
+    fun deepLinksUseTheClemioScheme() {
+        assertEquals("clemio://join/{code}", Routes.JOIN_DEEP_LINK)
+        assertEquals("clemio://group/{id}", Routes.GROUP_DEEP_LINK)
+        assertEquals("clemio://join/ABC234", Routes.joinLink("ABC234"))
+        assertEquals("clemio://group/42", Routes.groupDeepLink("42"))
     }
 
     @Test

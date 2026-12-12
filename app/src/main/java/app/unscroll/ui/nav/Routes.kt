@@ -19,17 +19,23 @@ object Routes {
     /** Picking a goal for a group. */
     const val GROUP_GOAL = "group/{$ARG_ID}/goal"
 
-    /** Must match the intent filter in AndroidManifest.xml. */
-    const val JOIN_DEEP_LINK = "unscroll://$JOIN"
+    /** The deep-link scheme. Must match the intent filter in AndroidManifest.xml. */
+    const val SCHEME = "clemio"
+
+    /** Matched by the join intent filter in AndroidManifest.xml. */
+    const val JOIN_DEEP_LINK = "$SCHEME://$JOIN"
 
     /** Opened by friend notifications through an explicit intent, so it needs no intent filter. */
-    const val GROUP_DEEP_LINK = "unscroll://$GROUP"
+    const val GROUP_DEEP_LINK = "$SCHEME://$GROUP"
 
     fun group(id: String) = "group/$id"
 
-    fun groupDeepLink(id: String) = "unscroll://${group(id)}"
+    fun groupDeepLink(id: String) = "$SCHEME://${group(id)}"
 
     fun groupGoal(id: String) = "group/$id/goal"
 
     fun join(code: String) = "join/$code"
+
+    /** The invite link people share. */
+    fun joinLink(code: String) = "$SCHEME://${join(code)}"
 }
