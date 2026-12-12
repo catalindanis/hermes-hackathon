@@ -43,6 +43,7 @@ class AppConfigParserTest {
               "session.gapSeconds": 11,
               "friction.opensHalfLifeMinutes": 12,
               "friction.weights": { "session": 0.1, "opens": 0.2, "dangerZone": 0.3 },
+              "friction.sessionFullMinutes": 27, "friction.opensFull": 28,
               "fade.startMinutes": 13, "fade.endMinutes": 14, "fade.maxAlpha": 0.4,
               "haptic.intervalMinutes": 15,
               "openPause.seconds": [16, 17],
@@ -59,7 +60,7 @@ class AppConfigParserTest {
         val expected = AppConfig(
             targets = TargetsConfig(listOf("a.b")),
             session = SessionConfig(11),
-            friction = FrictionConfig(12, FrictionWeights(0.1, 0.2, 0.3)),
+            friction = FrictionConfig(12, FrictionWeights(0.1, 0.2, 0.3), 27, 28),
             fade = FadeConfig(13, 14, 0.4),
             haptic = HapticConfig(15),
             openPause = OpenPauseConfig(16, 17),
