@@ -4,8 +4,9 @@ Unscroll is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine`
 all the decision logic, and a Supabase backend that stores only group data. Usage data is processed
 **only on the device**.
 
-> **Status:** only the scaffold exists (#1): both Gradle modules, a "Hello Unscroll" screen,
-> `UnscrollApp` / `AppContainer` stubs and the tooling. Everything else here is the planned design.
+> **Status:** only the scaffold (#1) and the app shell (#6) exist: both Gradle modules, the theme,
+> navigation with placeholder screens, `UnscrollApp` / `AppContainer` stubs and the tooling. Everything
+> else here is the planned design.
 
 ## Overview
 
@@ -42,7 +43,7 @@ flowchart LR
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime | `app/.../data/remote/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow` | `app/.../ui/` |
+| UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen | `app/.../ui/` |
 | Demo | `DemoClock` (speeds up time, e.g. 1 real s = 1 min) and `DemoSeeder` (7 days of history, a group, feed). Turn it on by tapping the version label in Settings 5 times. | `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 
@@ -190,7 +191,7 @@ renders text from the string templates in `FeedRenderers`.
 │       │   ├── UnscrollApp.kt, AppContainer.kt      # manual DI
 │       │   ├── config/ sensing/ overlay/ notifications/ demo/
 │       │   ├── data/local/ data/remote/
-│       │   └── ui/{theme,nav,onboarding,today,quests,reflection,groups,feed,settings}/
+│       │   └── ui/{theme,nav,components,onboarding,today,quests,reflection,groups,feed,settings}/
 │       ├── assets/config/defaults.json
 │       └── assets/catalog/{prompts,suggestions,quests,categories,insights}.json
 └── supabase/
