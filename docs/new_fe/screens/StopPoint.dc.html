@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Good stopping point</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:#16181D}
+a{color:#16181D}a:hover{color:#0E7C66}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.4px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:28px;background:#16181D;color:#fff;font:700 17px Figtree,sans-serif;text-decoration:none;border:0;width:100%;box-sizing:border-box;cursor:pointer}
+.btn:hover{color:#fff;background:#2B2F38}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:26px;background:#fff;color:#16181D;font:700 16px Figtree,sans-serif;text-decoration:none;border:2px solid #E3DED3;width:100%;box-sizing:border-box;cursor:pointer}
+.btn2:hover{background:#F3EFE6;color:#16181D}
+.btn[disabled]{background:#E7E3DA;color:#5A5F6B;cursor:default}
+.sel{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:2px solid #ECE7DC;border-radius:20px;position:relative;color:#16181D;font-family:Figtree,sans-serif}
+.sel:hover{border-color:#CFC7B6}
+.sel[aria-pressed="true"]{border-color:#16181D;background:#FFF1D6}
+.chk{display:none;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:11px;background:#16181D;align-items:center;justify-content:center}
+.sel[aria-pressed="true"] .chk{display:flex}
+.sw{width:52px;height:32px;border-radius:16px;border:0;padding:0;position:relative;cursor:pointer;flex:none;background:#A9AEB8}
+.sw[aria-checked="true"]{background:#0E7C66}
+.sw>span{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw[aria-checked="true"]>span{left:24px}
+.lbl{margin:0;font-size:13px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#5A5F6B}
+.dots{background-image:radial-gradient(#E2DACA 1.2px,transparent 1.2px);background-size:16px 16px}
+a:focus-visible,button:focus-visible{outline:3px solid #2E5BDB;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#fff;display:flex;flex-direction:column;position:relative;overflow:hidden">
+<div aria-hidden="true" style="position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;gap:18px;padding-top:56px;filter:grayscale(1);">
+<div style="display:flex;gap:10px;padding:0 14px"><span style="width:58px;height:58px;border-radius:29px;border:3px solid #FF6B3D;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #C13CFF;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #FFB800;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #FF3D7F;box-sizing:border-box;background:#F1F1F1"></span><span style="width:58px;height:58px;border-radius:29px;border:3px solid #3DB2FF;box-sizing:border-box;background:#F1F1F1"></span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:8px;padding:0 14px"><span style="width:30px;height:30px;border-radius:15px;background:#7B61FF"></span><span style="width:110px;height:10px;border-radius:5px;background:#D9D9D9"></span></div><div style="height:300px;background:#FF7A45;display:flex;align-items:flex-end;padding:16px;box-sizing:border-box"><span style="width:60%;height:14px;border-radius:7px;background:rgba(255,255,255,.7)"></span></div><div style="display:flex;gap:12px;padding:0 14px"><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:160px;height:10px;margin-top:6px;border-radius:5px;background:#E0E0E0"></span></div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:8px;padding:0 14px"><span style="width:30px;height:30px;border-radius:15px;background:#FF4F8B"></span><span style="width:110px;height:10px;border-radius:5px;background:#D9D9D9"></span></div><div style="height:300px;background:#2FB6A8;display:flex;align-items:flex-end;padding:16px;box-sizing:border-box"><span style="width:60%;height:14px;border-radius:7px;background:rgba(255,255,255,.7)"></span></div><div style="display:flex;gap:12px;padding:0 14px"><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:22px;height:22px;border-radius:11px;border:2px solid #BDBDBD"></span><span style="width:160px;height:10px;margin-top:6px;border-radius:5px;background:#E0E0E0"></span></div></div>
+</div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:rgba(22,24,29,.45)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="sp" style="position:absolute;left:0;right:0;bottom:0;background:#FAF7F0;border-radius:32px 32px 0 0;padding:16px 24px 30px;display:flex;flex-direction:column;gap:14px">
+<span aria-hidden="true" style="align-self:center;width:44px;height:5px;border-radius:3px;background:#D6D0C3"></span>
+<div style="display:flex;align-items:center;gap:12px"><svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true" style="flex:none"><path d="M32 17c1-6 6-10 13-10-1 7-6 11-12 11z" fill="#2F9E6E"/><path d="M32 18c-2-5-6-8-12-8 1 6 5 9 11 9z" fill="#4CC38A"/><path d="M32 17v6" stroke="#2F9E6E" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="32" cy="41" rx="22" ry="19.5" fill="#F5A524"/><ellipse cx="26" cy="33" rx="6" ry="3" fill="#FFD48A"/><path d="M21.5 40q3 2.4 6 0M36.5 40q3 2.4 6 0" stroke="#16181D" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M28.5 48h7" stroke="#16181D" stroke-width="2.2" stroke-linecap="round"/><circle cx="18" cy="46" r="3" fill="#FF7A59" opacity=".45"/><circle cx="46" cy="46" r="3" fill="#FF7A59" opacity=".45"/></svg><h1 id="sp" class="serif" style="margin:0;font-size:28px;line-height:1.15">This is a good stopping point.</h1></div>
+<p style="margin:0;font-size:16px;line-height:1.45;color:#3F4450">24 minutes on Instagram. You said you'd rather sketch something.</p>
+<a class="btn" href="SoftLanding.dc.html">Close Instagram</a>
+<a class="btn2" href="InSession.dc.html">5 more minutes</a>
+<div style="height:1px;background:#E7E1D4;margin:4px 0"></div>
+<p id="rt" style="margin:0;text-align:center;font-size:15px;font-weight:700;color:#3F4450">Did this card help?</p>
+<div role="group" aria-labelledby="rt" style="display:flex;gap:10px;justify-content:center">
+<button class="sel" type="button" aria-pressed="{{r0}}" onClick="{{rp0}}" style="width:120px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M7 11v9H4v-9zM7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.5 20H7"/></svg>This helped</button>
+<button class="sel" type="button" aria-pressed="{{r1}}" onClick="{{rp1}}" style="width:120px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M7 13V4H4v9zM7 13l4 8a2.5 2.5 0 0 0 2.5-2.5V15h5.2a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.5 4H7"/></svg>Annoying</button>
+</div>
+<p aria-live="polite" style="margin:0;min-height:20px;text-align:center;font-size:14px;color:#0E7C66;font-weight:700">{{thanks}}</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const on = Object.assign({}, st.on || {});
+const one = Object.assign({"r": -1}, st.one || {});
+const N = {"r": 2};
+const v = {};
+for (const k of Object.keys(on)) {
+v['s' + k] = on[k] ? 'true' : 'false';
+v['x' + k] = () => { const n = Object.assign({}, on); n[k] = !n[k]; this.setState({ on: n }); };
+}
+for (const g of Object.keys(N)) for (let i = 0; i < N[g]; i++) {
+v[g + i] = one[g] === i ? 'true' : 'false';
+v[g + 'p' + i] = () => { const n = Object.assign({}, one); n[g] = i; this.setState({ one: n }); };
+}
+v.thanks = one.r === 0 ? 'Great. I\'ll show this kind of card more.' : one.r === 1 ? 'Got it. Next time you\'ll see something different.' : '';
+return v;
+}
+}
+</script>
+</body>
+</html>

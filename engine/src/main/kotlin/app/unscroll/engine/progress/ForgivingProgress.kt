@@ -26,8 +26,21 @@ class ForgivingProgress(private val config: ProgressConfig, private val clock: C
      */
     fun goodDaysThisMonth(days: List<DayUsage>, targetPackages: Set<String>): Int {
         val today = today()
+        return goodDays(days, targetPackages, today.withDayOfMonth(1), today).count { it.value }
+    }
+
+    /**
+     * Whether each day from [from] (inclusive) to [until] (exclusive) that has data was good, by the same rule as
+     * [goodDaysThisMonth]. Days without data are left out. Pass the days from a week before [from].
+     */
+    fun goodDays(
+        days: List<DayUsage>,
+        targetPackages: Set<String>,
+        from: LocalDate,
+        until: LocalDate
+    ): Map<LocalDate, Boolean> {
         val minutes = days.associate { it.date to it.minutesIn(targetPackages) }
-        return minutes.keys.count { it >= today.withDayOfMonth(1) && it < today && isGood(it, minutes) }
+        return minutes.keys.filter { it >= from && it < until }.sorted().associateWith { isGood(it, minutes) }
     }
 
     /**
