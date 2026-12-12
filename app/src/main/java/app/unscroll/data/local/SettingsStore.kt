@@ -29,7 +29,9 @@ data class Settings(
     /** The person's own config values, in the flat-key format of `ConfigOverrides.merge`. */
     val configOverrides: Map<String, JsonElement>,
     /** The real time demo mode was turned on, which the demo clock counts from. */
-    val demoStartedAt: Instant? = null
+    val demoStartedAt: Instant? = null,
+    /** True once the first-run usage history backfill has been saved. */
+    val historyImported: Boolean = false
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -44,7 +46,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             hobby = prefs[HOBBY],
             demoMode = prefs[DEMO_MODE] ?: false,
             configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty(),
-            demoStartedAt = prefs[DEMO_STARTED_AT]?.let(Instant::ofEpochMilli)
+            demoStartedAt = prefs[DEMO_STARTED_AT]?.let(Instant::ofEpochMilli),
+            historyImported = prefs[HISTORY_IMPORTED] ?: false
         )
     }
 
@@ -91,6 +94,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         }
     }
 
+    suspend fun setHistoryImported(imported: Boolean) {
+        dataStore.edit { it[HISTORY_IMPORTED] = imported }
+    }
+
     suspend fun setConfigOverrides(overrides: Map<String, JsonElement>) {
         dataStore.edit { it[CONFIG_OVERRIDES] = JsonObject(overrides).toString() }
     }
@@ -103,6 +110,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val DEMO_STARTED_AT = longPreferencesKey("demo_started_at")
         val REAL_INSTALL_DATE = longPreferencesKey("real_install_date")
         val CONFIG_OVERRIDES = stringPreferencesKey("config_overrides")
+        val HISTORY_IMPORTED = booleanPreferencesKey("history_imported")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =

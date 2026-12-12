@@ -62,6 +62,7 @@ class ConfigOverridesTest {
                       "plan.rampStart": -1,
                       "zones.topN": -1,
                       "zones.minPercentile": 1.5,
+                      "zones.historyDays": 0,
                       "openPause.seconds": [8, 3],
                       "friction.opensHalfLifeMinutes": 0,
                       "friction.sessionFullMinutes": 0,

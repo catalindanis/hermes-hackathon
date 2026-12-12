@@ -57,6 +57,21 @@ class ForegroundTrackerTest {
     }
 
     @Test
+    fun directSwitchToAnotherTargetIsANewOpen() {
+        tracker.onEvents(listOf(ev(insta, 10)))
+        val change = tracker.onEvents(listOf(ev(tiktok, 20)))
+        assertIs<ForegroundChange.EnteredTarget>(change)
+        assertEquals(tiktok, change.event.packageName)
+    }
+
+    @Test
+    fun changedTargetsApplyToTheNextEvents() {
+        tracker.targets = setOf("x")
+        assertIs<ForegroundChange.EnteredTarget>(tracker.onEvents(listOf(ev("x", 10))))
+        assertIs<ForegroundChange.LeftTarget>(tracker.onEvents(listOf(ev(insta, 20))))
+    }
+
+    @Test
     fun resetMakesNextResumeAFreshOpen() {
         tracker.onEvents(listOf(ev(insta, 10)))
         tracker.reset()
