@@ -40,7 +40,12 @@ class SupabaseProvider(
         return try {
             createSupabaseClient(url, anonKey) {
                 this@SupabaseProvider.httpEngine?.let { httpEngine = it } ?: run { httpEngine = defaultHttpEngine() }
-                install(Auth) { configureAuth() }
+                install(Auth) {
+                    // By default the session is dropped from memory while the app is in the background, which is
+                    // exactly when the service shows friend notifications and the daily results are sent.
+                    enableLifecycleCallbacks = false
+                    configureAuth()
+                }
                 install(Postgrest)
                 install(Realtime)
                 configureClient()
