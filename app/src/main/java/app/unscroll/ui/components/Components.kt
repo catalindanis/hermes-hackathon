@@ -434,3 +434,46 @@ fun StatusText(text: String, modifier: Modifier = Modifier, color: Color = Unscr
 fun OnInk(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
 }
+
+/** A value between round minus and plus buttons. */
+@Composable
+fun Stepper(
+    value: String,
+    lessDescription: String,
+    moreDescription: String,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    modifier: Modifier = Modifier,
+    onDark: Boolean = false
+) {
+    val content = if (onDark) Color.White else UnscrollColors.Ink
+    val container = if (onDark) UnscrollColors.InkSoft else UnscrollColors.Cream
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StepCircle(UnscrollIcons.Minus, lessDescription, canDecrease, onDecrease, container, content)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = content)
+        StepCircle(UnscrollIcons.Plus, moreDescription, canIncrease, onIncrease, container, content)
+    }
+}
+
+@Composable
+private fun StepCircle(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    container: Color,
+    content: Color
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(MinTouch).semantics { contentDescription = description },
+        shape = CircleShape,
+        color = container,
+        contentColor = if (enabled) content else UnscrollColors.Quiet
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp)) }
+    }
+}

@@ -164,6 +164,43 @@ class QuestsViewModelTest {
     }
 
     @Test
+    fun doneShowsTheQuestItCountedTowardUntilDismissed() = runTest {
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.celebration)
+
+        viewModel.markDone("walk")
+
+        val celebration = viewModel.uiState.value.celebration
+        assertEquals(LocalDate.of(2026, 12, 10), celebration?.date)
+        assertEquals("walk", celebration?.suggestionId)
+        assertEquals(QuestItem("move", "quest_move", count = 1, target = 5), celebration?.quest)
+
+        viewModel.dismissCelebration()
+        assertNull(viewModel.uiState.value.celebration)
+    }
+
+    @Test
+    fun aSuggestionOfNoQuestCelebratesWithoutOne() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.markDone("hobby_step")
+
+        assertNull(viewModel.uiState.value.celebration?.quest)
+        assertEquals("hobby_step", viewModel.uiState.value.celebration?.suggestionId)
+    }
+
+    @Test
+    fun aSecondDoneTheSameDayDoesNotCelebrateAgain() = runTest {
+        val viewModel = viewModel()
+        viewModel.markDone("water")
+        viewModel.dismissCelebration()
+
+        viewModel.markDone("water")
+
+        assertNull(viewModel.uiState.value.celebration)
+    }
+
+    @Test
     fun aSecondTapWhileTheFirstIsSavingRecordsNothing() = runTest {
         val viewModel = viewModel()
         val gate = CompletableDeferred<Unit>()

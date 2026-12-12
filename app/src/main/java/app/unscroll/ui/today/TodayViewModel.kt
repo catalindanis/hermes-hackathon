@@ -20,6 +20,7 @@ import app.unscroll.engine.plan.PlanSchedule
 import app.unscroll.engine.progress.ForgivingProgress
 import app.unscroll.engine.progress.TrendDirection
 import app.unscroll.engine.time.Clock
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -37,10 +38,38 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
+/** How a day of this week's strip looks. */
+enum class DayMark { GOOD, NOT_GOOD, NO_DATA, TODAY, LATER }
+
+data class WeekDay(val date: LocalDate, val mark: DayMark)
+
+/** Which greeting fits the time of day. */
+enum class PartOfDay {
+    MORNING,
+    AFTERNOON,
+    EVENING;
+
+    companion object {
+        private const val NOON = 12
+        private const val SIX_PM = 18
+
+        fun of(hour: Int): PartOfDay = when {
+            hour < NOON -> MORNING
+            hour < SIX_PM -> AFTERNOON
+            else -> EVENING
+        }
+    }
+}
+
 data class TodayUiState(
     val isLoading: Boolean = true,
+    val partOfDay: PartOfDay = PartOfDay.MORNING,
     val intentionalOpens: Int = 0,
+    /** Opens of a target app where the person chose "I don't need this now". */
+    val skippedOpens: Int = 0,
     val totalOpens: Int = 0,
+    /** Monday to Sunday of the current week. */
+    val week: List<WeekDay> = emptyList(),
     val targetMinutes: Int = 0,
     val planWeek: Int = 1,
     val planWeeks: Int = 1,
@@ -111,7 +140,10 @@ class TodayViewModel(
 
         return TodayUiState(
             isLoading = false,
+            partOfDay = PartOfDay.of(clock.now().atZone(clock.zone).hour),
             intentionalOpens = targetOpens.count { it.outcome == OpenOutcome.INTENTIONAL },
+            skippedOpens = targetOpens.count { it.outcome == OpenOutcome.DISMISSED },
+            week = weekOf(today, days, targets),
             totalOpens = targetOpens.size,
             targetMinutes = days.find { it.date == today }?.minutesIn(targets) ?: 0,
             planWeek = week,
@@ -120,6 +152,24 @@ class TodayViewModel(
             goodDays = progress.goodDaysThisMonth(days, targets),
             trend = progress.weeklyTrend(days, targets)?.direction
         )
+    }
+
+    private fun weekOf(today: LocalDate, days: List<DayUsage>, targets: Set<String>): List<WeekDay> {
+        val monday = today.with(DayOfWeek.MONDAY)
+        val good = progress.goodDays(days, targets, monday, today)
+        return (0 until DAYS_PER_WEEK).map { offset ->
+            val date = monday.plusDays(offset)
+            val mark = when {
+                date == today -> DayMark.TODAY
+                date > today -> DayMark.LATER
+                else -> when (good[date]) {
+                    true -> DayMark.GOOD
+                    false -> DayMark.NOT_GOOD
+                    null -> DayMark.NO_DATA
+                }
+            }
+            WeekDay(date, mark)
+        }
     }
 
     companion object {

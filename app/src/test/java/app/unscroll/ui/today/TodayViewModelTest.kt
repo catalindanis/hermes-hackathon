@@ -96,6 +96,46 @@ class TodayViewModelTest {
     }
 
     @Test
+    fun countsTodaysSkippedOpens() = runTest {
+        repository.opens.value = listOf(
+            open(OpenOutcome.DISMISSED),
+            open(OpenOutcome.DISMISSED, pkg = OTHER_APP),
+            open(OpenOutcome.IGNORED)
+        )
+
+        assertEquals(1, viewModel().uiState.value.skippedOpens)
+    }
+
+    @Test
+    fun marksEachDayOfThisWeek() = runTest {
+        // Monday 16 March is lighter than the three days before it; Tuesday is heavier; today is Wednesday.
+        repository.sessions.value = (4 downTo 2).map { session(LocalDate.of(2026, 3, 16).minusDays(it.toLong()), 60) } +
+            session(LocalDate.of(2026, 3, 16), minutes = 30) +
+            session(LocalDate.of(2026, 3, 17), minutes = 90)
+
+        val marks = viewModel().uiState.value.week.map { it.mark }
+
+        assertEquals(
+            listOf(DayMark.GOOD, DayMark.NOT_GOOD, DayMark.TODAY) + List(4) { DayMark.LATER },
+            marks
+        )
+        assertEquals(LocalDate.of(2026, 3, 16), viewModel().uiState.value.week.first().date)
+    }
+
+    @Test
+    fun greetsByTheTimeOfDay() = runTest {
+        assertEquals(PartOfDay.EVENING, viewModel().uiState.value.partOfDay)
+        assertEquals(PartOfDay.MORNING, PartOfDay.of(6))
+        assertEquals(PartOfDay.AFTERNOON, PartOfDay.of(12))
+        assertEquals(PartOfDay.EVENING, PartOfDay.of(18))
+    }
+
+    @Test
+    fun aPastDayWithoutDataHasNoMark() = runTest {
+        assertEquals(DayMark.NO_DATA, viewModel().uiState.value.week.first().mark)
+    }
+
+    @Test
     fun addsUpTodaysTimeInTheTargetApps() = runTest {
         repository.sessions.value = listOf(
             session(today, minutes = 20),

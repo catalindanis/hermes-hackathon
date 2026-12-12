@@ -414,9 +414,9 @@ private fun <T> TileGrid(items: List<T>, modifier: Modifier = Modifier, tile: @C
     }
 }
 
-private class HobbyLook(val icon: ImageVector, val color: Color, @StringRes val detail: Int)
+internal class HobbyLook(val icon: ImageVector, val color: Color, @StringRes val detail: Int)
 
-private fun Hobby.look(): HobbyLook = when (this) {
+internal fun Hobby.look(): HobbyLook = when (this) {
     Hobby.READING -> HobbyLook(UnscrollIcons.Book, UnscrollColors.BlueSoft, R.string.hobby_reading_detail)
     Hobby.DRAWING -> HobbyLook(UnscrollIcons.Pencil, UnscrollColors.AmberSoft, R.string.hobby_drawing_detail)
     Hobby.MUSIC -> HobbyLook(UnscrollIcons.Guitar, Color(0xFFFFE4DB), R.string.hobby_music_detail)

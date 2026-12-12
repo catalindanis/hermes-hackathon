@@ -41,11 +41,15 @@ data class QuestItem(val id: String, val titleKey: String, val count: Int, val t
 /** [hobby] is set on the hobby step, so its title can name it. */
 data class SuggestionItem(val id: String, val titleKey: String, val doneToday: Boolean, val hobby: Hobby? = null)
 
+/** The "quest complete" screen after a suggestion is done: the day, and the quest it counted toward, if any. */
+data class Celebration(val date: LocalDate, val suggestionId: String, val quest: QuestItem?)
+
 data class QuestsUiState(
     val isLoading: Boolean = true,
     val quests: List<QuestItem> = emptyList(),
     val suggestions: List<SuggestionItem> = emptyList(),
-    val saveFailed: Boolean = false
+    val saveFailed: Boolean = false,
+    val celebration: Celebration? = null
 )
 
 /** What the database holds for [date] and its week. */
@@ -62,6 +66,7 @@ class QuestsViewModel(
     private val rules = QuestRules(clock)
     private val date = MutableStateFlow(today())
     private val saveFailed = MutableStateFlow(false)
+    private val justDone = MutableStateFlow<String?>(null)
     private val doneLock = Mutex()
 
     val uiState: StateFlow<QuestsUiState> =
@@ -69,6 +74,7 @@ class QuestsViewModel(
             date.flatMapLatest(::observeDay),
             settings.map { it.hobby }.distinctUntilChanged(),
             saveFailed,
+            justDone,
             ::toUiState
         ).stateIn(viewModelScope, SharingStarted.Lazily, QuestsUiState())
 
@@ -89,10 +95,16 @@ class QuestsViewModel(
                     val doneToday = data.observeDone(startOf(day), startOf(day.plusDays(1))).first()
                     if (doneToday.none { it.suggestionId == suggestionId }) {
                         data.recordDone(SuggestionDone(suggestionId, now))
+                        justDone.value = suggestionId
                     }
                 }
             }
         }
+    }
+
+    /** Closes the "quest complete" screen. */
+    fun dismissCelebration() {
+        justDone.value = null
     }
 
     /** Computes this week's progress, saves it, and reads back what is saved. */
@@ -111,16 +123,21 @@ class QuestsViewModel(
         }
     }
 
-    private fun toUiState(day: DayData, hobbyId: String?, failed: Boolean): QuestsUiState {
+    private fun toUiState(day: DayData, hobbyId: String?, failed: Boolean, done: String?): QuestsUiState {
         val counts = day.progress.associate { it.questId to it.count }
         val doneToday = day.done.filter { it.at.atZone(clock.zone).toLocalDate() == day.date }
             .map { it.suggestionId }
             .toSet()
         val hobby = Hobby.entries.firstOrNull { it.id == hobbyId }
+        val items = quests.map {
+            QuestItem(it.id, it.titleKey, minOf(counts[it.id] ?: 0, it.weeklyTarget), it.weeklyTarget)
+        }
         return QuestsUiState(
             isLoading = false,
-            quests = quests.map {
-                QuestItem(it.id, it.titleKey, minOf(counts[it.id] ?: 0, it.weeklyTarget), it.weeklyTarget)
+            quests = items,
+            celebration = done?.let { id ->
+                val quest = quests.indexOfFirst { id in it.suggestionIds }
+                Celebration(day.date, id, items.getOrNull(quest))
             },
             suggestions = SuggestionOrder.forHobby(suggestions, hobbyId).map {
                 SuggestionItem(it.id, it.titleKey, it.id in doneToday, hobby.takeIf { _ -> it.id == HOBBY_STEP })

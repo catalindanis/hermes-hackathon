@@ -42,6 +42,7 @@ import app.unscroll.ui.reflection.ReflectionViewModel
 import app.unscroll.ui.reflection.reflectionViewModelFactory
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsViewModel
+import app.unscroll.ui.theme.UnscrollColors
 import app.unscroll.ui.today.TodayScreen
 import app.unscroll.ui.today.TodayViewModel
 import kotlinx.coroutines.async
@@ -57,6 +58,7 @@ fun UnscrollNavHost(
     val currentRoute = backStackEntry?.destination?.route
 
     Scaffold(
+        containerColor = UnscrollColors.Cream,
         bottomBar = {
             if (TopLevelDestination.entries.any { it.route == currentRoute }) {
                 BottomBar(currentRoute, onSelect = navController::openTab)
@@ -73,9 +75,8 @@ fun UnscrollNavHost(
                 }
                 TodayScreen(
                     uiState,
-                    onOpenReflection = {
-                        navController.navigate(Routes.REFLECTION, navOptions { launchSingleTop = true })
-                    }
+                    onOpenReflection = { navController.openTab(TopLevelDestination.REFLECT) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS, navOptions { launchSingleTop = true }) }
                 )
             }
             composable(Routes.QUESTS) {
@@ -85,7 +86,11 @@ fun UnscrollNavHost(
                     viewModel.refresh()
                     onPauseOrDispose {}
                 }
-                QuestsScreen(uiState, onDone = viewModel::markDone)
+                QuestsScreen(
+                    uiState,
+                    onDone = viewModel::markDone,
+                    onDismissCelebration = viewModel::dismissCelebration
+                )
             }
             composable(Routes.GROUPS) {
                 val viewModel: GroupsViewModel = viewModel(factory = groupsViewModelFactory(container))
@@ -125,6 +130,7 @@ fun UnscrollNavHost(
                 val uiState by viewModel.uiState.collectAsState()
                 SettingsScreen(
                     uiState = uiState,
+                    onBack = { navController.popBackStack() },
                     onTargetChange = viewModel::setTargetSelected,
                     onTimingChange = viewModel::changeTiming,
                     versionName = BuildConfig.VERSION_NAME,
