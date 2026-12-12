@@ -42,6 +42,14 @@
     <string name="join_body">Invite code: %1$s</string>
     <string name="placeholder_body">This screen is coming soon.</string>
 
+    <string name="settings_version">Version %1$s</string>
+    <string name="demo_title">Demo mode</string>
+    <string name="demo_body">Time runs faster and the app shows sample data. Turning demo mode on or off, or loading the sample data again, deletes the usage history on this phone.</string>
+    <string name="demo_enable">Turn on demo mode</string>
+    <string name="demo_reseed">Load sample data again</string>
+    <string name="demo_disable">Turn off demo mode</string>
+    <string name="demo_failed">Something did not work. Please try again.</string>
+
     <!-- Supabase errors (data/remote/RemoteError.kt). -->
     <string name="error_remote_offline">Groups are not available in this version of the app. Everything else works as usual.</string>
     <string name="error_remote_network">Could not connect. Check your internet connection and try again.</string>

@@ -13,11 +13,14 @@ import app.unscroll.data.remote.AuthRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
+import app.unscroll.demo.DemoController
+import app.unscroll.demo.DemoSeeder
 import app.unscroll.engine.catalog.CatalogParser
 import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.time.Clock
+import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CoroutineScope
@@ -30,11 +33,11 @@ class AppContainer(val context: Context) {
     /** Work that outlives a screen (sign-in, sync). Failures in one job don't cancel the others. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /**
-     * The only time source. Repositories capture it when they are created, so demo mode (#17) must swap it
-     * through a delegating clock rather than by replacing this value.
-     */
-    val clock: Clock = SystemClock()
+    // Matches assets/config/defaults.json until the loaded config is wired (#30).
+    private val demoClock = DemoClock(SystemClock(), AppConfig().demo.timeScale)
+
+    /** The only time source. It is the real time until demo mode speeds it up. */
+    val clock: Clock = demoClock
 
     val database: UnscrollDatabase by lazy { UnscrollDatabase.create(context) }
 
@@ -59,9 +62,18 @@ class AppContainer(val context: Context) {
     /** The only overlay of the process: create and use it on the main thread. */
     val overlay: OverlayManager by lazy { OverlayManager(context) }
 
+    val demoController: DemoController by lazy {
+        DemoController(demoClock, settingsStore, localRepository, DemoSeeder(localRepository, clock))
+    }
+
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)
     val profileRepository = ProfileRepository(supabase, authRepository)
+
+    /** Continues demo time if demo mode was on when the process ended. */
+    fun restoreDemo() {
+        appScope.launch { demoController.restore() }
+    }
 
     /** Signs in anonymously (once per install) and creates the profile row. Safe to call on every launch. */
     fun startSession() {

@@ -12,6 +12,7 @@ class UnscrollApp : Application() {
         // A grayscale left on by a killed process is undone on the next start, whatever starts it.
         SystemGrayscale.create(this).restore()
         container = AppContainer(this)
+        container.restoreDemo()
         container.startSession()
     }
 }

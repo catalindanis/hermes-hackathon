@@ -11,8 +11,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
-> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19) and the ambient overlay
-> layers (#14: tint, time bar, haptics, system grayscale; the service still shows a fixed test tint until #16) exist.
+> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17) and the
+> ambient overlay layers (#14: tint, time bar, haptics, system grayscale; the service still shows a fixed test tint
+> until #16) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -51,7 +52,7 @@ flowchart LR
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
-| Demo | `DemoClock` (speeds up time, e.g. 1 real s = 1 min) and `DemoSeeder` (7 days of history, a group, feed). Turn it on by tapping the version label in Settings 5 times. | `app/.../demo/` |
+| Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 
 ## Extension points (how to add things)
@@ -70,7 +71,7 @@ flowchart LR
 These are Kotlin signatures in `engine`. Change them only in a dedicated issue.
 
 ```kotlin
-interface Clock { fun now(): Instant; val zone: ZoneId }      // SystemClock, FakeClock (tests)
+interface Clock { fun now(): Instant; val zone: ZoneId }      // SystemClock, DemoClock, FakeClock (tests)
 
 enum class OpenOutcome { DISMISSED, INTENTIONAL, IGNORED }
 data class OpenEvent(val pkg: String, val at: Instant, val outcome: OpenOutcome, val id: Long = 0)
@@ -157,6 +158,10 @@ object DangerZones {
   fun compute(opens: List<OpenEvent>, sessions: List<Session>, config: ZonesConfig, zone: ZoneId): Set<ZoneKey>
 }
 ```
+
+**Demo time.** `AppContainer.clock` is always a `DemoClock`, which is the real time until demo mode starts.
+Android's usage event timestamps are real time, so sensing has to pass them through `DemoClock.toClockTime`
+before they reach the engine or Room (#13).
 
 **Sessions and friction.** A break shorter than `session.gapSeconds` does not end a session and counts
 toward its length. Sessions are recorded per app and never overlap, but the friction timer keeps running across
@@ -273,8 +278,8 @@ evening before.
 `InterventionShow(id, interventionId, variantId, at, dismissed, rating: HELPED|ANNOYING|null)`,
 `BanditArm(interventionId, variantId, alpha, beta)`, `SuggestionDone(id, suggestionId, at)`,
 `QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
-`DataStore` holds the install date, target packages, chosen hobby, demo mode and the user's
-overrides of config values.
+`DataStore` holds the install date, target packages, chosen hobby, demo mode (with its start time and the real
+install date) and the user's overrides of config values.
 
 - Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
   `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis
@@ -470,4 +475,10 @@ not read by the build. Never commit real values.
   Clear all layers, leaving the screen, stopping the monitor while a target app is open, and after
   `adb shell am force-stop app.unscroll` while grayscale is on, followed by opening the app again.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
-  turn on demo mode in Settings.
+  open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
+  the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**
+  right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
+  two demo days.
+- Demo mode manual check: the Demo section appears on the fifth tap; after enabling it offers **Load sample data
+  again** and **Turn off demo mode**, and it is still there after a force stop. Turning it off brings back the
+  old install date and the real clock.
