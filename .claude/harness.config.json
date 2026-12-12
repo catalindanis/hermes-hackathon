@@ -1,0 +1,16 @@
+{
+  "baseBranch": "main",
+  "remote": "origin",
+  "worktreeDir": ".claude/worktrees",
+  "protectedBranches": ["main", "master"],
+  "commands": {
+    "install": "",
+    "format": "",
+    "lint": "",
+    "typecheck": "",
+    "test": "",
+    "build": "",
+    "dev": ""
+  },
+  "checksBeforePR": ["format", "lint", "typecheck", "test", "build"]
+}

@@ -1,0 +1,13 @@
+# Docs index
+
+Every `/deliver-task` run reads this index to decide which docs matter for a task. Keep it accurate.
+
+| Doc | What it holds | Read it when |
+|---|---|---|
+| [vision.md](vision.md) | Problem, users, demo script, MVP scope, non-goals | Always, for scope questions |
+| [architecture.md](architecture.md) | Components, data model, API contracts, layout, env vars | Any code change |
+| [conventions.md](conventions.md) | Git/PR rules, code style, testing, patterns | Any code change |
+| [decisions/](decisions/) | ADRs: why we chose X over Y | Touching an area with a decision |
+| [workflow.md](workflow.md) | How the team uses the agent harness (human guide) | Onboarding |
+
+Last docs sync: _none yet_

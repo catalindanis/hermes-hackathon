@@ -1,0 +1,48 @@
+name: Task
+description: A unit of work to deliver with /deliver-task
+labels: ["feature"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this matters and where it fits (link the docs section).
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One sentence.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable, testable outcomes.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical notes
+      description: Relevant files, patterns, APIs, constraints (hints, not a full design).
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+  - type: input
+    id: dependencies
+    attributes:
+      label: Dependencies
+      placeholder: "Depends on #12 / none"
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options: ["S (< 30 min)", "M (< 90 min)", "L (split it!)"]
+    validations:
+      required: true
