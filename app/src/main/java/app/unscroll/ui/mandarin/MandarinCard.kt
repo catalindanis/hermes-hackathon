@@ -21,15 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
 import app.unscroll.engine.mandarin.MandarinState
-import app.unscroll.ui.components.CLEMI_RIPE_STAGE
 import app.unscroll.ui.components.Clemi
 import app.unscroll.ui.components.ClemiMood
 import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.UnscrollCard
+import app.unscroll.ui.components.clemiArtStage
 import app.unscroll.ui.theme.UnscrollColors
 
 private const val GROW_MS = 900
@@ -42,12 +44,14 @@ private const val START_SCALE = 0.75f
 @Composable
 fun MandarinCard(
     mandarin: MandarinState,
+    stages: Int,
     onHarvest: () -> Unit,
     onOpenPlus: () -> Unit,
     onShown: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val growth = remember { Animatable(1f) }
+    // Starts small when it is about to grow, so the full size doesn't flash for a frame first.
+    val growth = remember { Animatable(if (mandarin.grew && ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
     val shown by rememberUpdatedState(onShown)
     LaunchedEffect(mandarin.stage, mandarin.grew) {
         if (mandarin.grew && ValueAnimator.areAnimatorsEnabled()) {
@@ -60,22 +64,26 @@ fun MandarinCard(
     }
 
     val number = mandarin.stage + 1
-    val count = CLEMI_RIPE_STAGE + 1
     val next = nextStep(mandarin)
+    val description = stringResource(R.string.mandarin_description, number, stages, next)
     UnscrollCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Read as one description, so TalkBack doesn't say the stage twice.
+        Row(
+            Modifier.clearAndSetSemantics { contentDescription = description },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Clemi(
                 ClemiMood.SMILE,
                 Modifier.scale(START_SCALE + (1f - START_SCALE) * growth.value),
                 size = 96.dp,
-                description = stringResource(R.string.mandarin_description, number, count, next),
-                stage = mandarin.stage,
+                stage = clemiArtStage(mandarin.stage, stages),
                 leafGrowth = growth.value
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionLabel(stringResource(R.string.mandarin_title))
                 Text(
-                    stringResource(R.string.mandarin_stage, number, count),
+                    stringResource(R.string.mandarin_stage, number, stages),
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Text(next, style = MaterialTheme.typography.bodyMedium, color = UnscrollColors.Body)

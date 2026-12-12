@@ -83,6 +83,8 @@ data class TodayUiState(
     val trend: TrendDirection? = null,
     /** Null until loaded. */
     val mandarin: MandarinState? = null,
+    /** How many stages the mandarin has. */
+    val mandarinStages: Int = 1,
     /** The mode [mandarin] was worked out in. */
     val demoMode: Boolean = false,
     val loadFailed: Boolean = false
@@ -178,6 +180,7 @@ class TodayViewModel(
                 storedMaxStage = settings.mandarinMaxStage,
                 c = config.mandarin
             ),
+            mandarinStages = config.mandarin.stageGoodDays.size,
             demoMode = settings.demoMode
         )
     }

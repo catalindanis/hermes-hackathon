@@ -22,6 +22,13 @@ class ClemiLookTest {
     }
 
     @Test
+    fun anotherNumberOfStagesStillEndsRipe() {
+        assertEquals(listOf(0, 1, 2, 3, 4), (0..4).map { clemiArtStage(it, 5) })
+        assertEquals(listOf(0, 2, 4), (0..2).map { clemiArtStage(it, 3) })
+        assertEquals(listOf(0, 0, 1, 2, 3, 4), (0..5).map { clemiArtStage(it, 6) })
+    }
+
+    @Test
     fun itGrowsAndCheersUpStageByStage() {
         val looks = (0..CLEMI_RIPE_STAGE).map(::clemiLook)
 

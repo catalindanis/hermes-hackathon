@@ -24,6 +24,13 @@ internal data class ClemiLook(
     val cheeks: Boolean
 )
 
+/**
+ * The drawing for [stage] of [stages]. The config sets how many stages there are, and the art has five, so the
+ * first and the last stage always look unripe and ripe.
+ */
+fun clemiArtStage(stage: Int, stages: Int): Int =
+    if (stage >= stages - 1) CLEMI_RIPE_STAGE else stage * CLEMI_RIPE_STAGE / (stages - 1)
+
 internal fun clemiLook(stage: Int): ClemiLook {
     val grown = stage.coerceIn(0, CLEMI_RIPE_STAGE)
     val ripeness = grown.toFloat() / CLEMI_RIPE_STAGE
