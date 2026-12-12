@@ -32,6 +32,7 @@ class AppContainer(val context: Context) {
     /** Work that outlives a screen (sign-in, sync). Failures in one job don't cancel the others. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // Matches assets/config/defaults.json until the loaded config is wired (#30).
     private val demoClock = DemoClock(SystemClock(), AppConfig().demo.timeScale)
 
     /** The only time source. It is the real time until demo mode speeds it up. */

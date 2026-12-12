@@ -3,6 +3,7 @@ package app.unscroll.demo
 import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.model.DailySummary
 import app.unscroll.data.local.model.SuggestionDone
+import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.model.DayUsages
 import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
@@ -15,16 +16,17 @@ import java.time.LocalTime
 /**
  * Writes a believable week: the seven full days before today. The data is fixed, so every demo looks the same.
  * Evenings are heaviest, with the longest sessions after 18:00 on today's and tomorrow's weekday, so the
- * evening is a danger zone while the demo runs.
+ * evening is a danger zone on the day of seeding and the next one. A demo day is short, so reseed right before
+ * presenting.
  */
 class DemoSeeder(private val repository: LocalRepository, private val clock: Clock) {
     /** The install date that puts the plan in week 3 on [today]. */
     fun installDate(today: LocalDate): LocalDate = today.minusWeeks(DEMO_PLAN_WEEK - 1L)
 
-    /** Adds the history; it doesn't delete what is there. Does nothing without a target app. */
+    /** Adds the history; it doesn't delete what is there. Without a target app it uses the default ones. */
     suspend fun seed(today: LocalDate, targetPackages: Set<String>) {
-        val apps = targetPackages.sorted()
-        if (apps.isEmpty()) return
+        // Matches assets/config/defaults.json until the loaded config is wired (#30).
+        val apps = targetPackages.ifEmpty { AppConfig().targets.defaultPackages.toSet() }.sorted()
         val main = apps.first()
         val other = apps.getOrElse(1) { main }
 

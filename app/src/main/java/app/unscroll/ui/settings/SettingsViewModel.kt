@@ -25,7 +25,8 @@ data class SettingsUiState(
 class SettingsViewModel(
     settings: Flow<Settings>,
     private val enableDemo: suspend () -> Unit,
-    private val disableDemo: suspend () -> Unit
+    private val disableDemo: suspend () -> Unit,
+    private val logFailure: (Exception) -> Unit = {}
 ) : ViewModel() {
     private data class Local(val versionTaps: Int = 0, val busy: Boolean = false, val failed: Boolean = false)
 
@@ -60,6 +61,7 @@ class SettingsViewModel(
                 throw e
             } catch (e: Exception) {
                 // Storage errors come as different types; the screen only asks to try again.
+                logFailure(e)
                 true
             }
             local.update { it.copy(busy = false, failed = failed) }

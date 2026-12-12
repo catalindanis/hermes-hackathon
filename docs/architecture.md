@@ -450,7 +450,9 @@ not read by the build. Never commit real values.
   `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
-  the phone and sets the plan to week 3.
+  the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**
+  right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
+  two demo days.
 - Demo mode manual check: the Demo section appears on the fifth tap; after enabling it offers **Load sample data
   again** and **Turn off demo mode**, and it is still there after a force stop. Turning it off brings back the
   old install date and the real clock.

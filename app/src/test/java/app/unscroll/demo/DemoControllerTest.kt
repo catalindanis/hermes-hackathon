@@ -129,6 +129,15 @@ class DemoControllerTest {
     }
 
     @Test
+    fun seedsTheDefaultAppsWhenNoneArePicked() = runTest {
+        settings.setTargetPackages(emptySet())
+
+        controller.enable()
+
+        assertEquals(config.targets.defaultPackages.toSet(), sessions().map { it.pkg }.toSet())
+    }
+
+    @Test
     fun enablingDeletesTheRealHistory() = runTest {
         recordRealOpen()
 
