@@ -5,7 +5,7 @@ Instructions for Claude Code in this repo. A 4-person team is building a hackath
 
 ## Project
 
-**Unscroll** is an Android-first digital-wellbeing app that never blocks anything. Friction grows gently over an
+**Clemio** is an Android-first digital-wellbeing app that never blocks anything. Friction grows gently over an
 8-week plan: a breath pause, a colour fade toward grayscale, a time bar and vibration, and wind-down and stopping-point
 cards. Small friend groups (≤6, set in config) share goals from templates and see a bot feed with no chat.
 - **Stack:** Kotlin + Jetpack Compose (`:app`), pure-Kotlin logic module (`:engine`, no Android imports),

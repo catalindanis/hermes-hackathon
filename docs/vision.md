@@ -1,6 +1,6 @@
 # Vision
 
-**Unscroll** (working name) is an Android app that helps young people use social media on purpose,
+**Clemio** is an Android app that helps young people use social media on purpose,
 gradually and without blocking anything. Friction grows slowly over an 8-week plan, elapsed time is
 something you see and feel, and a small group of friends shares goals without chat and without
 shame.
