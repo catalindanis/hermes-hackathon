@@ -1,6 +1,7 @@
 package app.unscroll.engine.catalog
 
 import app.unscroll.engine.interventions.InterventionId
+import app.unscroll.engine.model.OpenOutcome
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -52,6 +53,15 @@ class CatalogParserTest {
     }
 
     @Test
+    fun aQuestCanCountOpenOutcomes() {
+        val letItGo = quests.quests.single { it.id == "let_it_go" }
+
+        assertEquals(OpenOutcome.DISMISSED, letItGo.openOutcome)
+        assertEquals(emptyList(), letItGo.suggestionIds)
+        assertTrue(quests.quests.filter { it.id != "let_it_go" }.all { it.openOutcome == null })
+    }
+
+    @Test
     fun theSocialCategoryHoldsTheDefaultTargets() {
         val social = categories.packages("social")
 
@@ -85,6 +95,8 @@ class CatalogParserTest {
         val prompt = """{ "id": "a", "intervention": "OPEN_PAUSE", "textKey": "k" }"""
         val unknownKind = """{ "id": "a", "intervention": "NOPE", "textKey": "k" }"""
         val quest = """{ "id": "q", "titleKey": "k", "suggestionIds": [], "weeklyTarget": 1 }"""
+        val noKind = """{ "id": "q", "titleKey": "k", "weeklyTarget": 1 }"""
+        val unknownOutcome = """{ "id": "q", "titleKey": "k", "openOutcome": "NOPE", "weeklyTarget": 1 }"""
         val noTarget = """{ "id": "q", "titleKey": "k", "suggestionIds": ["a"], "weeklyTarget": 0 }"""
 
         listOf<() -> Any>(
@@ -95,6 +107,8 @@ class CatalogParserTest {
             { CatalogParser.suggestions("""{ "suggestions": [{ "id": "a" }] }""") },
             { CatalogParser.quests("""{ "quests": [$quest] }""") },
             { CatalogParser.quests("""{ "quests": [$noTarget] }""") },
+            { CatalogParser.quests("""{ "quests": [$noKind] }""") },
+            { CatalogParser.quests("""{ "quests": [$unknownOutcome] }""") },
             { CatalogParser.categories("""{ "categories": [{ "id": "social", "packages": [] }] }""") }
         ).forEach { parse -> assertFailsWith<IllegalArgumentException> { parse() } }
     }

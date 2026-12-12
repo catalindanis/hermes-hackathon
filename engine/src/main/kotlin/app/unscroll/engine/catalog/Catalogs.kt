@@ -1,6 +1,7 @@
 package app.unscroll.engine.catalog
 
 import app.unscroll.engine.interventions.InterventionId
+import app.unscroll.engine.model.OpenOutcome
 import kotlinx.serialization.Serializable
 
 /** One wording variant of an intervention. [id] is the bandit's variant id, [textKey] a string resource. */
@@ -35,11 +36,20 @@ data class SuggestionCatalog(val suggestions: List<Suggestion>) {
     }
 }
 
-/** A weekly goal reached by doing any of [suggestionIds] [weeklyTarget] times. */
+/**
+ * A weekly goal reached [weeklyTarget] times. Each time is one of [suggestionIds] done, or one open that ended
+ * with [openOutcome] (for example [OpenOutcome.DISMISSED]: "close the app when you don't need it").
+ */
 @Serializable
-data class Quest(val id: String, val titleKey: String, val suggestionIds: List<String>, val weeklyTarget: Int) {
+data class Quest(
+    val id: String,
+    val titleKey: String,
+    val suggestionIds: List<String> = emptyList(),
+    val weeklyTarget: Int,
+    val openOutcome: OpenOutcome? = null
+) {
     init {
-        require(suggestionIds.isNotEmpty()) { "Quest $id has no suggestions" }
+        require(suggestionIds.isNotEmpty() || openOutcome != null) { "Quest $id has no suggestions or openOutcome" }
         require(weeklyTarget >= 1) { "Quest $id needs a weeklyTarget of at least 1" }
     }
 }

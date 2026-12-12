@@ -20,6 +20,7 @@ data class AppConfig(
     val goals: GoalsConfig = GoalsConfig(),
     val recap: RecapConfig = RecapConfig(),
     val insights: InsightsConfig = InsightsConfig(),
+    val progress: ProgressConfig = ProgressConfig(),
     val demo: DemoConfig = DemoConfig()
 )
 
@@ -76,5 +77,11 @@ data class InsightsConfig(
     val minDaysPerWeek: Int = 3,
     val minImprovementMinutes: Int = 5
 )
+
+/**
+ * Forgiving progress. A day needs [minHistoryDays] days of data in the week before it to be judged a good day,
+ * and the weekly trend needs [minDaysPerWeek] days of data in each week.
+ */
+data class ProgressConfig(val minHistoryDays: Int = 3, val minDaysPerWeek: Int = 3)
 
 data class DemoConfig(val timeScale: Int = 60)

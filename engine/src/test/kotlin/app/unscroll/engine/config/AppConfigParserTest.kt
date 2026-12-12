@@ -57,6 +57,7 @@ class AppConfigParserTest {
               "insights.maxCount": 27, "insights.minSessionsPerHour": 28, "insights.minOpens": 29,
               "insights.minDaysPerWeek": 30, "insights.minImprovementMinutes": 31,
               "insights.minExtraOpens": 32, "insights.minExtraMinutes": 33,
+              "progress.minHistoryDays": 34, "progress.minDaysPerWeek": 35,
               "demo.timeScale": 26
             }
             """
@@ -87,6 +88,7 @@ class AppConfigParserTest {
                 minExtraOpens = 32,
                 minExtraMinutes = 33
             ),
+            progress = ProgressConfig(minHistoryDays = 34, minDaysPerWeek = 35),
             demo = DemoConfig(26)
         )
         assertEquals(expected, config)

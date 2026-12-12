@@ -79,4 +79,5 @@
     <string name="quest_stay_hydrated">Water breaks</string>
     <string name="quest_reach_out">Say hi to a friend</string>
     <string name="quest_time_for_you">Time for you</string>
+    <string name="quest_let_it_go">Close the app when you don\'t need it</string>
 </resources>

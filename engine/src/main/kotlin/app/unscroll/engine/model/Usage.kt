@@ -16,6 +16,12 @@ data class Session(val pkg: String, val start: Instant, val end: Instant?, val i
 data class DayUsage(
     val date: LocalDate,
     val appMinutes: Map<String, Int>,
-    /** Periods with the screen interactive or any app in the foreground. */
+    /**
+     * Periods with the screen interactive or any app in the foreground. It holds every period that overlaps
+     * the day, including one that started the evening before; clipping them to the day is optional.
+     */
     val activeIntervals: List<Pair<Instant, Instant>>
 )
+
+/** Minutes of the day spent in [packages] together. */
+fun DayUsage.minutesIn(packages: Set<String>): Int = appMinutes.filterKeys { it in packages }.values.sum()

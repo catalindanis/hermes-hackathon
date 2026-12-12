@@ -99,6 +99,10 @@ object ConfigOverrides {
                 minImprovementMinutes =
                 int("insights.minImprovementMinutes", base.insights.minImprovementMinutes, min = 0)
             ),
+            progress = base.progress.copy(
+                minHistoryDays = int("progress.minHistoryDays", base.progress.minHistoryDays, min = 1),
+                minDaysPerWeek = int("progress.minDaysPerWeek", base.progress.minDaysPerWeek, min = 1)
+            ),
             demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1))
         )
     }

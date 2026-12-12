@@ -9,7 +9,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9), the
 > sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
-> repository (#5), and the variant selector and content catalogs (#10) exist.
+> repository (#5), the variant selector and content catalogs (#10), and the goal metrics, forgiving progress and
+> quest rules (#12) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -115,8 +116,27 @@ object CatalogParser { fun prompts(json); fun suggestions(json); fun quests(json
 
 data class DayUsage(val date: LocalDate, val appMinutes: Map<String, Int>,
                     val activeIntervals: List<Pair<Instant, Instant>>)  // screen interactive / any foreground
+fun DayUsage.minutesIn(packages: Set<String>): Int
 interface GoalMetric { val type: String; fun isMet(day: DayUsage, history: List<DayUsage>, params: JsonObject): Boolean }
-object GoalMetricRegistry { fun get(type: String): GoalMetric }
+class GoalMetricRegistry(metrics: List<GoalMetric>) {          // bad params or an unknown category throw IllegalArgumentException
+  fun get(type: String): GoalMetric                            // unknown type: IllegalArgumentException naming the known ones
+  companion object { fun create(categories: CategoryCatalog, clock: Clock): GoalMetricRegistry }
+}
+
+class ForgivingProgress(config: ProgressConfig, clock: Clock) {  // today is never judged; no streaks
+  fun goodDaysThisMonth(days: List<DayUsage>, targetPackages: Set<String>): Int    // pass from a week before the 1st
+  fun weeklyTrend(days: List<DayUsage>, targetPackages: Set<String>): WeeklyTrend? // null: too few days
+  fun weeklyGain(days: List<DayUsage>, targetPackages: Set<String>, weekStart: LocalDate): Int? // for submit_weekly_gain
+}
+data class WeeklyTrend(val direction: TrendDirection /* LESS, SAME, MORE */, val halfHours: Int)
+object WeeklyGain { fun halfHours(thisWeekMinutes: Int, lastWeekMinutes: Int): Int }  // rounding only
+
+data class SuggestionDone(val suggestionId: String, val at: Instant, val id: Long = 0)
+data class QuestStatus(val questId: String, val weekStart: LocalDate, val count: Int, val target: Int) { val completed: Boolean }
+class QuestRules(clock: Clock) {
+  fun weekStart(): LocalDate                                   // Monday, clock zone
+  fun progress(quests: List<Quest>, done: List<SuggestionDone>, opens: List<OpenEvent>): List<QuestStatus>
+}
 
 data class Insight(val ruleId: String, val strength: Double, val args: Map<String, Int>)  // strength 0..1, no text
 data class WeekData(val days: List<DayUsage>, val previousDays: List<DayUsage>,   // already cut to the target apps
@@ -148,7 +168,21 @@ rebuild `recent` from `InterventionShow`.
 **Catalogs** (`assets/catalog/`, wording only through string keys):
 `prompts.json` `{id, intervention, textKey}` (the `id` is the bandit's variant id; soft landing texts take the
 suggestion as `%1$s`) · `suggestions.json` `{id, titleKey, nextKey}` · `quests.json`
-`{id, titleKey, suggestionIds, weeklyTarget}` · `categories.json` `{id, packages}`.
+`{id, titleKey, suggestionIds?, openOutcome?, weeklyTarget}` (at least one of the two) · `categories.json`
+`{id, packages}`.
+
+**Quests** count steps in the current week (Monday to Sunday, local time): each suggestion in `suggestionIds`
+marked done, and each open that ended with `openOutcome` (`let_it_go` counts `DISMISSED`, "I don't need this
+now"). The count stops at `weeklyTarget`, and every week starts again at 0.
+
+**Forgiving progress.** A good day has no time in the target apps, or less than the average of the seven days
+before it (at least `progress.minHistoryDays` of them with data). "Good days this month" counts them from the 1st
+to yesterday; a day in between that isn't good doesn't reset anything. The weekly trend compares the seven
+full days before today with the seven before those (daily average of the days with data × 7, at least
+`progress.minDaysPerWeek` days each) and reports the difference rounded to half-hours (`SAME` when it rounds to
+0). `WeeklyGain.halfHours` rounds the minutes gained the same way (nearest half-hour, a quarter-hour rounds up)
+and gives 0 for a week with more time. Submit `ForgivingProgress.weeklyGain`, which uses the same scaled weeks,
+so the group sum agrees with each person's own trend.
 
 **Weekly insights.** This week is the seven full days before today, last week the seven before those. The
 rules are the hour with the longest sessions, the weekday with the most opens, and less time per day than
@@ -174,7 +208,12 @@ week 8 the multiplier stays at 1.0 and the plan says "step one done". The final 
 | `app_max_minutes` | `{ "package": "com.instagram.android", "maxMinutes": 60 }` | minutes for that app ≤ max |
 | `category_max_minutes` | `{ "category": "social", "maxMinutes": 180 }` | the category's total ≤ max (categories in `catalog/categories.json`) |
 | `curfew` | `{ "from": "23:00", "to": "05:00" }` | no active interval overlaps the window |
-| `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 |
+| `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 (days with data; none = not met) |
+
+A curfew that crosses midnight is checked inside the calendar day, in the clock's zone: 00:00 to `to` and `from`
+to 24:00. So a day is final right after its midnight, and the early hours of a night count for the next day.
+`DayUsage.activeIntervals` must hold every interval that overlaps the day, including one that started the
+evening before.
 
 ## Sensing findings (spike #3)
 - **Latency:** opens are detected after 0.14 to 0.6 s and exits after 0.72 to 0.75 s on a Galaxy S24+
@@ -315,6 +354,7 @@ renders text from the string templates in `FeedRenderers`.
   "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
   "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
   "insights.minDaysPerWeek": 3, "insights.minImprovementMinutes": 5,
+  "progress.minHistoryDays": 3, "progress.minDaysPerWeek": 3,
   "demo.timeScale": 60
 }
 ```
