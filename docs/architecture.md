@@ -509,8 +509,10 @@ class FeedRepository {
   add an entry and a string.
 - **Ids.** One notification per Encourage row; reactions share one per feed event, which a new reaction updates
   without sounding again. No notification without `POST_NOTIFICATIONS`.
-- **Reconnects.** The source ends when the channel leaves `SUBSCRIBED` and fails when it can't join;
-  `FriendsListener` then waits `friends.reconnectDelaySeconds` (30) and listens again. Without a Supabase config it
+- **Reconnects.** Once joined, supabase-kt reconnects the socket and rejoins the channel by itself after a network
+  loss. The source fails when sign-in fails or the first join takes longer than `friends.joinTimeoutSeconds` (20, a
+  join the server refuses never ends otherwise); `FriendsListener` then waits `friends.reconnectDelaySeconds` (30)
+  and listens again. Without a Supabase config it
   returns at once. Failures are caught and only their type is logged. Changes that happen while the phone is
   offline are not replayed (they show in the feed).
 

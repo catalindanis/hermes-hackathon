@@ -85,6 +85,7 @@
     <string name="friends_title_group">%1$s</string>
     <string name="friends_title_group_emoji">%1$s %2$s</string>
     <string name="friends_title_unknown_group">Your group</string>
+    <string name="friends_public_text">A message from your group</string>
     <string name="friends_encouraged">A friend sent you: %1$s</string>
     <string name="friends_encouraged_generic">A friend sent you encouragement.</string>
     <string name="friends_reacted">A friend reacted %1$s to your update.</string>
