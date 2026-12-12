@@ -7,13 +7,13 @@
     "master"
   ],
   "commands": {
-    "install": "",
-    "format": "",
-    "lint": "",
-    "typecheck": "",
-    "test": "",
-    "build": "",
-    "dev": ""
+    "install": "node scripts/gradle.mjs --version",
+    "format": "node scripts/gradle.mjs spotlessApply",
+    "lint": "node scripts/gradle.mjs spotlessCheck lintDebug",
+    "typecheck": "node scripts/gradle.mjs :engine:compileKotlin :app:compileDebugKotlin",
+    "test": "node scripts/gradle.mjs :engine:test :app:testDebugUnitTest",
+    "build": "node scripts/gradle.mjs assembleDebug",
+    "dev": "node scripts/gradle.mjs installDebug"
   },
   "checksBeforePR": [
     "format",
