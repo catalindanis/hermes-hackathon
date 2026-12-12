@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -69,16 +71,19 @@ fun UnscrollNavHost(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    // The quest-done celebration is a full-screen moment, so the tab bar steps aside while it shows.
+    var questCelebrating by remember { mutableStateOf(false) }
     val onTab = TopLevelDestination.entries.any { it.route == currentRoute }
+    val showBar = onTab && !(currentRoute == Routes.QUESTS && questCelebrating)
     Scaffold(
         containerColor = UnscrollColors.Cream,
-        bottomBar = { if (onTab) BottomBar(currentRoute, onSelect = navController::openTab) }
+        bottomBar = { if (showBar) BottomBar(currentRoute, onSelect = navController::openTab) }
     ) { padding ->
         // A tab scrolls under the floating bar (each tab leaves room at its end); other screens stop above the
         // system navigation bar.
         val content = Modifier.padding(
             top = padding.calculateTopPadding(),
-            bottom = if (onTab) 0.dp else padding.calculateBottomPadding()
+            bottom = if (showBar) 0.dp else padding.calculateBottomPadding()
         )
         NavHost(navController, startDestination = Routes.TODAY, modifier = content) {
             composable(Routes.TODAY) {
@@ -100,6 +105,11 @@ fun UnscrollNavHost(
                 LifecycleResumeEffect(viewModel) {
                     viewModel.refresh()
                     onPauseOrDispose {}
+                }
+                val celebrating = uiState.celebration != null
+                DisposableEffect(celebrating) {
+                    questCelebrating = celebrating
+                    onDispose { questCelebrating = false }
                 }
                 QuestsScreen(
                     uiState,
