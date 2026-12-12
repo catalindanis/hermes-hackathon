@@ -18,6 +18,8 @@ import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
 import app.unscroll.UnscrollApp
+import app.unscroll.engine.interventions.InterventionDecision
+import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -67,7 +69,7 @@ class UsageMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        overlay = OverlayManager(this)
+        overlay = container.overlay
         screenOn = runCatching { getSystemService(PowerManager::class.java).isInteractive }.getOrDefault(true)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -101,7 +103,7 @@ class UsageMonitorService : Service() {
         runCatching { unregisterReceiver(screenReceiver) }
         // The app scope outlives the service, so the open session is still saved.
         container.appScope.launch { guarded("Close on stop failed") { monitor.onScreenOff() } }
-        runCatching { overlay.hide() }
+        runCatching { overlay.clear() }
         super.onDestroy()
     }
 
@@ -133,6 +135,8 @@ class UsageMonitorService : Service() {
         screenOn = false
         pollJob?.cancel()
         scope.launch { guarded("Screen off failed") { monitor.onScreenOff() } }
+        // Receivers run on the main thread, like every overlay call. Restores the display colours too.
+        runCatching { overlay.clear() }
         debugLog("screen off: polling paused")
     }
 
@@ -176,14 +180,14 @@ class UsageMonitorService : Service() {
         monitor.tick()
     }
 
-    /** Debug builds only: the spike's tint shows that detection works until #14/#16 render real interventions. */
+    /** Debug builds only: the spike's tint shows that detection works until #16 renders the policy's decisions. */
     private fun showTestTint() {
         scope.launch {
             monitor.events.collect { event ->
                 guarded("Test tint failed") {
                     when (event) {
-                        is SensingEvent.Opened -> withContext(Dispatchers.Main) { overlay.show() }
-                        is SensingEvent.Closed -> withContext(Dispatchers.Main) { overlay.hide() }
+                        is SensingEvent.Opened -> withContext(Dispatchers.Main) { overlay.render(SPIKE_DECISIONS) }
+                        is SensingEvent.Closed -> withContext(Dispatchers.Main) { overlay.clear() }
                         is SensingEvent.Tick -> Unit
                     }
                 }
@@ -210,6 +214,10 @@ class UsageMonitorService : Service() {
         private const val TAG = "UsageMonitor"
         private const val CHANNEL_ID = "usage_monitor"
         private const val NOTIFICATION_ID = 1
+
+        /** The spike's fixed test tint, shown on entering a target app until #16 renders the policy's decisions. */
+        private val SPIKE_DECISIONS =
+            listOf(InterventionDecision(InterventionId.TINT_FADE, "muted", mapOf("alpha" to 0.35)))
 
         /** Release builds log only the exception type: a message could hold a package name. */
         private fun logError(what: String, e: Throwable) {
