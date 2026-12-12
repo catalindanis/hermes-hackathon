@@ -26,7 +26,10 @@
 
 ### Stack-specific (Kotlin / Android / Supabase)
 - **Language:** Kotlin 2.x, JDK 17. The base package is `app.unscroll` (app) and `app.unscroll.engine`
-  (engine). Formatting is ktlint through Spotless. Run `format` before committing.
+  (engine). Formatting is ktlint (`android_studio` style, 120 columns, see `.editorconfig`) through
+  Spotless. Run `format` before committing.
+- **Versions:** every library, plugin and SDK version goes in `gradle/libs.versions.toml`. Build
+  scripts only use catalog entries.
 - **Module rule:** `engine` has **no Android imports**. Anything that is logic (math, rules,
   selection, evaluation) goes in `engine` with unit tests. `app` only adapts Android APIs and
   renders.
