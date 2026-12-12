@@ -32,7 +32,9 @@ class CurfewMetric(private val clock: Clock) : GoalMetric {
         val dayStart = day.date.atStartOfDay(zone).toInstant()
         val dayEnd = day.date.plusDays(1).atStartOfDay(zone).toInstant()
 
-        return if (from < to) listOf(at(from) to at(to)) else listOf(dayStart to at(to), at(from) to dayEnd)
+        val windows = if (from < to) listOf(at(from) to at(to)) else listOf(dayStart to at(to), at(from) to dayEnd)
+        // "to": "00:00" leaves an empty morning window, which must not catch a night that started the day before.
+        return windows.filter { (start, end) -> start < end }
     }
 
     companion object {

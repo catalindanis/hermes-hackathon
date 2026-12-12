@@ -126,9 +126,10 @@ class GoalMetricRegistry(metrics: List<GoalMetric>) {          // bad params or 
 class ForgivingProgress(config: ProgressConfig, clock: Clock) {  // today is never judged; no streaks
   fun goodDaysThisMonth(days: List<DayUsage>, targetPackages: Set<String>): Int    // pass from a week before the 1st
   fun weeklyTrend(days: List<DayUsage>, targetPackages: Set<String>): WeeklyTrend? // null: too few days
+  fun weeklyGain(days: List<DayUsage>, targetPackages: Set<String>, weekStart: LocalDate): Int? // for submit_weekly_gain
 }
 data class WeeklyTrend(val direction: TrendDirection /* LESS, SAME, MORE */, val halfHours: Int)
-object WeeklyGain { fun halfHours(thisWeekMinutes: Int, lastWeekMinutes: Int): Int }  // for submit_weekly_gain
+object WeeklyGain { fun halfHours(thisWeekMinutes: Int, lastWeekMinutes: Int): Int }  // rounding only
 
 data class SuggestionDone(val suggestionId: String, val at: Instant, val id: Long = 0)
 data class QuestStatus(val questId: String, val weekStart: LocalDate, val count: Int, val target: Int) { val completed: Boolean }
@@ -180,7 +181,8 @@ to yesterday; a day in between that isn't good doesn't reset anything. The weekl
 full days before today with the seven before those (daily average of the days with data × 7, at least
 `progress.minDaysPerWeek` days each) and reports the difference rounded to half-hours (`SAME` when it rounds to
 0). `WeeklyGain.halfHours` rounds the minutes gained the same way (nearest half-hour, a quarter-hour rounds up)
-and gives 0 for a week with more time.
+and gives 0 for a week with more time. Submit `ForgivingProgress.weeklyGain`, which uses the same scaled weeks,
+so the group sum agrees with each person's own trend.
 
 **Weekly insights.** This week is the seven full days before today, last week the seven before those. The
 rules are the hour with the longest sessions, the weekday with the most opens, and less time per day than
@@ -210,6 +212,8 @@ week 8 the multiplier stays at 1.0 and the plan says "step one done". The final 
 
 A curfew that crosses midnight is checked inside the calendar day, in the clock's zone: 00:00 to `to` and `from`
 to 24:00. So a day is final right after its midnight, and the early hours of a night count for the next day.
+`DayUsage.activeIntervals` must hold every interval that overlaps the day, including one that started the
+evening before.
 
 ## Sensing findings (spike #3)
 - **Latency:** opens are detected after 0.14 to 0.6 s and exits after 0.72 to 0.75 s on a Galaxy S24+

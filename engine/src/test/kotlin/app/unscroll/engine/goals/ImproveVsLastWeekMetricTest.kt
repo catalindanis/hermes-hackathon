@@ -1,5 +1,6 @@
 package app.unscroll.engine.goals
 
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -33,6 +34,13 @@ class ImproveVsLastWeekMetricTest {
         )
 
         assertTrue(metric.isMet(day(mapOf(INSTAGRAM to 50)), twoDays, goal))
+    }
+
+    @Test
+    fun negativeWeeklyMinutesFail() {
+        val bad = params("""{ "category": "social", "weeklyMinutes": -30 }""")
+
+        assertFailsWith<IllegalArgumentException> { metric.isMet(day(), lastWeek, bad) }
     }
 
     @Test

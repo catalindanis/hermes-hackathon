@@ -6,6 +6,7 @@ import app.unscroll.engine.model.minutesIn
 import app.unscroll.engine.time.Clock
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Time in the target apps this week compared with last week. */
 enum class TrendDirection { LESS, SAME, MORE }
@@ -30,27 +31,29 @@ class ForgivingProgress(private val config: ProgressConfig, private val clock: C
     }
 
     /**
-     * Compares the seven full days before today with the seven before those, using the daily average of the
-     * days with data times seven. Returns null when either week has fewer than `progress.minDaysPerWeek` days.
+     * Compares the seven full days before today with the seven before those. Returns null when either week has
+     * fewer than `progress.minDaysPerWeek` days with data.
      */
     fun weeklyTrend(days: List<DayUsage>, targetPackages: Set<String>): WeeklyTrend? {
-        val today = today()
-        val thisWeek = weekMinutes(days, targetPackages, from = today.minusDays(DAYS_PER_WEEK), until = today)
-        val lastWeek = weekMinutes(
-            days,
-            targetPackages,
-            from = today.minusDays(2 * DAYS_PER_WEEK),
-            until = today.minusDays(DAYS_PER_WEEK)
-        )
-        if (thisWeek == null || lastWeek == null) return null
+        val (thisWeek, lastWeek) = weeks(days, targetPackages, today().minusDays(DAYS_PER_WEEK)) ?: return null
 
-        val halfHours = WeeklyGain.toHalfHours(abs(lastWeek - thisWeek))
+        val halfHours = WeeklyGain.toHalfHours(abs(lastWeek - thisWeek).toDouble())
         val direction = when {
             halfHours == 0 -> TrendDirection.SAME
             thisWeek < lastWeek -> TrendDirection.LESS
             else -> TrendDirection.MORE
         }
         return WeeklyTrend(direction, halfHours)
+    }
+
+    /**
+     * The half-hours gained in the week from [weekStart] compared with the week before, for
+     * `submit_weekly_gain`. It uses the same week minutes as [weeklyTrend], so the shared number agrees with
+     * what the person sees. Returns null when either week has too few days with data.
+     */
+    fun weeklyGain(days: List<DayUsage>, targetPackages: Set<String>, weekStart: LocalDate): Int? {
+        val (thisWeek, lastWeek) = weeks(days, targetPackages, weekStart) ?: return null
+        return WeeklyGain.halfHours(thisWeek, lastWeek)
     }
 
     private fun isGood(date: LocalDate, minutes: Map<LocalDate, Int>): Boolean {
@@ -61,10 +64,18 @@ class ForgivingProgress(private val config: ProgressConfig, private val clock: C
         return before.size >= config.minHistoryDays && dayMinutes < before.average()
     }
 
-    private fun weekMinutes(days: List<DayUsage>, packages: Set<String>, from: LocalDate, until: LocalDate): Double? {
-        val week = days.filter { it.date >= from && it.date < until }.distinctBy { it.date }
+    /** Minutes of the week from [weekStart] and of the week before, or null if either has too few days. */
+    private fun weeks(days: List<DayUsage>, packages: Set<String>, weekStart: LocalDate): Pair<Int, Int>? {
+        val thisWeek = weekMinutes(days, packages, weekStart) ?: return null
+        val lastWeek = weekMinutes(days, packages, weekStart.minusDays(DAYS_PER_WEEK)) ?: return null
+        return thisWeek to lastWeek
+    }
+
+    /** The daily average of the days with data times seven, so a week with a missing day is not a gain. */
+    private fun weekMinutes(days: List<DayUsage>, packages: Set<String>, from: LocalDate): Int? {
+        val week = days.filter { it.date >= from && it.date < from.plusDays(DAYS_PER_WEEK) }.distinctBy { it.date }
         if (week.size < config.minDaysPerWeek) return null
-        return week.map { it.minutesIn(packages) }.average() * DAYS_PER_WEEK
+        return (week.map { it.minutesIn(packages) }.average() * DAYS_PER_WEEK).roundToInt()
     }
 
     private fun today(): LocalDate = clock.now().atZone(clock.zone).toLocalDate()

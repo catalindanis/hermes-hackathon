@@ -15,6 +15,7 @@ class ImproveVsLastWeekMetric(private val categories: CategoryCatalog) : GoalMet
     override fun isMet(day: DayUsage, history: List<DayUsage>, params: JsonObject): Boolean {
         val packages = GoalParams.categoryPackages(params, categories)
         val weeklyMinutes = GoalParams.int(params, "weeklyMinutes")
+        require(weeklyMinutes >= 0) { "Goal param 'weeklyMinutes' must not be negative" }
 
         val weekBefore = history.filter { it.date >= day.date.minusDays(DAYS_PER_WEEK) && it.date < day.date }
         if (weekBefore.isEmpty()) return false

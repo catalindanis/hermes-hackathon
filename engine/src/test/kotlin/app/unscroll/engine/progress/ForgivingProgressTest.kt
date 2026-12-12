@@ -101,6 +101,18 @@ class ForgivingProgressTest {
     }
 
     @Test
+    fun weeklyGainUsesTheSameScaledWeeksAsTheTrend() {
+        val monday = LocalDate.of(2026, 11, 30)
+        val lastWeek = days(monday.minusDays(7), *IntArray(7) { 60 })
+        // Three days at 60: a plain sum would look like a 240-minute gain, the scaled week is the same.
+        val thisWeek = days(monday, 60, 60, 60)
+
+        assertEquals(0, progress.weeklyGain(lastWeek + thisWeek, targets, monday))
+        assertEquals(2, progress.weeklyGain(lastWeek + days(monday, *IntArray(7) { 50 }), targets, monday))
+        assertNull(progress.weeklyGain(days(monday, 60, 60), targets, monday))
+    }
+
+    @Test
     fun noTrendWithTooFewDays() {
         val lastWeek = days(today.minusDays(14), 60, 60)
         val thisWeek = days(today.minusDays(7), *IntArray(7) { 30 })

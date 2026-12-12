@@ -48,6 +48,20 @@ class CurfewMetricTest {
     }
 
     @Test
+    fun aWindowEndingAtMidnightIgnoresTheNightBefore() {
+        val untilMidnight = params("""{ "from": "22:00", "to": "00:00" }""")
+        val fromLastNight = at("23:50", DAY.minusDays(1)) to at("01:00")
+
+        assertTrue(curfew.isMet(day(active = listOf(fromLastNight)), emptyList(), untilMidnight))
+        assertFalse(curfew.isMet(day(active = listOf(at("22:30") to at("22:40"))), emptyList(), untilMidnight))
+    }
+
+    @Test
+    fun anIntervalFromTheNightBeforeCountsInTheMorning() {
+        assertFalse(isMet(at("23:50", DAY.minusDays(1)) to at("01:00")))
+    }
+
+    @Test
     fun touchingTheEdgeIsNotAnOverlap() {
         assertTrue(isMet(at("22:00") to at("23:00"), at("05:00") to at("06:00")))
     }
