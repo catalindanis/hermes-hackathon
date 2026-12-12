@@ -404,7 +404,7 @@ interface PlusRepository {
 
 **Screens and routes** (added to `Routes` by the contract issue): `plus` (plans and prices from config, one button
 **"Start Plus (demo, no payment)"**, the current status, and "Have a gift code?"), `gifts` (unlocked gifts: create a code,
-then share it through the `ACTION_SEND` share sheet with the text and the link `unscroll://gift/{code}`), and
+then share it through the `ACTION_SEND` share sheet with the text and the link `clemio://gift/{code}`, built from `Routes.SCHEME`), and
 `gift/{code}` (redeem, opened from the link through a new intent filter, or with a code typed in). There are no card,
 billing or payment fields anywhere.
 
