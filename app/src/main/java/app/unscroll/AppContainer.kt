@@ -6,9 +6,12 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.unscroll.config.ConfigLoader
+import app.unscroll.config.RemoteConfigCache
 import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.local.db.UnscrollDatabase
+import app.unscroll.data.remote.AppConfigRepository
 import app.unscroll.data.remote.AuthRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
@@ -20,7 +23,6 @@ import app.unscroll.engine.catalog.PromptCatalog
 import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
-import app.unscroll.engine.config.AppConfigParser
 import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.InsightCatalogParser
 import app.unscroll.engine.time.Clock
@@ -34,19 +36,31 @@ import app.unscroll.sensing.AndroidUsageEventSource
 import app.unscroll.sensing.UsageEventSource
 import app.unscroll.sensing.UsageHistoryImporter
 import app.unscroll.sensing.UsageMonitor
+import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** Manual dependency injection: app-wide singletons are created here. */
 class AppContainer(val context: Context) {
     /** Work that outlives a screen (sign-in, sync). Failures in one job don't cancel the others. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // Matches assets/config/defaults.json until the loaded config is wired (#30).
-    private val demoClock = DemoClock(SystemClock(), AppConfig().demo.timeScale)
+    private val configLoader = ConfigLoader(
+        readDefaults = { context.assets.open(CONFIG_ASSET).bufferedReader().use { it.readText() } },
+        cache = RemoteConfigCache(File(context.filesDir, CONFIG_CACHE)),
+        // The type only: a message could hold a URL with the user id.
+        logFailure = { message, e -> Log.w(TAG, "$message: ${e::class.java.simpleName}") }
+    )
+
+    /** Defaults and the cached remote `app_config`, without the person's own values. */
+    val baseConfig: AppConfig by lazy { configLoader.base() }
+
+    private val demoClock = DemoClock(SystemClock(), baseConfig.demo.timeScale)
 
     /** The only time source. It is the real time until demo mode speeds it up. */
     val clock: Clock = demoClock
@@ -57,8 +71,14 @@ class AppContainer(val context: Context) {
      */
     val wallClock: Clock = SystemClock()
 
-    /** `assets/config/defaults.json`; the remote `app_config` overlay comes with #30. */
-    val config: AppConfig by lazy { loadConfig() }
+    /**
+     * [baseConfig] with the person's own values on top, fixed for this process: a new fetch or a changed setting
+     * applies on the next launch. The first read waits for the small settings file.
+     */
+    val config: AppConfig by lazy {
+        val overrides = runBlocking { settingsStore.settings.first() }.configOverrides
+        configLoader.withUserOverrides(baseConfig, overrides)
+    }
 
     val database: UnscrollDatabase by lazy { UnscrollDatabase.create(context) }
 
@@ -69,7 +89,7 @@ class AppContainer(val context: Context) {
             PreferenceDataStoreFactory.create(
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
             ) { context.preferencesDataStoreFile("settings") },
-            defaultTargets = config.targets.defaultPackages.toSet()
+            defaultTargets = baseConfig.targets.defaultPackages.toSet()
         )
     }
 
@@ -121,24 +141,30 @@ class AppContainer(val context: Context) {
     }
 
     val demoController: DemoController by lazy {
-        DemoController(demoClock, settingsStore, localRepository, DemoSeeder(localRepository, clock))
+        val seeder = DemoSeeder(localRepository, clock, config.targets.defaultPackages)
+        DemoController(demoClock, settingsStore, localRepository, seeder)
     }
 
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)
     val profileRepository = ProfileRepository(supabase, authRepository)
+    private val appConfigRepository = AppConfigRepository(supabase, authRepository)
 
     /** Continues demo time if demo mode was on when the process ended. */
     fun restoreDemo() {
         appScope.launch { demoController.restore() }
     }
 
-    /** Signs in anonymously (once per install) and creates the profile row. Safe to call on every launch. */
+    /**
+     * Signs in anonymously (once per install), creates the profile row and caches the remote config for the next
+     * launch. Safe to call on every launch.
+     */
     fun startSession() {
         if (!supabase.isConfigured) {
             Log.i(TAG, "Supabase is not configured: running offline")
             return
         }
+        appScope.launch { configLoader.refresh(appConfigRepository::fetch) }
         appScope.launch {
             profileRepository.ensureProfile().onFailure { error ->
                 // Only the error kind, never the throwable: its cause can hold URLs with the user id.
@@ -151,16 +177,9 @@ class AppContainer(val context: Context) {
         }
     }
 
-    private fun loadConfig(): AppConfig = try {
-        context.assets.open(CONFIG_ASSET).bufferedReader().use { AppConfigParser.parse(it.readText()) }
-    } catch (e: Exception) {
-        // A missing or broken file keeps the Kotlin defaults, which match it.
-        Log.w(TAG, "Could not read $CONFIG_ASSET: ${e::class.java.simpleName}")
-        AppConfig()
-    }
-
     private companion object {
         const val TAG = "AppContainer"
         const val CONFIG_ASSET = "config/defaults.json"
+        const val CONFIG_CACHE = "app_config.json"
     }
 }

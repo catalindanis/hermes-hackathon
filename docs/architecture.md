@@ -11,7 +11,7 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
-> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
+> the Today screen (#24), the remote config overlay (#30), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
 > settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the
 > Debug screen until #16 wires the service) and the ambient overlay layers (#14: tint, time bar, haptics, system
@@ -46,7 +46,7 @@ flowchart LR
 | Component | Responsibility | Location |
 |---|---|---|
 | Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
-| Config | Loads `assets/config/defaults.json`, overlays the Supabase `app_config` table (cached) and exposes a typed `AppConfig` | `app/.../config/` |
+| Config | Loads `assets/config/defaults.json`, overlays the cached Supabase `app_config` table and the user's overrides, and exposes a typed `AppConfig` (see "Configuration & env vars") | `app/.../config/` |
 | Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It feeds `UsageMonitor` (built in `AppContainer`), which records opens and sessions and publishes `events: SharedFlow<SensingEvent>`. `UsageHistoryImporter` backfills what Android still keeps on first run, and `BootReceiver` restarts the service. See "Sensing (#13)" below. | `app/.../sensing/` |
 | Overlay | `OverlayManager.render(decisions)` takes each tick's decisions: a layer is on only while its decision is in the list. `TintLayer` (`muted` warm gray, or `warm` amber; any other variant is muted) and `TimeBarLayer` (slim top bar, glides unless animations are off) share one touch-through `TYPE_APPLICATION_OVERLAY` window. `HAPTIC_PULSE` calls `Haptics.pulse()`. `clear()` removes everything and restores the display colours when you leave the target app, the screen turns off or the service stops. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. The previous values are saved in SharedPreferences before the change and written back by `restore()`, which also runs when the app process starts and when `OverlayManager` is created, so a killed process can't leave the phone gray. | `app/.../overlay/SystemGrayscale.kt` |
@@ -273,7 +273,7 @@ evening before.
 - **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is
   granted. Every poll, callback and start step is caught and logged; release builds log only the exception type.
 - **Debug builds** still show the spike's test tint on `Opened` and hide it on `Closed`, until #14/#16.
-- **Config** comes from `assets/config/defaults.json` (`AppContainer.config`); #30 adds the remote overlay.
+- **Config** comes from `AppContainer.config` (see "Configuration & env vars").
 
 ## Sensing findings (spike #3)
 - **Latency:** opens are detected after 0.14 to 0.6 s and exits after 0.72 to 0.75 s on a Galaxy S24+
@@ -479,6 +479,12 @@ while `daily_results.day` is the phone's local date, so these can differ by a da
 ```
 
 ## Configuration & env vars
+**Config layers (#30).** `defaults.json` < cached `app_config` < the user's overrides (`SettingsStore`).
+`AppContainer.baseConfig` is the first two, `AppContainer.config` all three. Both are built once per process.
+On every launch `AppContainer.startSession()` fetches `app_config` in the background and replaces the cache
+(`filesDir/app_config.json`), so remote changes apply on the next launch. A failed fetch, or no Supabase, keeps
+the cached copy. Screens that edit overrides merge them over `baseConfig`.
+
 They're read at build time and turned into `BuildConfig` fields: the environment variable wins, then
 `local.properties` (git-ignored), else an empty string (the build still succeeds). `.env` files are
 not read by the build. Never commit real values.

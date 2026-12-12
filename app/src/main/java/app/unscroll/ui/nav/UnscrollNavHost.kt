@@ -23,7 +23,6 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.navOptions
 import app.unscroll.AppContainer
 import app.unscroll.BuildConfig
-import app.unscroll.engine.config.AppConfig
 import app.unscroll.ui.groups.GroupDetailScreen
 import app.unscroll.ui.groups.GroupsScreen
 import app.unscroll.ui.groups.GroupsViewModel
@@ -137,8 +136,7 @@ private fun settingsViewModelFactory(container: AppContainer) = viewModelFactory
     initializer {
         SettingsViewModel(
             settings = container.settingsStore,
-            // Matches assets/config/defaults.json until the loaded config is wired (#30).
-            baseConfig = AppConfig(),
+            baseConfig = container.baseConfig,
             enableDemo = { container.appScope.async { container.demoController.enable() }.await() },
             disableDemo = { container.appScope.async { container.demoController.disable() }.await() },
             // Only the error type: a message could hold package names.
