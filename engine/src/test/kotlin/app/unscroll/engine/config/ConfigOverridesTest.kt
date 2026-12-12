@@ -60,6 +60,8 @@ class ConfigOverridesTest {
                     {
                       "fade.maxAlpha": 5,
                       "plan.rampStart": -1,
+                      "zones.topN": -1,
+                      "zones.minPercentile": 1.5,
                       "openPause.seconds": [8, 3],
                       "friction.opensHalfLifeMinutes": 0,
                       "friction.sessionFullMinutes": 0,

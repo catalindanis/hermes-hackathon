@@ -15,6 +15,7 @@ data class AppConfig(
     val windDown: WindDownConfig = WindDownConfig(),
     val bandit: BanditConfig = BanditConfig(),
     val plan: PlanConfig = PlanConfig(),
+    val zones: ZonesConfig = ZonesConfig(),
     val group: GroupConfig = GroupConfig(),
     val goals: GoalsConfig = GoalsConfig(),
     val recap: RecapConfig = RecapConfig(),
@@ -56,6 +57,8 @@ data class WindDownConfig(val leadMinutes: Int = 2)
 data class BanditConfig(val noveltyWindow: Int = 3)
 
 data class PlanConfig(val weeks: Int = 8, val observationDays: Int = 7, val rampStart: Double = 0.2)
+
+data class ZonesConfig(val topN: Int = 5, val minPercentile: Double = 0.75)
 
 data class GroupConfig(val maxMembers: Int = 6)
 

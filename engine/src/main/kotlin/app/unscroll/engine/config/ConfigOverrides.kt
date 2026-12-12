@@ -80,6 +80,10 @@ object ConfigOverrides {
                 observationDays = int("plan.observationDays", base.plan.observationDays, min = 0),
                 rampStart = fraction("plan.rampStart", base.plan.rampStart)
             ),
+            zones = base.zones.copy(
+                topN = int("zones.topN", base.zones.topN, min = 0),
+                minPercentile = fraction("zones.minPercentile", base.zones.minPercentile)
+            ),
             group = base.group.copy(maxMembers = int("group.maxMembers", base.group.maxMembers, min = 1)),
             goals = base.goals.copy(
                 maxActivePerGroup = int("goals.maxActivePerGroup", base.goals.maxActivePerGroup, min = 0)
