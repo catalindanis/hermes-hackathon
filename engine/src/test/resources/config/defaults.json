@@ -16,6 +16,8 @@
   "plan.weeks": 8,
   "plan.observationDays": 7,
   "plan.rampStart": 0.2,
+  "zones.topN": 5,
+  "zones.minPercentile": 0.75,
   "group.maxMembers": 6,
   "goals.maxActivePerGroup": 2,
   "recap.minMembers": 3,
