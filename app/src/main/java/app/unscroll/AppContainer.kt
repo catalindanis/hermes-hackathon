@@ -17,9 +17,11 @@ import app.unscroll.data.remote.FeedRepository
 import app.unscroll.data.remote.FriendsRepository
 import app.unscroll.data.remote.GoalRepository
 import app.unscroll.data.remote.GroupRepository
+import app.unscroll.data.remote.PlusRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RealtimeFriendChangeSource
 import app.unscroll.data.remote.RemoteError
+import app.unscroll.data.remote.SupabasePlusRepository
 import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.demo.DemoController
 import app.unscroll.demo.DemoGroupSeeder
@@ -208,6 +210,9 @@ class AppContainer(val context: Context) {
     val groupRepository = GroupRepository(supabase, authRepository)
     val goalRepository = GoalRepository(supabase, authRepository)
     val feedRepository = FeedRepository(supabase, authRepository)
+
+    /** "Has Plus" (ADR 0006). Real time, not the demo clock: the server's end date is real time. */
+    val plusRepository: PlusRepository = SupabasePlusRepository(supabase, authRepository, wallClock)
 
     /** The demo's server side: the "Night Owls" group and its goal. */
     val demoGroupSeeder: DemoGroupSeeder by lazy {

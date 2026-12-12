@@ -94,6 +94,19 @@ internal data class GroupGoalDto(
     @SerialName("goal_templates") val template: TemplateMetricDto? = null
 )
 
+/** One row of `my_plus()`: until when the person has Plus and how they got it (`demo` or `gift`). */
+@Serializable
+internal data class PlusRowDto(
+    @SerialName("plus_until")
+    @Serializable(with = InstantAsOffsetSerializer::class)
+    val plusUntil: Instant,
+    val source: String
+)
+
+/** A gift code as `create_gift_code` (no `redeemed`) and `my_gift_codes` (with it) return it. */
+@Serializable
+internal data class GiftCodeDto(val code: String, val kind: String, val days: Int, val redeemed: Boolean = false)
+
 /** The payload of a `group_progress` or `goal_completed` feed event: only a goal key and counts are read. */
 @Serializable
 internal data class ProgressEventDto(val payload: JsonObject = NO_JSON)
@@ -160,6 +173,18 @@ internal data class JoinGroupArgs(val code: String)
 
 @Serializable
 internal data class LeaveGroupArgs(@SerialName("group_id") val groupId: String)
+
+/** `demo_subscribe(plan_id)`: `plus` or `organisation`. There is no payment of any kind. */
+@Serializable
+internal data class PlanArgs(@SerialName("plan_id") val planId: String)
+
+/** `create_gift_code(kind)`: `week` or `month`. */
+@Serializable
+internal data class GiftKindArgs(val kind: String)
+
+/** `redeem_gift_code(code)`: the code as typed; the server ignores case and spaces. */
+@Serializable
+internal data class RedeemGiftArgs(val code: String)
 
 @Serializable
 internal data class StartGoalArgs(

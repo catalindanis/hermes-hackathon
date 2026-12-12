@@ -151,6 +151,11 @@ private fun PrivacyCard() {
             style = MaterialTheme.typography.bodySmall,
             color = UnscrollColors.TealText
         )
+        Text(
+            stringResource(R.string.settings_privacy_plus),
+            style = MaterialTheme.typography.bodySmall,
+            color = UnscrollColors.TealText
+        )
     }
 }
 
