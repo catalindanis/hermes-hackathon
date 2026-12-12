@@ -7,15 +7,15 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
 > (#6: theme and navigation with placeholder screens), session tracking, the decayed open count and
 > `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9), the
-> sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
-> `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
+> sensing spike (#3: a first `UsageMonitorService` and a debug-only `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
 > the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
 > settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the
-> Debug screen until #16 wires the service) and the group, goal and feed repositories (#20) exist.
+> Debug screen until #16 wires the service), the ambient overlay layers (#14: tint, time bar, haptics, system
+> grayscale; the service still shows a fixed test tint until #16) and the group, goal and feed repositories (#20) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -48,8 +48,8 @@ flowchart LR
 | Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
 | Config | Loads `assets/config/defaults.json`, overlays the Supabase `app_config` table (cached) and exposes a typed `AppConfig` | `app/.../config/` |
 | Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It feeds `UsageMonitor` (built in `AppContainer`), which records opens and sessions and publishes `events: SharedFlow<SensingEvent>`. `UsageHistoryImporter` backfills what Android still keeps on first run, and `BootReceiver` restarts the service. See "Sensing (#13)" below. | `app/.../sensing/` |
-| Overlay | `OverlayManager` puts the ambient layers in a touch-through `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (alpha grows), `TimeBarLayer` and `Haptics`. It restores everything when you leave the target app. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
-| System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
+| Overlay | `OverlayManager.render(decisions)` takes each tick's decisions: a layer is on only while its decision is in the list. `TintLayer` (`muted` warm gray, or `warm` amber; any other variant is muted) and `TimeBarLayer` (slim top bar, glides unless animations are off) share one touch-through `TYPE_APPLICATION_OVERLAY` window. `HAPTIC_PULSE` calls `Haptics.pulse()`. `clear()` removes everything and restores the display colours when you leave the target app, the screen turns off or the service stops. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
+| System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. The previous values are saved in SharedPreferences before the change and written back by `restore()`, which also runs when the app process starts and when `OverlayManager` is created, so a killed process can't leave the phone gray. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
@@ -291,8 +291,12 @@ evening before.
   `LayoutParams.alpha` is ≤ 0.8. The tint's strength comes from the window alpha, not the colour alpha.
 - **Hidden overlays:** some system screens (Settings, permission dialogs) hide non-system overlays, so the
   tint isn't visible there. That's expected.
-- **Insets:** on Android 11+ a `MATCH_PARENT` overlay doesn't cover the navigation bar. #14 sets
-  `fitInsetsTypes(0)` if the full screen matters.
+- **Insets:** on Android 11+ a `MATCH_PARENT` overlay doesn't cover the navigation bar, so `OverlayManager`
+  sets `fitInsetsTypes(0)` and the short-edges cutout mode.
+- **One window, fixed alpha:** the ambient window stays at alpha 0.8 and each layer sets its own view alpha
+  (the tint's is `alpha / 0.8`), so the tint's visible strength equals the decision's `alpha`, capped at 0.8.
+  Opacities of one app's overlay windows add up, so there is a single `OverlayManager` per process
+  (`AppContainer.overlay`), shared by the service and the Debug screen.
 - **Android 14+:** `startForeground` passes `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`, and the manifest declares
   `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`. A service that isn't exported can only be started from the app, so
   `adb shell am start-foreground-service` fails. Use the Debug screen.
@@ -572,6 +576,13 @@ not read by the build. Never commit real values.
   notification comes back by itself once the phone is unlocked. On an emulator you can grant
   them faster with `adb shell appops set app.unscroll GET_USAGE_STATS allow`, the same for
   `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
+- Overlay layers (#14): in **Unscroll Debug**, under Overlay layers, each tint button raises the tint by 0.2
+  up to 0.8 and then turns it off. The time bar button fills a quarter at a time, and Haptic pulse vibrates
+  once. Check that touches pass through to the screen below. For grayscale, run
+  `adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS` and reopen the screen. The row
+  should then say Granted, and Grayscale on/off turns the display monochrome. The colours come back after
+  Clear all layers, leaving the screen, stopping the monitor while a target app is open, and after
+  `adb shell am force-stop app.unscroll` while grayscale is on, followed by opening the app again.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
   the phone and sets the plan to week 3. One demo day is 24 real minutes, so tap **Load sample data again**

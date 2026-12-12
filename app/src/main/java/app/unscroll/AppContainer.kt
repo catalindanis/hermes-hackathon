@@ -30,6 +30,7 @@ import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
 import app.unscroll.overlay.CardController
+import app.unscroll.overlay.OverlayManager
 import app.unscroll.overlay.cards.RoomCardRecorder
 import app.unscroll.overlay.cards.SuggestionPicker
 import app.unscroll.sensing.AndroidUsageEventSource
@@ -102,6 +103,9 @@ class AppContainer(val context: Context) {
 
     private fun readCatalog(name: String): String =
         context.assets.open("catalog/$name.json").bufferedReader().use { it.readText() }
+
+    /** The only overlay of the process for the ambient layers: create and use it on the main thread. */
+    val overlay: OverlayManager by lazy { OverlayManager(context) }
 
     /** The only randomness source; tests build their own with a fixed seed. */
     val random: Random = Random.Default

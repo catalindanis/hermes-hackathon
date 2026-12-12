@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="overlay_time_bar_height">4dp</dimen>
+    <!-- How long the time bar takes to glide to a new value (skipped when animations are off). -->
+    <integer name="overlay_time_bar_glide_ms">600</integer>
+</resources>
