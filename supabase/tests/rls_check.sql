@@ -1,4 +1,4 @@
--- rls_check.sql: manual RLS check for 0001_init.sql.
+-- rls_check.sql: manual RLS and privilege check for 0001_init.sql + 0002_grants.sql.
 -- Paste the whole file into the Supabase SQL editor and press Run. The result is one table with a
 -- PASS or FAIL per check; every row should say PASS.
 --
@@ -92,7 +92,6 @@ insert into rls_results (check_name, actual, expected) values
   ('B reads group A reactions',           (select count(*) from public.reactions where event_id = 900000001)::text, '0'),
   ('B reads encouragement A to X',        (select count(*) from public.encouragements where to_user = '00000000-0000-4000-a000-00000000000f')::text, '0'),
   ('B reads X profile (no shared group)', (select count(*) from public.profiles where id = '00000000-0000-4000-a000-00000000000f')::text, '0'),
-  ('B reads any weekly_gains',            (select count(*) from public.weekly_gains)::text, '0'),
   -- even in shared group C, B cannot see A's results (a miss stays private)
   ('B reads A results (any group)',       (select count(*) from public.daily_results where user_id = '00000000-0000-4000-a000-00000000000a')::text, '0'),
   -- B can read its own groups, fellow members and the shared config
@@ -104,6 +103,8 @@ insert into rls_results (check_name, actual, expected) values
   ('B reads active templates >= 4',       ((select count(*) from public.goal_templates where active) >= 4)::text, 'true');
 
 insert into rls_results (check_name, actual, expected) values
+  -- weekly_gains has no grant at all (0002_grants.sql): even reading it is a permission error
+  ('B reads any weekly_gains',            pg_temp.try_sql($q$select count(*) from public.weekly_gains$q$), 'denied'),
   ('B writes result for group A goal',    pg_temp.try_sql($q$insert into public.daily_results (goal_id, user_id, day, met) values ('00000000-0000-4000-c000-00000000000a', '00000000-0000-4000-a000-00000000000b', date '2026-12-08', true)$q$), 'denied'),
   ('B writes result as A',                pg_temp.try_sql($q$insert into public.daily_results (goal_id, user_id, day, met) values ('00000000-0000-4000-c000-00000000000c', '00000000-0000-4000-a000-00000000000a', date '2026-12-08', true)$q$), 'denied'),
   ('B writes own result outside window',  pg_temp.try_sql($q$insert into public.daily_results (goal_id, user_id, day, met) values ('00000000-0000-4000-c000-00000000000c', '00000000-0000-4000-a000-00000000000b', date '2026-12-20', true)$q$), 'denied'),

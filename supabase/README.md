@@ -63,6 +63,9 @@ anything errors the editor rolls the whole run back, so nothing is left behind e
 ## What clients can do (v1)
 
 Policies apply to the `authenticated` role, which anonymous users also get. `anon` gets nothing.
+New Supabase projects don't grant table privileges to the API roles, so `0002_grants.sql` grants
+`authenticated` exactly the operations listed below and nothing else. Without a grant a request fails
+with "permission denied" before RLS runs.
 
 | Table | Read | Write from the app |
 |---|---|---|
@@ -71,7 +74,7 @@ Policies apply to the `authenticated` role, which anonymous users also get. `ano
 | `goal_templates` | active templates | none |
 | `groups`, `group_members`, `group_goals`, `feed_events` | members of the group | none: RPCs and triggers write them |
 | `daily_results` | **your own rows only**, so a missed day stays private | insert or update your own rows, for goals of your groups, on days inside the goal's window |
-| `weekly_gains` | nobody (no policy) | none: RPCs write it and return only the group sum |
+| `weekly_gains` | nobody (no grant, no policy) | none: RPCs write it and return only the group sum |
 | `reactions` | members of the event's group | add or remove your own (plain insert, not a merge upsert: there is no UPDATE policy) |
 | `encouragements` | sender and recipient | send as yourself to a member of your group |
 
@@ -82,4 +85,5 @@ Policies apply to the `authenticated` role, which anonymous users also get. `ano
 - **A goal template:** add a row to `seed.sql` (or a new migration) with an existing `metric_type`.
 - **A server tunable:** add a key to `app_config` in `seed.sql` and to `assets/config/defaults.json`.
 - **A schema change:** add `migrations/NNNN_description.sql` with the next number. Every new table
-  needs `enable row level security` and explicit policies.
+  needs `enable row level security`, explicit policies, and a `grant` to `authenticated` for the
+  operations those policies allow (plus `usage` on any serial sequence it inserts into).
