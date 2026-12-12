@@ -40,8 +40,9 @@ import kotlinx.coroutines.launch
  * so the app around them stays usable. A new card of the same kind replaces the old one. Without the overlay
  * permission nothing is shown. Call from the main thread.
  *
- * @param variantPicker picks the soft landing wording after "I don't need this now" (#16 plugs in the bandit).
- * @param onOutcome every rating and dismissal, for the bandit's reward (#16).
+ * @param onOutcome every rating and "I don't need this now", for the bandit's reward.
+ * @param onDismissed a card was dismissed ([CardExit.WENT_HOME] or [CardExit.DISMISSED]), on the main thread. The
+ * intervention coordinator asks the policy what follows (the soft landing).
  */
 class CardController(
     private val context: Context,
@@ -50,8 +51,8 @@ class CardController(
     private val config: AppConfig,
     private val recorder: CardRecorder,
     private val clock: Clock,
-    private val variantPicker: (InterventionId, List<String>) -> String,
-    var onOutcome: (CardOutcome) -> Unit = {}
+    var onOutcome: (CardOutcome) -> Unit = {},
+    var onDismissed: (InterventionId) -> Unit = {}
 ) {
     private class CardWindow(val view: ComposeView, val owner: OverlayLifecycleOwner, val viewModel: CardViewModel)
 
@@ -68,20 +69,23 @@ class CardController(
 
     fun isShowing(id: InterventionId): Boolean = id in windows
 
-    /** Shows the card for [decision]. [pkg] is the target app, needed by the breath pause. Returns false if not shown. */
-    fun show(decision: InterventionDecision, pkg: String? = null): Boolean {
+    /**
+     * Shows the card for [decision]. [openId] is the `OpenEvent` of the open, whose outcome the breath pause sets.
+     * Returns false if not shown.
+     */
+    fun show(decision: InterventionDecision, openId: Long? = null): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper()) { "CardController.show must run on the main thread" }
         if (!Settings.canDrawOverlays(context)) return false
         // A bad catalog or a window error must never crash the service that calls this.
         return try {
-            showCard(decision, pkg)
+            showCard(decision, openId)
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not show the ${decision.id} card", e)
             false
         }
     }
 
-    private fun showCard(decision: InterventionDecision, pkg: String?): Boolean {
+    private fun showCard(decision: InterventionDecision, openId: Long?): Boolean {
         val suggestion = if (decision.id == InterventionId.SOFT_LANDING) suggestions.pick() else null
         val initial = CardMapper.toUiState(decision, prompts, suggestion, config.openPause.minSeconds) ?: return false
         val prompt = promptText(initial) ?: return false
@@ -90,7 +94,7 @@ class CardController(
         lateinit var window: CardWindow
         val viewModel = CardViewModel(
             initial,
-            pkg,
+            openId,
             recorder,
             clock,
             scope,
@@ -143,12 +147,13 @@ class CardController(
 
     fun hideAll() = windows.keys.toList().forEach(::hide)
 
+    /** Hides every card but those in [keep]. */
+    fun hideAllExcept(keep: Set<InterventionId>) = windows.keys.filterNot { it in keep }.forEach(::hide)
+
     private fun onCardExit(id: InterventionId, exit: CardExit) {
         hide(id)
-        if (exit == CardExit.WENT_HOME) {
-            goHome()
-            showSoftLanding()
-        }
+        if (exit == CardExit.WENT_HOME) goHome()
+        if (exit != CardExit.CLOSED) onDismissed(id)
     }
 
     private fun goHome() {
@@ -163,13 +168,6 @@ class CardController(
         } catch (e: SecurityException) {
             Log.w(TAG, "Not allowed to open the home screen", e)
         }
-    }
-
-    private fun showSoftLanding() {
-        val variants = prompts.variantIds(InterventionId.SOFT_LANDING)
-        if (variants.isEmpty()) return
-        val variant = variantPicker(InterventionId.SOFT_LANDING, variants)
-        show(InterventionDecision(InterventionId.SOFT_LANDING, variant, emptyMap()))
     }
 
     private fun promptText(state: CardUiState): String? {

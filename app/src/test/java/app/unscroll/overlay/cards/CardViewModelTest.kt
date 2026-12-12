@@ -34,7 +34,7 @@ class CardViewModelTest {
     )
 
     private fun TestScope.started(state: CardUiState, scope: CoroutineScope = backgroundScope) =
-        CardViewModel(state, PKG, recorder, clock, scope, outcomes::add, exits::add).also {
+        CardViewModel(state, OPEN_ID, recorder, clock, scope, outcomes::add, exits::add).also {
             it.start()
             runCurrent()
         }
@@ -68,7 +68,7 @@ class CardViewModelTest {
         clock.set(now.plusSeconds(2))
         viewModel.dontNeedThis()
         runCurrent()
-        assertEquals(listOf(Open(PKG, now.plusSeconds(2), OpenOutcome.DISMISSED)), recorder.opens)
+        assertEquals(listOf(OPEN_ID to OpenOutcome.DISMISSED), recorder.opens)
         assertEquals(listOf(CardExit.WENT_HOME), exits)
         assertEquals(listOf(CardOutcome(InterventionId.OPEN_PAUSE, "pause_a", helped = true)), outcomes)
         assertTrue(viewModel.uiState.value.finished)
@@ -79,7 +79,7 @@ class CardViewModelTest {
         val viewModel = started(pause)
         viewModel.openAnyway()
         runCurrent()
-        assertEquals(listOf(Open(PKG, now, OpenOutcome.INTENTIONAL)), recorder.opens)
+        assertEquals(listOf(OPEN_ID to OpenOutcome.INTENTIONAL), recorder.opens)
         assertEquals(listOf(CardExit.CLOSED), exits)
         assertTrue(outcomes.isEmpty())
     }
@@ -141,7 +141,7 @@ class CardViewModelTest {
         runCurrent()
         assertEquals(1, recorder.shows.size)
         assertTrue(recorder.suggestions.isEmpty() && recorder.ratings.isEmpty() && recorder.opens.isEmpty())
-        assertEquals(listOf(CardExit.CLOSED), exits)
+        assertEquals(listOf(CardExit.DISMISSED), exits)
     }
 
     @Test
@@ -182,7 +182,7 @@ class CardViewModelTest {
 
     @Test
     fun ratingBeforeStartIsIgnoredAndStartRecordsOnce() = runTest {
-        val viewModel = CardViewModel(landing, PKG, recorder, clock, backgroundScope, outcomes::add, exits::add)
+        val viewModel = CardViewModel(landing, OPEN_ID, recorder, clock, backgroundScope, outcomes::add, exits::add)
         viewModel.rate(InterventionRating.HELPED)
         viewModel.start()
         viewModel.start()
@@ -204,12 +204,10 @@ class CardViewModelTest {
 
     private data class Shown(val id: InterventionId, val variant: String, val at: Instant)
 
-    private data class Open(val pkg: String, val at: Instant, val outcome: OpenOutcome)
-
     private class FakeRecorder : CardRecorder {
         val shows = mutableListOf<Shown>()
         val ratings = mutableListOf<Pair<Long, InterventionRating?>>()
-        val opens = mutableListOf<Open>()
+        val opens = mutableListOf<Pair<Long, OpenOutcome>>()
         val dismissals = mutableListOf<Long>()
         val suggestions = mutableListOf<Pair<String, Instant>>()
 
@@ -226,8 +224,8 @@ class CardViewModelTest {
             dismissals += showId
         }
 
-        override suspend fun openOutcome(pkg: String, at: Instant, outcome: OpenOutcome) {
-            opens += Open(pkg, at, outcome)
+        override suspend fun openOutcome(openId: Long, outcome: OpenOutcome) {
+            opens += openId to outcome
         }
 
         override suspend fun suggestionDone(suggestionId: String, at: Instant) {
@@ -236,7 +234,7 @@ class CardViewModelTest {
     }
 
     private companion object {
-        const val PKG = "com.instagram.android"
+        const val OPEN_ID = 7L
         const val SHOW_ID = 42L
     }
 }

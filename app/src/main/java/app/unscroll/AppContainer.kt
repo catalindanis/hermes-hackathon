@@ -21,6 +21,7 @@ import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.demo.DemoController
 import app.unscroll.demo.DemoSeeder
+import app.unscroll.engine.bandit.VariantSelector
 import app.unscroll.engine.catalog.CatalogParser
 import app.unscroll.engine.catalog.PromptCatalog
 import app.unscroll.engine.catalog.QuestCatalog
@@ -28,10 +29,14 @@ import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.InsightCatalogParser
+import app.unscroll.engine.interventions.InterventionPolicy
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
+import app.unscroll.overlay.AndroidInterventionSurface
+import app.unscroll.overlay.BanditStore
 import app.unscroll.overlay.CardController
+import app.unscroll.overlay.InterventionCoordinator
 import app.unscroll.overlay.OverlayManager
 import app.unscroll.overlay.cards.RoomCardRecorder
 import app.unscroll.overlay.cards.SuggestionPicker
@@ -41,6 +46,7 @@ import app.unscroll.sensing.UsageHistoryImporter
 import app.unscroll.sensing.UsageMonitor
 import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -130,17 +136,50 @@ class AppContainer(val context: Context) {
     /** The only randomness source; tests build their own with a fixed seed. */
     val random: Random = Random.Default
 
-    /** Card interventions in overlay windows. Main thread only. #16 sets `onOutcome` and plugs in the bandit. */
+    private val cardRecorder by lazy { RoomCardRecorder(localRepository) }
+
+    /** Intervention writes (shows, bandit arms). A failed write is logged, never thrown. */
+    private val interventionScope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.IO +
+                CoroutineExceptionHandler { _, e ->
+                    Log.w(TAG, "Intervention write failed: ${e::class.java.simpleName}")
+                }
+        )
+
+    /** Card interventions in overlay windows. Main thread only. [interventionCoordinator] sets its callbacks. */
     val cardController: CardController by lazy {
         CardController(
             context = context,
             prompts = promptCatalog,
             suggestions = SuggestionPicker(suggestionCatalog, random),
             config = config,
-            recorder = RoomCardRecorder(localRepository),
-            clock = clock,
-            variantPicker = { _, variants -> variants.random(random) }
+            recorder = cardRecorder,
+            clock = clock
         )
+    }
+
+    /** The on-device bandit and its Room copy; `UsageMonitorService` restores it before the first pick. */
+    val banditStore: BanditStore by lazy {
+        BanditStore(localRepository, VariantSelector(config.bandit, random), clock)
+    }
+
+    val interventionPolicy: InterventionPolicy by lazy {
+        InterventionPolicy(config, banditStore.selector, promptCatalog)
+    }
+
+    /** Sensing events to policy decisions to overlay windows. Create and use it on the main thread. */
+    val interventionCoordinator: InterventionCoordinator by lazy {
+        InterventionCoordinator(
+            interventionPolicy,
+            AndroidInterventionSurface(overlay, cardController),
+            cardRecorder,
+            clock,
+            interventionScope
+        ).also { coordinator ->
+            cardController.onDismissed = coordinator::onDismissed
+            cardController.onOutcome = { outcome -> interventionScope.launch { banditStore.reward(outcome) } }
+        }
     }
 
     val demoController: DemoController by lazy {

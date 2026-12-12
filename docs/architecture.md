@@ -13,9 +13,10 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
 > the Today screen (#24), the remote config overlay (#30), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
 > production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart), the weekly reflection and
-> settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`, triggered from the
-> Debug screen until #16 wires the service), the ambient overlay layers (#14: tint, time bar, haptics, system
-> grayscale; the service still shows a fixed test tint until #16) and the group, goal and feed repositories (#20) exist.
+> settings screens (#29), the intervention cards (#15: `CardController` and `overlay/cards/`), the ambient overlay
+> layers (#14: tint, time bar, haptics, system grayscale), the group, goal and feed repositories (#20) and the wiring
+> from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`)
+> exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -272,7 +273,6 @@ evening before.
   day after the newest saved one (or from the install date or oldest session, whichever is first), and reloads danger zones and today's opens.
 - **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is
   granted. Every poll, callback and start step is caught and logged; release builds log only the exception type.
-- **Debug builds** still show the spike's test tint on `Opened` and hide it on `Closed`, until #14/#16.
 - **Config** comes from `AppContainer.config` (see "Configuration & env vars").
 
 ## Sensing findings (spike #3)
@@ -311,15 +311,31 @@ evening before.
   `SavedStateRegistryOwner`. `CardViewModel` is a plain class (a service has no `ViewModelStoreOwner`).
 - Writes go through `CardRecorder` (`RoomCardRecorder` → `LocalRepository`): the `InterventionShow` when the card is
   on screen, its rating ("This helped" / "Annoying", tap again to clear), `dismissed` when the card is closed (close,
-  "Not now", the stopping point's OK) or "I don't need this now" is tapped, the pause's `OpenEvent`
-  (`DISMISSED` for "I don't need this now", `INTENTIONAL` for "Open anyway"; leaving without a choice is `IGNORED`,
-  recorded by #16) and `SuggestionDone` when a soft landing is accepted.
-- "I don't need this now" opens the home screen (the overlay permission allows a background start) and then shows a
-  soft landing with a suggestion from `SuggestionPicker` (seeded `Random`) and a wording from `variantPicker`.
+  "Not now", the stopping point's OK) or "I don't need this now" is tapped, the outcome of the pause's open
+  (`show(decision, openId)` updates the `OpenEvent` sensing saved: `DISMISSED` for "I don't need this now",
+  `INTENTIONAL` for "Open anyway"; leaving without a choice keeps `IGNORED`) and `SuggestionDone` when a soft landing
+  is accepted.
+- "I don't need this now" opens the home screen (the overlay permission allows a background start). The soft
+  landing's suggestion comes from `SuggestionPicker` (seeded `Random`).
 - `CardController.onOutcome` reports `(interventionId, variantId, helped)` once per show: the first rating
-  (`HELPED` = helped) or "I don't need this now" (helped), whichever comes first. `show` must run on the main thread
-  and never throws; it returns false when nothing was shown. #16 sets it to `VariantSelector.reward` and passes `VariantSelector.pick` as
-  `variantPicker`.
+  (`HELPED` = helped) or "I don't need this now" (helped), whichever comes first. `onDismissed(id)` reports a card
+  that ended with `CardExit.WENT_HOME` or `DISMISSED` (not "Open anyway" or "I'll do it"). `show` must run on the main
+  thread and never throws; it returns false when nothing was shown.
+
+## Intervention wiring (#16)
+- `UsageMonitorService` restores the bandit (`BanditStore.restore`), subscribes `InterventionCoordinator` to
+  `UsageMonitor.events` on the main thread, and only then calls `monitor.start()`, so a target already in front is seen.
+- `InterventionCoordinator` (`overlay/`) is thin glue: `Opened` → `policy.onOpen` (cards left from before are
+  hidden first; the pause gets the `openId`), `Tick` → `policy.onTick` (the ambient decisions go to
+  `OverlayManager.render` on every tick, cards are shown when they come), `Closed` → ambient cleared and every card
+  but the soft landing hidden. `CardController.onDismissed` → `policy.onDismissed` with the latest context, whose
+  answer (the soft landing) is shown. It renders through `InterventionSurface` (`AndroidInterventionSurface` in the
+  app, a fake in tests).
+- Every shown intervention is an `InterventionShow`: cards record their own; the coordinator records each ambient
+  layer (time bar, tint, grayscale) once per session (`sessionStart`) and each haptic pulse.
+- `BanditStore` keeps `VariantSelector` in Room: `restore` loads the `BanditArm`s (Room's `Double` counts rounded to
+  the engine's `Int`) and rebuilds `recent` from `InterventionShow`, oldest first; each `CardOutcome` calls `reward`
+  and upserts that arm. Writes run in a scope that logs failures and never throws.
 
 ## Data model
 
