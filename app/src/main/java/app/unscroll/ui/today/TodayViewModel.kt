@@ -7,14 +7,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.unscroll.UnscrollApp
+import app.unscroll.data.local.LocalUsageHistory
 import app.unscroll.data.local.Settings
-import app.unscroll.data.local.model.DailySummary
+import app.unscroll.data.local.UsageHistory
+import app.unscroll.data.local.recordedDays
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.model.DayUsage
-import app.unscroll.engine.model.DayUsages
 import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
-import app.unscroll.engine.model.Session
 import app.unscroll.engine.model.minutesIn
 import app.unscroll.engine.plan.PlanSchedule
 import app.unscroll.engine.progress.ForgivingProgress
@@ -56,7 +56,7 @@ data class TodayUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(
-    private val repository: TodayRepository,
+    private val history: UsageHistory,
     settings: Flow<Settings>,
     private val clock: Clock,
     private val config: AppConfig,
@@ -83,11 +83,11 @@ class TodayViewModel(
 
         emitAll(
             combine(
-                repository.sessions(start, end),
-                repository.opens(todayStart, end),
-                repository.dailySummaries(from, today)
+                history.sessions(start, end),
+                history.opens(todayStart, end),
+                history.dailySummaries(from, today)
             ) { sessions, opens, summaries ->
-                stateOf(settings, today, recordedDays(from, today, sessions, summaries), opens)
+                stateOf(settings, today, recordedDays(from, today, sessions, summaries, clock), opens)
             }
         )
     }
@@ -122,27 +122,6 @@ class TodayViewModel(
         )
     }
 
-    /**
-     * Only days with sessions or a saved summary. A day without data would otherwise look like a day with no
-     * time in the apps, which counts as a good day.
-     */
-    private fun recordedDays(
-        from: LocalDate,
-        today: LocalDate,
-        sessions: List<Session>,
-        summaries: List<DailySummary>
-    ): List<DayUsage> {
-        val summaryByDate = summaries.associateBy { it.date }
-        val now = clock.now()
-        return generateSequence(from) { it.plusDays(1) }
-            .takeWhile { it <= today }
-            .mapNotNull { date ->
-                DayUsages.forDate(date, sessions, clock.zone, now).takeIf { it.activeIntervals.isNotEmpty() }
-                    ?: summaryByDate[date]?.let { DayUsage(date, it.appMinutes, emptyList()) }
-            }
-            .toList()
-    }
-
     companion object {
         private const val DAYS_PER_WEEK = 7L
 
@@ -150,7 +129,7 @@ class TodayViewModel(
             initializer {
                 val container = (checkNotNull(this[APPLICATION_KEY]) as UnscrollApp).container
                 TodayViewModel(
-                    repository = LocalTodayRepository(container.localRepository),
+                    history = LocalUsageHistory(container.localRepository),
                     settings = container.settingsStore.settings,
                     clock = container.clock,
                     // Matches assets/config/defaults.json until the loaded config is wired (#30).

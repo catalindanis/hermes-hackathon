@@ -12,8 +12,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
-> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17) and
-> production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart) exist.
+> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17),
+> production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart) and the weekly
+> reflection and settings screens (#29) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -303,7 +304,7 @@ evening before.
 `BanditArm(interventionId, variantId, alpha, beta)`, `SuggestionDone(id, suggestionId, at)`,
 `QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
 `DataStore` holds the install date, target packages, chosen hobby, demo mode (with its start time and the real
-install date) and the user's overrides of config values.
+install date), the user's overrides of config values and the experiment being tried this week.
 
 - Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
   `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis

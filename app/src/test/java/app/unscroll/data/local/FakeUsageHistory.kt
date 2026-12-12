@@ -1,4 +1,4 @@
-package app.unscroll.ui.today
+package app.unscroll.data.local
 
 import app.unscroll.data.local.model.DailySummary
 import app.unscroll.engine.model.OpenEvent
@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /** Gives back only what falls in the asked range, as the database does. */
-class FakeTodayRepository : TodayRepository {
+class FakeUsageHistory : UsageHistory {
     val sessions = MutableStateFlow(emptyList<Session>())
     val opens = MutableStateFlow(emptyList<OpenEvent>())
     val summaries = MutableStateFlow(emptyList<DailySummary>())

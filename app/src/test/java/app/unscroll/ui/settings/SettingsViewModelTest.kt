@@ -1,33 +1,37 @@
 package app.unscroll.ui.settings
 
-import app.unscroll.data.local.Settings
+import app.unscroll.data.local.InMemoryDataStore
+import app.unscroll.data.local.SettingsStore
+import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.config.ConfigOverrides
+import app.unscroll.ui.onboarding.TargetChoice
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
+private const val INSTAGRAM = "com.instagram.android"
+private const val TIKTOK = "com.zhiliaoapp.musically"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
-    private val settings = MutableStateFlow(
-        Settings(
-            installDate = null,
-            targetPackages = emptySet(),
-            hobby = null,
-            demoMode = false,
-            configOverrides = emptyMap()
-        )
-    )
+    private val dataStore = InMemoryDataStore()
+    private val settings = SettingsStore(dataStore, defaultTargets = setOf(INSTAGRAM, TIKTOK))
     private var enables = 0
     private var disables = 0
     private var enable: suspend () -> Unit = { enables++ }
@@ -38,7 +42,96 @@ class SettingsViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = SettingsViewModel(settings, { enable() }, { disables++ })
+    private fun viewModel() = SettingsViewModel(settings, AppConfig(), { enable() }, { disables++ })
+
+    private fun SettingsViewModel.value(timing: Timing) = uiState.value.timings.first { it.timing == timing }
+
+    private suspend fun savedConfig() = ConfigOverrides.merge(AppConfig(), settings.settings.first().configOverrides)
+
+    @Test
+    fun showsTheTargetAppsAndTheDefaultTimings() = runTest {
+        val state = viewModel().uiState.value
+
+        assertEquals(listOf(TargetChoice(INSTAGRAM, true), TargetChoice(TIKTOK, true)), state.targets)
+        assertEquals(listOf(15, 30, 25, 10), state.timings.map { it.minutes })
+    }
+
+    @Test
+    fun savesTheTargetApps() = runTest {
+        settings.setTargetPackages(setOf(INSTAGRAM, TIKTOK, "com.example.feed"))
+        val viewModel = viewModel()
+
+        viewModel.setTargetSelected(TIKTOK, false)
+
+        assertEquals(setOf(INSTAGRAM, "com.example.feed"), settings.settings.first().targetPackages)
+        assertEquals(TargetChoice(TIKTOK, false), viewModel.uiState.value.targets[1])
+    }
+
+    @Test
+    fun savesTimingsAsConfigOverrides() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.changeTiming(Timing.STOPPING_POINT, up = true)
+        viewModel.changeTiming(Timing.HAPTIC_INTERVAL, up = false)
+
+        assertEquals(30, savedConfig().stoppingPoint.minutes)
+        assertEquals(5, savedConfig().haptic.intervalMinutes)
+        assertEquals(30, viewModel.value(Timing.STOPPING_POINT).minutes)
+    }
+
+    @Test
+    fun keepsTheOtherOverrides() = runTest {
+        settings.setConfigOverrides(mapOf("demo.timeScale" to JsonPrimitive(30)))
+
+        viewModel().changeTiming(Timing.FADE_START, up = true)
+
+        assertEquals(30, savedConfig().demo.timeScale)
+        assertEquals(20, savedConfig().fade.startMinutes)
+    }
+
+    @Test
+    fun theFadeStartsBeforeItIsComplete() = runTest {
+        val viewModel = viewModel()
+
+        repeat(5) { viewModel.changeTiming(Timing.FADE_START, up = true) }
+
+        assertEquals(25, viewModel.value(Timing.FADE_START).minutes)
+        assertFalse(viewModel.value(Timing.FADE_START).canIncrease)
+        assertFalse(viewModel.value(Timing.FADE_END).canDecrease)
+        assertTrue(viewModel.value(Timing.FADE_END).canIncrease)
+    }
+
+    @Test
+    fun stopsAtTheLimits() = runTest {
+        val viewModel = viewModel()
+
+        repeat(10) { viewModel.changeTiming(Timing.HAPTIC_INTERVAL, up = false) }
+
+        assertEquals(5, viewModel.value(Timing.HAPTIC_INTERVAL).minutes)
+        assertFalse(viewModel.value(Timing.HAPTIC_INTERVAL).canDecrease)
+    }
+
+    @Test
+    fun aValueOutsideTheLimitsStepsBackIntoThem() = runTest {
+        settings.setConfigOverrides(mapOf("stoppingPoint.minutes" to JsonPrimitive(120)))
+        val viewModel = viewModel()
+        assertFalse(viewModel.value(Timing.STOPPING_POINT).canIncrease)
+
+        viewModel.changeTiming(Timing.STOPPING_POINT, up = false)
+
+        assertEquals(90, savedConfig().stoppingPoint.minutes)
+    }
+
+    @Test
+    fun saysWhenAChangeWasNotSaved() = runTest {
+        val viewModel = viewModel()
+        dataStore.failWrites = true
+
+        viewModel.changeTiming(Timing.STOPPING_POINT, up = true)
+
+        assertTrue(viewModel.uiState.value.saveFailed)
+        assertNull(settings.settings.first().configOverrides["stoppingPoint.minutes"])
+    }
 
     @Test
     fun theDemoSectionAppearsAfterFiveTaps() = runTest {
@@ -55,7 +148,7 @@ class SettingsViewModelTest {
     fun theDemoSectionStaysWhileDemoModeIsOn() = runTest {
         val viewModel = viewModel()
 
-        settings.value = settings.value.copy(demoMode = true)
+        settings.startDemo(Instant.EPOCH, LocalDate.of(2026, 3, 18))
 
         assertTrue(viewModel.uiState.value.showDemo)
         assertTrue(viewModel.uiState.value.demoMode)
