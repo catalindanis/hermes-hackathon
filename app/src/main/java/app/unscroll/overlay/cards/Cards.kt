@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,9 +19,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -67,6 +70,10 @@ data class CardActions(
 private val MinTouch = 48.dp
 private val BigBlob = 320.dp
 private val SmallBlob = 250.dp
+private val MinBlob = 120.dp
+
+/** About what the pause card needs under the breath at the default to large text sizes. */
+private val BelowBreath = 440.dp
 private const val BREATH_HALF_CYCLE_MS = 4_000
 private const val BREATH_MIN_SCALE = 0.9f
 private const val BREATH_MAX_SCALE = 1.04f
@@ -86,13 +93,15 @@ fun InterventionCard(state: CardUiState, prompt: String, reduceMotion: Boolean, 
 /** The breath before a feed app opens: two slow blobs, the question, and two equal answers. */
 @Composable
 fun PauseCard(state: CardUiState, prompt: String, reduceMotion: Boolean, actions: CardActions) {
-    Box(Modifier.fillMaxSize().background(UnscrollColors.Cream).dotTexture()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(UnscrollColors.Cream).dotTexture()) {
+        // On a short screen or with large text the breath gives up its room first, so both answers stay in view.
+        val breathSize = (maxHeight - BelowBreath).coerceIn(MinBlob, BigBlob)
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Breath(reduceMotion)
+            Breath(reduceMotion, breathSize)
             Text(
                 prompt,
                 style = MaterialTheme.typography.headlineMedium,
@@ -211,7 +220,8 @@ private fun BottomSheet(
         shadowElevation = 12.dp
     ) {
         Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+            Modifier.verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -316,7 +326,7 @@ private fun RatingTile(
 
 /** Two amber blobs that grow and shrink slowly to pace a breath. Static when the person turned animations off. */
 @Composable
-private fun Breath(reduceMotion: Boolean) {
+private fun Breath(reduceMotion: Boolean, size: Dp) {
     val description = stringResource(R.string.card_pause_breath_description)
     val scale = if (reduceMotion) {
         1f
@@ -333,10 +343,11 @@ private fun Breath(reduceMotion: Boolean) {
         )
         animated
     }
-    Box(Modifier.size(BigBlob).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Blob(BigBlob, UnscrollColors.AmberPale, scale)
-        Blob(SmallBlob, UnscrollColors.Amber, scale)
-        Mugur(MugurMood.CALM, size = 96.dp)
+    val shrink = size / BigBlob
+    Box(Modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Blob(size, UnscrollColors.AmberPale, scale)
+        Blob(SmallBlob * shrink, UnscrollColors.Amber, scale)
+        Mugur(MugurMood.CALM, size = 96.dp * shrink)
     }
 }
 

@@ -98,7 +98,7 @@ fun PrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !busy,
-        modifier = modifier.fillMaxWidth().height(height),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -130,7 +130,7 @@ fun SecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.heightIn(min = height),
         shape = CircleShape,
         border = BorderStroke(2.dp, if (onDark) UnscrollColors.InkLine else UnscrollColors.Outline),
         colors = ButtonDefaults.outlinedButtonColors(
