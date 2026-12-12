@@ -101,7 +101,7 @@ create table public.encouragements (
   group_id     uuid not null references public.groups (id) on delete cascade,
   from_user    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   to_user      uuid not null references auth.users (id) on delete cascade,
-  template_key text not null,
+  template_key text not null check (template_key ~ '^[a-z0-9_]{1,40}$'), -- a string key, never free text
   created_at   timestamptz not null default now(),
   check (from_user <> to_user)
 );
@@ -189,8 +189,8 @@ create policy group_goals_select_member on public.group_goals
   for select to authenticated
   using (public.is_member(group_id));
 
--- daily_results: only your own rows, and only for goals of your groups.
--- Not readable by other members, so a missed day stays private; progress is shown via feed events.
+-- daily_results: only your own rows, only for goals of your groups and only for days inside the
+-- goal's window (start_date .. start_date + duration_days - 1). Not readable by other members, so a missed day stays private; progress is shown via feed events.
 create policy daily_results_select_own on public.daily_results
   for select to authenticated
   using (user_id = (select auth.uid()));
@@ -200,7 +200,9 @@ create policy daily_results_insert_own on public.daily_results
     user_id = (select auth.uid())
     and exists (
       select 1 from public.group_goals g
-      where g.id = daily_results.goal_id and public.is_member(g.group_id)
+      where g.id = daily_results.goal_id
+        and public.is_member(g.group_id)
+        and daily_results.day between g.start_date and g.start_date + g.duration_days - 1
     )
   );
 create policy daily_results_update_own on public.daily_results
@@ -210,7 +212,9 @@ create policy daily_results_update_own on public.daily_results
     user_id = (select auth.uid())
     and exists (
       select 1 from public.group_goals g
-      where g.id = daily_results.goal_id and public.is_member(g.group_id)
+      where g.id = daily_results.goal_id
+        and public.is_member(g.group_id)
+        and daily_results.day between g.start_date and g.start_date + g.duration_days - 1
     )
   );
 

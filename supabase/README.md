@@ -31,6 +31,7 @@ Either way works. Run the migrations in number order, then the seed.
 ```sh
 # from the repo root
 supabase login
+supabase init                    # only if supabase/config.toml doesn't exist yet; keeps migrations/
 supabase link --project-ref <your-project-ref>
 supabase db push                 # applies supabase/migrations/*
 ```
@@ -54,9 +55,10 @@ Realtime subscribers, so each phone only receives rows from its own groups.
 
 ## 5. Check RLS
 
-Paste [`tests/rls_check.sql`](tests/rls_check.sql) into the SQL editor and run it. It creates two
-users and two groups inside a transaction, acts as the second user, and lists each check with
-`PASS` or `FAIL`. Then it rolls back, so nothing is left behind. Every row should say `PASS`.
+Paste all of [`tests/rls_check.sql`](tests/rls_check.sql) into the SQL editor and run it. It creates
+three test users and three groups, acts as one of the users, and shows one row per check with `PASS`
+or `FAIL`. Every row should say `PASS`. It deletes its test data before the final result, and if
+anything errors the editor rolls the whole run back, so nothing is left behind either way.
 
 ## What clients can do (v1)
 
@@ -68,9 +70,9 @@ Policies apply to the `authenticated` role, which anonymous users also get. `ano
 | `app_config` | everyone signed in | none |
 | `goal_templates` | active templates | none |
 | `groups`, `group_members`, `group_goals`, `feed_events` | members of the group | none: RPCs and triggers write them |
-| `daily_results` | **your own rows only**, so a missed day stays private | insert or update your own rows, for goals of your groups |
+| `daily_results` | **your own rows only**, so a missed day stays private | insert or update your own rows, for goals of your groups, on days inside the goal's window |
 | `weekly_gains` | nobody (no policy) | none: RPCs write it and return only the group sum |
-| `reactions` | members of the event's group | add or remove your own |
+| `reactions` | members of the event's group | add or remove your own (plain insert, not a merge upsert: there is no UPDATE policy) |
 | `encouragements` | sender and recipient | send as yourself to a member of your group |
 
 `is_member(group_id)` is a `security definer` helper the policies use to check membership.
