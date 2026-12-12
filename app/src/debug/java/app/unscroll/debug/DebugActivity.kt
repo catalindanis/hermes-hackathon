@@ -42,8 +42,8 @@ import app.unscroll.sensing.Permissions
 import app.unscroll.sensing.UsageMonitorService
 
 /**
- * Debug-only screen: grant permissions, start or stop the monitor (#3), and trigger each ambient overlay layer by hand
- * with made-up decisions (#14).
+ * Debug-only screen: grant permissions, start or stop the monitor (#3), show each card (#15), and trigger each ambient
+ * overlay layer by hand with made-up decisions (#14).
  */
 class DebugActivity : ComponentActivity() {
     private data class PermissionState(
@@ -99,6 +99,11 @@ class DebugActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(stringResource(R.string.debug_stop_service)) }
                         Text(stringResource(R.string.debug_hint), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.debug_cards_title), style = MaterialTheme.typography.titleMedium)
+                        CardButton(R.string.debug_card_pause) { showCard(InterventionId.OPEN_PAUSE) }
+                        CardButton(R.string.debug_card_wind_down) { showCard(InterventionId.WIND_DOWN) }
+                        CardButton(R.string.debug_card_stopping_point) { showCard(InterventionId.STOPPING_POINT) }
+                        CardButton(R.string.debug_card_soft_landing) { showCard(InterventionId.SOFT_LANDING) }
                         LayerControls()
                     }
                 }
@@ -206,6 +211,14 @@ class DebugActivity : ComponentActivity() {
         }
     }
 
+    /** Shows a card with the first wording of its catalog, as a policy decision (#11) would. */
+    private fun showCard(id: InterventionId) {
+        val container = (application as UnscrollApp).container
+        val variant = container.promptCatalog.variantIds(id).firstOrNull() ?: return
+        val target = container.config.targets.defaultPackages.firstOrNull()
+        container.cardController.show(InterventionDecision(id, variant, emptyMap()), target)
+    }
+
     private fun refresh() {
         state = PermissionState(
             usage = Permissions.hasUsageAccess(this),
@@ -214,6 +227,11 @@ class DebugActivity : ComponentActivity() {
             grayscale = overlay.canUseGrayscale
         )
     }
+}
+
+@Composable
+private fun CardButton(label: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
 }
 
 @Composable

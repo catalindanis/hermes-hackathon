@@ -11,6 +11,11 @@
     <string name="debug_start_service">Start monitor</string>
     <string name="debug_stop_service">Stop monitor</string>
     <string name="debug_hint">Open Instagram or TikTok: a soft tint appears. Watch logcat tag UsageMonitor for latency.</string>
+    <string name="debug_cards_title">Cards (#15)</string>
+    <string name="debug_card_pause">Show breath pause</string>
+    <string name="debug_card_wind_down">Show wind-down chip</string>
+    <string name="debug_card_stopping_point">Show stopping point</string>
+    <string name="debug_card_soft_landing">Show soft landing</string>
     <string name="debug_layers_title">Overlay layers</string>
     <string name="debug_grayscale">True grayscale (adb grant)</string>
     <string name="debug_grayscale_adb">adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS</string>
