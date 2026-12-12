@@ -1,6 +1,6 @@
 # 0006. Plus entitlements and gift codes on the server, with no real payment
 
-- Status: accepted
+- Status: accepted; the gift-code parts are superseded by 0007
 - Date: 2026-12-12
 - Issue/PR: plan PR (docs/mandarin-plus-plan)
 

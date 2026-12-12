@@ -13,9 +13,9 @@ cards. Small friend groups (≤6, set in config) share goals from templates and 
 - **Privacy:** raw usage stays on the device. Only `met` booleans and rounded group sums reach the server.
 - **Extensibility:** tunables live in `assets/config/defaults.json` (overridden remotely by `app_config`). Goal templates
   are DB rows. Metrics, interventions, insights and feed renderers go through registries.
-- **Grow, harvest, gift (extension):** Clemi the mandarin (mascot, formerly Mugur) grows with good days and never
-  shrinks; a demo-only Plus screen; gift codes that give a friend Plus. No real payment, nothing locked behind
-  Plus until the team decides (ADR 0006).
+- **Free period, Plus, referrals (ADR 0007):** 4 weeks free from install, then everything stops without Plus (demo
+  button only, no real payment) or bonus weeks; a friend who reaches a ripe mandarin earns the inviter 1 free week.
+  Clemi the mandarin (mascot) is only visual, ripens at week 4 and never shrinks. Access is one engine rule.
 - **Demo:** live on an Android phone (emulator fallback), with demo mode (faster `Clock`, seeded history). See the vision.
 - Gradle always runs through `node scripts/gradle.mjs <tasks>` (cross-platform). Inject `Clock` and `Random`, never call `now()`.
 
