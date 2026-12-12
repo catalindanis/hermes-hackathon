@@ -9,5 +9,6 @@ class UnscrollApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.startSession()
     }
 }

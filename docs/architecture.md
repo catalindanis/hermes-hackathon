@@ -6,9 +6,10 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 
 > **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
 > (#6: theme and navigation with placeholder screens), session tracking, the decayed open count and
-> `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9) and the
+> `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9), the
 > sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
-> `DebugActivity`) exist.
+> `DebugActivity`), the Supabase schema (#4), and the Supabase client with anonymous sign-in and the profile
+> repository (#5) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -44,7 +45,7 @@ flowchart LR
 | Overlay | `OverlayManager` puts layers in a `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (touch-through, alpha grows), `TimeBarLayer`, plus the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`) and `Haptics`. It restores everything when you leave the target app. | `app/.../overlay/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
-| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime | `app/.../data/remote/` |
+| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen | `app/.../ui/` |
 | Demo | `DemoClock` (speeds up time, e.g. 1 real s = 1 min) and `DemoSeeder` (7 days of history, a group, feed). Turn it on by tapping the version label in Settings 5 times. | `app/.../demo/` |
@@ -326,7 +327,8 @@ not read by the build. Never commit real values.
   AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
 - Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01; minSdk 26, compileSdk and
-  targetSdk 35.
+  targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine): 3.0.3 and later are built with Kotlin 2.1, so
+  bump Kotlin first if you upgrade it.
 - Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
   `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test
   `:engine:test :app:testDebugUnitTest`, build `assembleDebug`, dev `installDebug`.
