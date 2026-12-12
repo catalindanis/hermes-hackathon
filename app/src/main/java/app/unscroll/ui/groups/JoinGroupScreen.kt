@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
+import app.unscroll.data.remote.RemoteError
 
 @Composable
 fun JoinGroupScreen(
@@ -105,7 +106,10 @@ internal fun EntryForm(
     ) {
         ScreenTitle(title)
         if (uiState.profileFailed) {
-            uiState.error?.let { ErrorMessage(it, onRetry = onRetry) }
+            uiState.error?.let { error ->
+                // A build without a server stays without one: nothing to retry.
+                ErrorMessage(error, onRetry = onRetry.takeIf { error.kind != RemoteError.Kind.OFFLINE })
+            }
             return@Column
         }
         fields()
