@@ -56,7 +56,7 @@ flowchart LR
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `unscroll://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
+| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 
@@ -542,6 +542,13 @@ class FeedRepository {
 `ui/groups/` reads and writes through `GroupsData`, a small interface over the group, goal and profile repositories
 (tests use a fake).
 
+- **Screens.** The Group tab shows `GroupStartScreen` (join with a code, or start a group with a name and icon) until
+  the person is in a group, then `GroupHomeScreen` for the newest group, with a switcher when there are several. The
+  home shows the shared goals, members, "Hide my name today" and the feed. `GroupGoalScreen` (`group/{id}/goal`) picks
+  a template, its length (1 or 2 weeks) and the good days needed, passed to `start_goal`.
+- **Feed.** `ui/feed/FeedViewModel` loads the feed, follows Realtime and sends reactions and Encourage (the fixed
+  `keep_going` key, once per member). `FeedRenderers` turns each event type into a string template; a hidden or
+  departed actor is "Someone in the group", and an unknown type is skipped.
 - **Name.** The first create or join asks for the person's name and emoji, saved together in
   `profiles.display_name` ("🦊 Ana"), and only when there is no name yet.
 - **Invite.** The group screen shares `unscroll://join/{code}` and the code itself. A link only fills in the code:
