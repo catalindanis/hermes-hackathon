@@ -15,8 +15,9 @@ fun interface FriendsNotifier {
 
 /**
  * Keeps listening for friend notices while the foreground service runs (ADR 0003: no FCM) and shows each one.
- * When the connection fails (offline, signed out, no network, a join that timed out) or ends, it waits [reconnectDelay] and listens
- * again. Without a Supabase config it returns at once. It never throws, except to be cancelled.
+ * When the connection fails (offline, signed out, no network, a join that timed out) or ends, it waits
+ * [reconnectDelay] and listens again. Without a Supabase config it returns at once. It never throws, except to be
+ * cancelled.
  */
 class FriendsListener(
     private val isConfigured: () -> Boolean,
