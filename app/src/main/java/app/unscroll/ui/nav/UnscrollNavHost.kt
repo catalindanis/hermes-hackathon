@@ -51,8 +51,12 @@ fun UnscrollNavHost(
     ) { padding ->
         NavHost(navController, startDestination = Routes.TODAY, modifier = Modifier.padding(padding)) {
             composable(Routes.TODAY) {
-                val viewModel: TodayViewModel = viewModel()
+                val viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory)
                 val uiState by viewModel.uiState.collectAsState()
+                LifecycleResumeEffect(viewModel) {
+                    viewModel.refresh()
+                    onPauseOrDispose {}
+                }
                 TodayScreen(uiState)
             }
             composable(Routes.QUESTS) {

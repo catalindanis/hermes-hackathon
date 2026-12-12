@@ -11,8 +11,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`), onboarding (#23), the intervention policy (#11) and the quests and suggestions screen (#25)
-> exist.
+> `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25)
+> and the Today screen (#24) exist.
 > Everything else here is the planned design.
 
 ## Overview
