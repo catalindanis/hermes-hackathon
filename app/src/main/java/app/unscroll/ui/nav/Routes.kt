@@ -8,10 +8,19 @@ object Routes {
     const val SETTINGS = "settings"
     const val REFLECTION = "reflection"
 
+    /** The Plus plans screen. */
+    const val PLUS = "plus"
+
+    /** The gifts the person has unlocked. */
+    const val GIFTS = "gifts"
+
     const val ARG_ID = "id"
     const val ARG_CODE = "code"
     const val GROUP = "group/{$ARG_ID}"
     const val JOIN = "join/{$ARG_CODE}"
+
+    /** Redeeming a gift code, typed in or from a gift link. */
+    const val GIFT = "gift/{$ARG_CODE}"
 
     /** Joining by code or creating a group; [JOIN] is the same screen with the code from a link. */
     const val GROUP_START = "groups/start"
@@ -24,6 +33,9 @@ object Routes {
 
     /** Matched by the join intent filter in AndroidManifest.xml. */
     const val JOIN_DEEP_LINK = "$SCHEME://$JOIN"
+
+    /** Matched by the gift intent filter in AndroidManifest.xml. */
+    const val GIFT_DEEP_LINK = "$SCHEME://$GIFT"
 
     /** Opened by friend notifications through an explicit intent, so it needs no intent filter. */
     const val GROUP_DEEP_LINK = "$SCHEME://$GROUP"
@@ -38,4 +50,9 @@ object Routes {
 
     /** The invite link people share. */
     fun joinLink(code: String) = "$SCHEME://${join(code)}"
+
+    fun gift(code: String) = "gift/$code"
+
+    /** The gift link people share. */
+    fun giftLink(code: String) = "$SCHEME://${gift(code)}"
 }
