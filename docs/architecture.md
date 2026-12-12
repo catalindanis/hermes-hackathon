@@ -18,8 +18,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
 > `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card) and the Plus contract (#77:
-> `0005_plus_gifts.sql`, `PlusRepository` and its fake) exist.
-> Everything else here is the planned design, including the free period, the access gate, Plus and referrals
+> `0005_plus_gifts.sql`, `PlusRepository` and its fake) and the access rule with `AccessGate` and the phone's
+> Plus and referral cache (#98, not used by anything yet) exist.
+> Everything else here is the planned design, including the paywall, Plus and referrals
 > (ADR 0007): see "Free period, Plus and referrals (planned)". The gift codes of 0005 are being replaced.
 
 ## Overview
@@ -61,7 +62,7 @@ flowchart LR
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 | Mandarin | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; ripe is also what qualifies an invited friend. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. Only visual: no harvest. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
-| Access, Plus and referrals (planned) | `Access` (engine) decides whether the app may work: the 28 free days, bonus days or Plus. `AccessGate` (app) reads it from the cached Plus end date and bonus days. `PlusRepository` (#77, moving to referrals over `0006_referrals.sql`), the paywall, the Plus screen and the invite screen. No real payment. | `engine/.../access/`, `app/.../access/`, `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/invite/` |
+| Access, Plus and referrals (partly planned) | `Access` (engine) decides whether the app may work: the 28 free days, bonus days or Plus. `AccessGate` (app) reads it from the cached Plus end date and bonus days. `PlusRepository` (#77, moving to referrals over `0006_referrals.sql`), the paywall, the Plus screen and the invite screen. No real payment. | `engine/.../access/`, `app/.../access/`, `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/invite/` |
 
 **Brand.** The product is Clemio; the `applicationId`, packages and `unscroll.db` keep the working name, so installs
 and data carry over. Deep links use the `clemio://` scheme (`Routes.SCHEME`, matched by the intent filter in
@@ -80,7 +81,7 @@ notification icon (`ic_notification`) and the welcome logo (`ic_logo_horizontal`
 | A feed message type | Add a `feed_events.type` value (trigger or RPC) and a renderer entry in `ui/feed/FeedRenderers.kt` (template string) |
 | An insight rule | Implement `InsightRule` in `engine/insights/` and register it |
 | A mandarin stage | Change the arrays `mandarin.stageGoodDays` / `mandarin.stageMinWeek` (same length) and draw the stage in `Clemi` |
-| Something that runs for the person (planned) | Check `AccessGate` before doing the work: a screen goes behind the paywall in `AppRoot`, a service/worker/receiver returns early (ADR 0007) |
+| Something that runs for the person | Check `AccessGate` before doing the work: a screen goes behind the paywall in `AppRoot`, a service/worker/receiver returns early (ADR 0007) |
 | Co-focus rooms (future) | A new `presence` table plus a Realtime channel, and a new intervention "a friend is also taking a break" |
 
 ## Engine contracts (shared by tracks A, B, C, D)
@@ -379,10 +380,10 @@ object MandarinGrowth { fun state(goodDays: Int, planWeek: Int, storedMaxStage: 
 - **It never shrinks:** `SettingsStore.mandarinMaxStage` keeps the highest stage shown (demo mode has its own value,
   reset by every demo start and restored by `stopDemo`).
 - The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N", and an
-  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
-  removed.
+  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftRules`, `GiftConfig` and `gift.*` are
+  removed. `GiftKind` goes in #100.
 
-**Access rule** (`engine/access/`, pure):
+**Access rule** (built in #98; `engine/access/`, pure):
 ```kotlin
 enum class AccessReason { FREE, BONUS, PLUS, LOCKED }
 data class AccessState(val allowed: Boolean, val reason: AccessReason, val freeDaysLeft: Int)  // days incl. bonus
@@ -393,6 +394,7 @@ object Access {
 data class AccessConfig(val freeDays: Int = 28)          // access.freeDays
 data class ReferralConfig(val bonusDays: Int = 7)        // referral.bonusDays (the server stores its own copy)
 ```
+- `freeDaysLeft` counts the free and bonus days still left, today included, also while Plus is active. It is never below 0.
 - Allowed while `days since install < freeDays + bonusDays` (day 0 is the install day, so days 0..27 are free) or while
   `plusUntil > now`. `reason` is `PLUS` when Plus is active, `FREE` inside the 28 days, `BONUS` inside the bonus days,
   else `LOCKED`.
@@ -400,7 +402,9 @@ data class ReferralConfig(val bonusDays: Int = 7)        // referral.bonusDays (
   with the wall clock, like `PlusRepository` does today.
 
 **Access gate** (`app/.../access/AccessGate.kt`): `state: Flow<AccessState>` from `SettingsStore` (install date and the
-cached `plusUntil` and `bonusDays`) and the clock, re-checked every minute and whenever settings change. Used by:
+cached `plusUntil` and `bonusDays`) and the clock, re-checked every minute and whenever settings change. Before
+onboarding stores an install date the app is allowed. Demo mode leaves the Plus and referral cache as it is. The gate
+is in `AppContainer.accessGate`; #83 applies it at:
 - `AppRoot`: `READY` and allowed shows the app; `READY` and locked shows only the **paywall** (`ui/plus/`): the Plus
   screen, the invite screen and, in demo mode or after the 5 version taps, the demo controls.
 - `UsageMonitorService`: when the gate locks it clears the overlay (`OverlayManager.clear()`, also any card) and stops
@@ -769,7 +773,7 @@ class FeedRepository {
   "demo.timeScale": 60
 }
 ```
-Keys of the extension (planned values, ADR 0007; `gift.*` is removed):
+Keys of the extension (ADR 0007):
 ```json
 {
   "mandarin.stageGoodDays": [0, 3, 7, 13, 20], "mandarin.stageMinWeek": [1, 1, 2, 3, 4],

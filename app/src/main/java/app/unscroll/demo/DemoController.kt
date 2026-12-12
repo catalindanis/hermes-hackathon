@@ -3,6 +3,7 @@ package app.unscroll.demo
 import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.engine.time.DemoClock
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -34,9 +35,7 @@ class DemoController(
     private suspend fun start(installDate: (LocalDate) -> LocalDate, weeks: Int) {
         val startedAt = clock.realNow()
         val today = startedAt.atZone(clock.zone).toLocalDate()
-        // Saved before the clock changes, so a failed write leaves both as they were.
-        settings.startDemo(startedAt, installDate(today))
-        clock.start(startedAt)
+        switchClock(startedAt) { settings.startDemo(startedAt, installDate(today)) }
         repository.clearHistory()
         seeder.seed(today, settings.settings.first().targetPackages, weeks)
     }
@@ -47,9 +46,29 @@ class DemoController(
             // Without this check, a second call would delete real history.
             if (!settings.settings.first().demoMode) return
             repository.clearHistory()
-            settings.stopDemo()
-            clock.stop()
+            switchClock(null) { settings.stopDemo() }
         }
+    }
+
+    /**
+     * Sets the demo clock (null = the real time), then saves the settings. The clock goes first because a settings
+     * write is read at once, by `AccessGate` among others, which must not compare a new install date with the old
+     * time. A failed write puts the old clock back.
+     */
+    private suspend fun switchClock(startedAt: Instant?, save: suspend () -> Unit) {
+        val previous = settings.settings.first().demoStartedAt
+        set(startedAt)
+        var saved = false
+        try {
+            save()
+            saved = true
+        } finally {
+            if (!saved) set(previous)
+        }
+    }
+
+    private fun set(startedAt: Instant?) {
+        if (startedAt == null) clock.stop() else clock.start(startedAt)
     }
 
     /** Continues demo time after the process was restarted. Call once at app start. */
