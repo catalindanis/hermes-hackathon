@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +37,7 @@ import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.ScreenTitle
 import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.StatusText
+import app.unscroll.ui.components.TabBarClearance
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.UnscrollIcons
 import app.unscroll.ui.quests.catalogString
@@ -78,6 +78,7 @@ fun ReflectionScreen(uiState: ReflectionUiState, onTry: () -> Unit, modifier: Mo
             style = MaterialTheme.typography.bodySmall,
             color = UnscrollColors.Label
         )
+        Spacer(Modifier.height(TabBarClearance))
     }
 }
 
@@ -170,13 +171,15 @@ private fun GoodDaysCard(uiState: ReflectionUiState) {
 /** The month as dots, seven to a row from the 1st. Decorative: the number above says it. */
 @Composable
 private fun MonthGrid(month: List<WeekDay>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         month.chunked(DAYS_PER_ROW).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { day ->
-                    val dot = Modifier.weight(1f).aspectRatio(1f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                repeat(DAYS_PER_ROW) { index ->
+                    val dot = Modifier.size(22.dp)
+                    val day = row.getOrNull(index)
                     Box(
-                        when (day.mark) {
+                        when (day?.mark) {
+                            null -> dot
                             DayMark.GOOD -> dot.background(UnscrollColors.Teal, CircleShape)
                             DayMark.TODAY -> dot.border(2.dp, UnscrollColors.Ink, CircleShape)
                             DayMark.NOT_GOOD, DayMark.NO_DATA -> dot.border(2.dp, UnscrollColors.EmptyDot, CircleShape)
@@ -184,7 +187,6 @@ private fun MonthGrid(month: List<WeekDay>) {
                         }
                     )
                 }
-                repeat(DAYS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

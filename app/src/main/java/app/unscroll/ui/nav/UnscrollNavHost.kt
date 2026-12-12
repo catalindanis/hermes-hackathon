@@ -2,13 +2,18 @@ package app.unscroll.ui.nav
 
 import android.net.Uri
 import android.util.Log
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -23,14 +28,21 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.navOptions
 import app.unscroll.AppContainer
 import app.unscroll.BuildConfig
-import app.unscroll.ui.groups.CreateGroupScreen
+import app.unscroll.data.remote.RemoteError
+import app.unscroll.data.remote.model.Group
+import app.unscroll.ui.components.LoadingScreen
+import app.unscroll.ui.feed.FeedViewModel
+import app.unscroll.ui.feed.feedViewModelFactory
 import app.unscroll.ui.groups.EntryMode
-import app.unscroll.ui.groups.GroupDetailScreen
+import app.unscroll.ui.groups.ErrorMessage
 import app.unscroll.ui.groups.GroupDetailViewModel
 import app.unscroll.ui.groups.GroupEntryViewModel
-import app.unscroll.ui.groups.GroupsScreen
+import app.unscroll.ui.groups.GroupGoalScreen
+import app.unscroll.ui.groups.GroupHomeActions
+import app.unscroll.ui.groups.GroupHomeScreen
+import app.unscroll.ui.groups.GroupStartActions
+import app.unscroll.ui.groups.GroupStartScreen
 import app.unscroll.ui.groups.GroupsViewModel
-import app.unscroll.ui.groups.JoinGroupScreen
 import app.unscroll.ui.groups.groupDetailViewModelFactory
 import app.unscroll.ui.groups.groupEntryViewModelFactory
 import app.unscroll.ui.groups.groupsViewModelFactory
@@ -57,15 +69,18 @@ fun UnscrollNavHost(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    val onTab = TopLevelDestination.entries.any { it.route == currentRoute }
     Scaffold(
         containerColor = UnscrollColors.Cream,
-        bottomBar = {
-            if (TopLevelDestination.entries.any { it.route == currentRoute }) {
-                BottomBar(currentRoute, onSelect = navController::openTab)
-            }
-        }
+        bottomBar = { if (onTab) BottomBar(currentRoute, onSelect = navController::openTab) }
     ) { padding ->
-        NavHost(navController, startDestination = Routes.TODAY, modifier = Modifier.padding(padding)) {
+        // A tab scrolls under the floating bar (each tab leaves room at its end); other screens stop above the
+        // system navigation bar.
+        val content = Modifier.padding(
+            top = padding.calculateTopPadding(),
+            bottom = if (onTab) 0.dp else padding.calculateBottomPadding()
+        )
+        NavHost(navController, startDestination = Routes.TODAY, modifier = content) {
             composable(Routes.TODAY) {
                 val viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory)
                 val uiState by viewModel.uiState.collectAsState()
@@ -93,37 +108,30 @@ fun UnscrollNavHost(
                 )
             }
             composable(Routes.GROUPS) {
-                val viewModel: GroupsViewModel = viewModel(factory = groupsViewModelFactory(container))
+                GroupsTab(container, navController)
+            }
+            composable(Routes.GROUP_START) {
+                GroupStartRoute(
+                    container,
+                    code = "",
+                    onEntered = navController::replaceWithGroup,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Routes.GROUP_GOAL) { entry ->
+                val groupId = entry.arguments?.getString(Routes.ARG_ID).orEmpty()
+                val viewModel: GroupDetailViewModel =
+                    viewModel(key = groupId, factory = groupDetailViewModelFactory(container, groupId))
                 val uiState by viewModel.uiState.collectAsState()
                 LifecycleResumeEffect(viewModel) {
                     viewModel.refresh()
                     onPauseOrDispose {}
                 }
-                GroupsScreen(
+                GroupGoalScreen(
                     uiState,
-                    onOpen = { navController.navigate(Routes.group(it), navOptions { launchSingleTop = true }) },
-                    onCreate = { navController.navigate(Routes.CREATE_GROUP, navOptions { launchSingleTop = true }) },
-                    onJoin = { navController.navigate(Routes.JOIN_BY_CODE, navOptions { launchSingleTop = true }) },
-                    onRetry = viewModel::refresh
+                    onStart = viewModel::startGoal,
+                    onBack = { navController.popBackStack() }
                 )
-            }
-            composable(Routes.CREATE_GROUP) {
-                val viewModel: GroupEntryViewModel =
-                    viewModel(factory = groupEntryViewModelFactory(container, EntryMode.CREATE))
-                val uiState by viewModel.uiState.collectAsState()
-                CreateGroupScreen(
-                    uiState,
-                    onPersonNameChange = viewModel::onPersonNameChange,
-                    onPersonEmojiChange = viewModel::onPersonEmojiChange,
-                    onGroupNameChange = viewModel::onGroupNameChange,
-                    onGroupEmojiChange = viewModel::onGroupEmojiChange,
-                    onSubmit = viewModel::submit,
-                    onRetry = viewModel::loadProfile,
-                    onEntered = navController::replaceWithGroup
-                )
-            }
-            composable(Routes.JOIN_BY_CODE) {
-                JoinRoute(container, code = "", onEntered = navController::replaceWithGroup)
             }
             composable(Routes.SETTINGS) {
                 val viewModel: SettingsViewModel = viewModel(factory = settingsViewModelFactory(container))
@@ -154,19 +162,13 @@ fun UnscrollNavHost(
                 deepLinks = listOf(navDeepLink { uriPattern = Routes.GROUP_DEEP_LINK })
             ) { entry ->
                 val groupId = entry.arguments?.getString(Routes.ARG_ID).orEmpty()
-                val viewModel: GroupDetailViewModel =
-                    viewModel(key = groupId, factory = groupDetailViewModelFactory(container, groupId))
-                val uiState by viewModel.uiState.collectAsState()
-                LifecycleResumeEffect(viewModel) {
-                    viewModel.refresh()
-                    onPauseOrDispose {}
-                }
-                GroupDetailScreen(
-                    uiState,
-                    onPickGoal = viewModel::openPicker,
-                    onCancelPick = viewModel::closePicker,
-                    onStartGoal = viewModel::startGoal,
-                    onRetry = viewModel::refresh
+                GroupHomeRoute(
+                    container,
+                    navController,
+                    groupId,
+                    groups = emptyList(),
+                    onSwitchGroup = {},
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(
@@ -174,7 +176,12 @@ fun UnscrollNavHost(
                 deepLinks = listOf(navDeepLink { uriPattern = Routes.JOIN_DEEP_LINK })
             ) { entry ->
                 val code = entry.arguments?.getString(Routes.ARG_CODE).orEmpty()
-                JoinRoute(container, code, onEntered = navController::replaceWithGroup)
+                GroupStartRoute(
+                    container,
+                    code,
+                    onEntered = navController::replaceWithGroup,
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
 
@@ -191,20 +198,109 @@ fun UnscrollNavHost(
     }
 }
 
+/** The Group tab: the start screen until the person is in a group, then that group's home. */
 @Composable
-private fun JoinRoute(container: AppContainer, code: String, onEntered: (String) -> Unit) {
+private fun GroupsTab(container: AppContainer, navController: NavHostController) {
+    val viewModel: GroupsViewModel = viewModel(factory = groupsViewModelFactory(container))
+    val uiState by viewModel.uiState.collectAsState()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val groups = uiState.groups.sortedByDescending { it.createdAt }
+    val selected = groups.firstOrNull { it.id == selectedId } ?: groups.firstOrNull()
+    when {
+        uiState.isLoading && groups.isEmpty() -> LoadingScreen()
+        selected != null -> GroupHomeRoute(
+            container,
+            navController,
+            selected.id,
+            groups,
+            onSwitchGroup = { selectedId = it }
+        )
+        uiState.error != null && uiState.error?.kind != RemoteError.Kind.OFFLINE -> Column(Modifier.padding(20.dp)) {
+            uiState.error?.let { ErrorMessage(it, onRetry = viewModel::refresh) }
+        }
+        else -> GroupStartRoute(
+            container,
+            code = "",
+            onEntered = {
+                selectedId = it
+                viewModel.refresh()
+            }
+        )
+    }
+}
+
+@Composable
+private fun GroupHomeRoute(
+    container: AppContainer,
+    navController: NavHostController,
+    groupId: String,
+    groups: List<Group>,
+    onSwitchGroup: (String) -> Unit,
+    onBack: (() -> Unit)? = null
+) {
+    val detailViewModel: GroupDetailViewModel =
+        viewModel(key = groupId, factory = groupDetailViewModelFactory(container, groupId))
+    val feedViewModel: FeedViewModel =
+        viewModel(key = "feed_$groupId", factory = feedViewModelFactory(container, groupId))
+    val detail by detailViewModel.uiState.collectAsState()
+    val feed by feedViewModel.uiState.collectAsState()
+    LifecycleResumeEffect(detailViewModel) {
+        detailViewModel.refresh()
+        // Live updates can miss events while the screen was away.
+        feedViewModel.refresh()
+        onPauseOrDispose {}
+    }
+    GroupHomeScreen(
+        detail = detail,
+        feed = feed,
+        groups = groups,
+        maxMembers = container.config.group.maxMembers,
+        actions = GroupHomeActions(
+            onRetry = {
+                detailViewModel.refresh()
+                feedViewModel.refresh()
+            },
+            onAddGoal = { navController.navigate(Routes.groupGoal(groupId), navOptions { launchSingleTop = true }) },
+            onAddGroup = { navController.navigate(Routes.GROUP_START, navOptions { launchSingleTop = true }) },
+            onSwitchGroup = onSwitchGroup,
+            onToggleReaction = feedViewModel::toggleReaction,
+            onEncourage = feedViewModel::encourage,
+            onHideName = feedViewModel::setHideNameToday
+        ),
+        onBack = onBack
+    )
+}
+
+@Composable
+private fun GroupStartRoute(
+    container: AppContainer,
+    code: String,
+    onEntered: (String) -> Unit,
+    onBack: (() -> Unit)? = null
+) {
     // Keyed by the code: a second invite link reuses this destination and needs its own form.
     val viewModel: GroupEntryViewModel =
-        viewModel(key = "join_$code", factory = groupEntryViewModelFactory(container, EntryMode.JOIN, code))
+        viewModel(key = "start_$code", factory = groupEntryViewModelFactory(container, EntryMode.JOIN, code))
     val uiState by viewModel.uiState.collectAsState()
-    JoinGroupScreen(
+    GroupStartScreen(
         uiState,
-        onPersonNameChange = viewModel::onPersonNameChange,
-        onPersonEmojiChange = viewModel::onPersonEmojiChange,
-        onCodeChange = viewModel::onCodeChange,
-        onSubmit = viewModel::submit,
-        onRetry = viewModel::loadProfile,
-        onEntered = onEntered
+        maxMembers = container.config.group.maxMembers,
+        actions = GroupStartActions(
+            onPersonNameChange = viewModel::onPersonNameChange,
+            onPersonEmojiChange = viewModel::onPersonEmojiChange,
+            onCodeChange = viewModel::onCodeChange,
+            onGroupNameChange = viewModel::onGroupNameChange,
+            onGroupEmojiChange = viewModel::onGroupEmojiChange,
+            onJoin = viewModel::join,
+            onCreate = viewModel::create,
+            onRetry = viewModel::loadProfile,
+            onEntered = onEntered
+        ),
+        onBack = onBack
     )
 }
 

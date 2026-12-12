@@ -8,8 +8,8 @@ class RoutesTest {
     fun buildersFillInTheArguments() {
         assertEquals("group/42", Routes.group("42"))
         assertEquals("join/ABC123", Routes.join("ABC123"))
-        assertEquals("groups/create", Routes.CREATE_GROUP)
-        assertEquals("groups/join", Routes.JOIN_BY_CODE)
+        assertEquals("group/42/goal", Routes.groupGoal("42"))
+        assertEquals("groups/start", Routes.GROUP_START)
     }
 
     @Test

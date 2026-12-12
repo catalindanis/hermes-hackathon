@@ -43,6 +43,7 @@ import app.unscroll.ui.components.ScreenTitle
 import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.SegmentBar
 import app.unscroll.ui.components.StatusText
+import app.unscroll.ui.components.TabBarClearance
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.UnscrollIcons
 import app.unscroll.ui.theme.UnscrollColors
@@ -99,6 +100,7 @@ fun TodayScreen(
             }
         }
         InsightRow(onOpenReflection)
+        Spacer(Modifier.height(TabBarClearance))
     }
 }
 
@@ -207,7 +209,11 @@ private fun PlanCard(uiState: TodayUiState, modifier: Modifier) {
 private fun TrendCard(uiState: TodayUiState, modifier: Modifier) {
     UnscrollCard(modifier.heightIn(min = 178.dp), color = UnscrollColors.Ink, spacing = 6.dp) {
         SectionLabel(stringResource(R.string.today_this_week), color = UnscrollColors.OnInkMuted)
-        Text(stringResource(trendText(uiState.trend)), style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Text(
+            stringResource(trendText(uiState.trend)),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White
+        )
         Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.today_minutes_today, timeText(uiState.targetMinutes)),

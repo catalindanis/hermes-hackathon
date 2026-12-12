@@ -81,6 +81,15 @@ class GroupDetailViewModelTest {
     }
 
     @Test
+    fun aGoalCanStartWithItsOwnDurationAndDays() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.startGoal("instagram_max_1h", durationDays = 14, requiredDays = 10)
+
+        assertEquals(listOf("startGoal:g1:instagram_max_1h:14:10"), data.calls)
+    }
+
+    @Test
     fun aDoubleTapStartsOneGoal() = runTest {
         data.writeGate = CompletableDeferred()
         val viewModel = viewModel()

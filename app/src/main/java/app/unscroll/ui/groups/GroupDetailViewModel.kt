@@ -108,11 +108,12 @@ class GroupDetailViewModel(
 
     fun closePicker() = state.update { it.copy(picking = false, failedId = null, startError = null) }
 
-    fun startGoal(templateId: String) {
+    /** Null [durationDays] or [requiredDays] takes the template's default. */
+    fun startGoal(templateId: String, durationDays: Int? = null, requiredDays: Int? = null) {
         if (state.value.starting) return
         state.update { it.copy(startingId = templateId, failedId = null, startError = null) }
         viewModelScope.launch {
-            val result = data.startGoal(groupId, templateId)
+            val result = data.startGoal(groupId, templateId, durationDays, requiredDays)
             // Shown right away, so it isn't missing (and started again) if reading the group fails.
             result.onSuccess { add(it) }
             val error = result.exceptionOrNull()?.toRemoteError()

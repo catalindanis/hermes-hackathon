@@ -12,10 +12,12 @@ object Routes {
     const val ARG_CODE = "code"
     const val GROUP = "group/{$ARG_ID}"
     const val JOIN = "join/{$ARG_CODE}"
-    const val CREATE_GROUP = "groups/create"
 
-    /** Joining by typing the code; [JOIN] is the same screen with the code from a link. */
-    const val JOIN_BY_CODE = "groups/join"
+    /** Joining by code or creating a group; [JOIN] is the same screen with the code from a link. */
+    const val GROUP_START = "groups/start"
+
+    /** Picking a goal for a group. */
+    const val GROUP_GOAL = "group/{$ARG_ID}/goal"
 
     /** Must match the intent filter in AndroidManifest.xml. */
     const val JOIN_DEEP_LINK = "unscroll://$JOIN"
@@ -26,6 +28,8 @@ object Routes {
     fun group(id: String) = "group/$id"
 
     fun groupDeepLink(id: String) = "unscroll://${group(id)}"
+
+    fun groupGoal(id: String) = "group/$id/goal"
 
     fun join(code: String) = "join/$code"
 }

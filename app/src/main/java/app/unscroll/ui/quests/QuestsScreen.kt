@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import app.unscroll.ui.components.ScreenTitle
 import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.SelectableTile
 import app.unscroll.ui.components.StatusText
+import app.unscroll.ui.components.TabBarClearance
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.UnscrollIcons
 import app.unscroll.ui.onboarding.look
@@ -99,6 +101,7 @@ fun QuestsScreen(
                 }
             }
         }
+        Spacer(Modifier.height(TabBarClearance))
     }
 }
 

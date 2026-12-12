@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -47,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +62,9 @@ import app.unscroll.ui.theme.UnscrollColors
 
 /** The smallest touch target the handoff allows. */
 val MinTouch = 44.dp
+
+/** Room at the end of a tab's content, so the floating tab bar never covers the last item. */
+val TabBarClearance = 104.dp
 
 /** A screen's main heading (Fraunces, 32 sp). */
 @Composable
@@ -207,12 +215,14 @@ fun UnscrollCard(
     val inner: @Composable () -> Unit = {
         Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
     }
+    // Full width by default: a card in a row gets its width from a weight.
+    val sized = modifier.fillMaxWidth()
     if (onClick != null) {
-        Surface(onClick, modifier, shape = shape, color = color, contentColor = contentColor, border = border) {
+        Surface(onClick, sized, shape = shape, color = color, contentColor = contentColor, border = border) {
             inner()
         }
     } else {
-        Surface(modifier, shape = shape, color = color, contentColor = contentColor, border = border) { inner() }
+        Surface(sized, shape = shape, color = color, contentColor = contentColor, border = border) { inner() }
     }
 }
 
@@ -475,5 +485,63 @@ private fun StepCircle(
         contentColor = if (enabled) content else UnscrollColors.Quiet
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp)) }
+    }
+}
+
+/** A text field on the cream fill of the handoff, 52 dp tall with a 16 dp radius. */
+@Composable
+fun UnscrollTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        supportingText = supportingText?.let { { Text(it) } },
+        singleLine = true,
+        keyboardOptions = keyboardOptions,
+        shape = RoundedCornerShape(16.dp),
+        textStyle = MaterialTheme.typography.titleSmall,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = UnscrollColors.Cream,
+            unfocusedContainerColor = UnscrollColors.Cream,
+            focusedBorderColor = UnscrollColors.Ink,
+            unfocusedBorderColor = UnscrollColors.OutlineSoft,
+            focusedLabelColor = UnscrollColors.Ink,
+            unfocusedLabelColor = UnscrollColors.Label,
+            cursorColor = UnscrollColors.Ink
+        ),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+/** A choice between a few pills; the chosen one is ink. */
+@Composable
+fun <T> PillChoice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { (value, label) ->
+            val chosen = value == selected
+            Surface(
+                selected = chosen,
+                onClick = { onSelect(value) },
+                shape = CircleShape,
+                color = if (chosen) UnscrollColors.Ink else UnscrollColors.Cream,
+                contentColor = if (chosen) Color.White else UnscrollColors.Ink,
+                border = if (chosen) null else BorderStroke(2.dp, UnscrollColors.OutlineSoft),
+                modifier = Modifier.heightIn(min = MinTouch).semantics { role = Role.RadioButton }
+            ) {
+                Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
     }
 }

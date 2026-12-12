@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 
 enum class EntryMode { CREATE, JOIN }
 
-val GROUP_EMOJIS = listOf("🦉", "🌙", "🌱", "🔥", "⭐", "🚀", "🐢", "🌊")
+/** Each one is drawn as an icon in the group screens (see `GroupIcon`). */
+val GROUP_EMOJIS = listOf("🦉", "🌙", "☀️", "🌱", "⚡", "⭐")
 val PERSON_EMOJIS = listOf("🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐝", "🐧")
 
 private const val GROUP_NAME_MAX = 40
@@ -41,16 +42,22 @@ data class GroupEntryUiState(
     /** Set once the group is created or joined: the screen moves on. */
     val enteredGroupId: String? = null
 ) {
-    val canSubmit: Boolean
+    private val canEnter: Boolean
         get() = !isLoading &&
             !profileFailed &&
             !submitting &&
             enteredGroupId == null &&
-            (!needsProfile || personName.isNotBlank()) &&
-            when (mode) {
-                EntryMode.CREATE -> groupName.isNotBlank()
-                EntryMode.JOIN -> code.isNotBlank()
-            }
+            (!needsProfile || personName.isNotBlank())
+
+    val canCreate: Boolean get() = canEnter && groupName.isNotBlank()
+
+    val canJoin: Boolean get() = canEnter && code.isNotBlank()
+
+    val canSubmit: Boolean
+        get() = when (mode) {
+            EntryMode.CREATE -> canCreate
+            EntryMode.JOIN -> canJoin
+        }
 }
 
 /** Creating or joining a group. The first time, it also asks who the person is, so friends can tell members apart. */
@@ -87,6 +94,18 @@ class GroupEntryViewModel(mode: EntryMode, private val data: GroupsData, initial
     fun onGroupEmojiChange(emoji: String) = state.update { it.copy(groupEmoji = emoji) }
 
     fun onCodeChange(code: String) = state.update { it.copy(code = cleanCode(code), error = null) }
+
+    /** Creates the group, on a screen that offers both. */
+    fun create() = submitAs(EntryMode.CREATE)
+
+    /** Joins by the code, on a screen that offers both. */
+    fun join() = submitAs(EntryMode.JOIN)
+
+    private fun submitAs(mode: EntryMode) {
+        if (state.value.submitting) return
+        state.update { it.copy(mode = mode, error = null) }
+        submit()
+    }
 
     fun submit() {
         val form = state.value

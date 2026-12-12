@@ -59,13 +59,15 @@ class FakeGroupsData : GroupsData {
 
     override suspend fun goalProgress(groupId: String) = answer("goalProgress") { progress.toMap() }
 
-    override suspend fun startGoal(groupId: String, templateId: String) =
-        write("startGoal", "startGoal:$groupId:$templateId") {
-            goal("goal_${goals.size}", templateId, LocalDate.of(2026, 12, 12)).also {
-                goals += it
-                afterStart()
-            }
+    override suspend fun startGoal(groupId: String, templateId: String, durationDays: Int?, requiredDays: Int?) = write(
+        "startGoal",
+        "startGoal:$groupId:$templateId" + if (durationDays == null) "" else ":$durationDays:$requiredDays"
+    ) {
+        goal("goal_${goals.size}", templateId, LocalDate.of(2026, 12, 12)).also {
+            goals += it
+            afterStart()
         }
+    }
 }
 
 fun group(id: String, name: String = "Night Owls", emoji: String? = "🦉") =
