@@ -80,6 +80,14 @@ object ConfigOverrides {
                 maxActivePerGroup = int("goals.maxActivePerGroup", base.goals.maxActivePerGroup, min = 0)
             ),
             recap = base.recap.copy(minMembers = int("recap.minMembers", base.recap.minMembers, min = 1)),
+            insights = base.insights.copy(
+                maxCount = int("insights.maxCount", base.insights.maxCount, min = 1),
+                minSessionsPerHour = int("insights.minSessionsPerHour", base.insights.minSessionsPerHour, min = 1),
+                minOpens = int("insights.minOpens", base.insights.minOpens, min = 1),
+                minDaysPerWeek = int("insights.minDaysPerWeek", base.insights.minDaysPerWeek, min = 1),
+                minImprovementMinutes =
+                int("insights.minImprovementMinutes", base.insights.minImprovementMinutes, min = 0)
+            ),
             demo = base.demo.copy(timeScale = int("demo.timeScale", base.demo.timeScale, min = 1))
         )
     }
