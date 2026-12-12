@@ -23,9 +23,8 @@ Two devices on the internet: the presenter's phone and a friend (a second phone 
    uninstall that one first. The shared Supabase project needs the migrations and `seed.sql` from [supabase/](supabase/) applied.
 2. **Phone:** go through onboarding and allow usage access, display over other apps and notifications. Then
    **Today → Settings**, tap **Version** at the bottom 5 times, **Turn on demo mode**, **Set up Night Owls**.
-   Note the invite code. The screen turns gray in step 4 only if you also run this once from the computer:
-   `adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS`. Without it there is just a light
-   tint, hard to see on a projector.
+   Note the invite code. The colour fade in step 4 is a light tint, hard to see on a projector, so point the
+   audience at it.
 3. **Friend:** go through onboarding, then **Group**, type a name, enter the code, **Join**. Turn on demo mode
    the same way.
 4. In the Supabase SQL editor, put the invite code into [supabase/demo_reset.sql](supabase/demo_reset.sql) and

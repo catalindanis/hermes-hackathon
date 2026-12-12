@@ -6,7 +6,7 @@
 
 ## Context
 The app has to read other apps' usage (`UsageStatsManager`), draw over them (`SYSTEM_ALERT_WINDOW`),
-run a foreground service, change a system setting (grayscale) and vibrate. Four people work in
+run a foreground service and vibrate. Four people work in
 parallel for 10 hours, and the logic (friction, the bandit, goals) has to be testable quickly.
 
 ## Decision
