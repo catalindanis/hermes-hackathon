@@ -144,7 +144,12 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 **Privacy rules (enforced by schema and RLS):**
 - No minutes, package names or diagnosis ever reach the server.
 - Members can read only their own groups' rows.
+- `daily_results` is readable only by the user it belongs to, not by other members, so a missed day
+  stays private. Group progress reaches the phones through feed events.
 - `daily_results` and `weekly_gains` can be inserted or updated only by the user they belong to.
+  `daily_results` is written directly by the app; `weekly_gains` only through the `submit_weekly_gain` RPC.
+- Clients never write `groups`, `group_members`, `group_goals` or `feed_events` directly. RPCs and
+  triggers do. Policies use the `security definer` helper `is_member(group_id)`.
 - `weekly_gains` has no SELECT policy. Phones read it only through the `group_weekly_gain` RPC,
   which returns the sum and returns `null` when the group has fewer than 3 members.
 - A missed day never creates a feed event.
@@ -196,6 +201,7 @@ renders text from the string templates in `FeedRenderers`.
 └── supabase/
     ├── migrations/NNNN_*.sql  # schema, RLS, triggers, RPCs
     ├── seed.sql               # goal_templates, app_config
+    ├── tests/rls_check.sql    # manual RLS check for the SQL editor (rolls back)
     └── README.md              # how to apply (dashboard SQL editor or `supabase db push`)
 ```
 

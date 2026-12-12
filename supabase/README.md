@@ -1,0 +1,83 @@
+# Supabase backend
+
+Schema, row level security, triggers and RPCs for Unscroll's groups. The data model and privacy rules
+are in [docs/architecture.md](../docs/architecture.md#remote-supabase-postgres); the reasons are in
+ADR [0003](../docs/decisions/0003-supabase-backend-no-fcm.md) and
+[0004](../docs/decisions/0004-privacy-by-design-on-device-deterministic-models.md).
+
+```
+supabase/
+├── migrations/NNNN_*.sql   # applied in order; never edit one that is merged, add a new file
+├── seed.sql                # app_config values and goal templates (safe to re-run)
+└── tests/rls_check.sql     # manual RLS check, rolls itself back
+```
+
+## 1. Create the project
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In **Project Settings → API**, copy the project URL and the `anon` public key into
+   `local.properties` (or environment variables) as `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+   See [`.env.example`](../.env.example). Never commit real values.
+
+## 2. Apply the migrations and the seed
+
+Either way works. Run the migrations in number order, then the seed.
+
+**Dashboard (no install):** open **SQL Editor → New query**, paste the contents of each file in
+`migrations/` in order (`0001_init.sql`, `0002_…`), press **Run**, then do the same with `seed.sql`.
+
+**Supabase CLI:**
+
+```sh
+# from the repo root
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase db push                 # applies supabase/migrations/*
+```
+
+Then run `seed.sql` in the SQL editor.
+
+`seed.sql` uses `on conflict … do update`, so you can run it again after you change a value.
+
+## 3. Turn on Anonymous sign-ins
+
+In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins** and save. The app calls
+`auth.signInAnonymously()` and then upserts its row in `profiles`.
+
+## 4. Check Realtime
+
+The app listens for changes on `feed_events`, `reactions` and `encouragements`. `0001_init.sql`
+already adds these three tables to the `supabase_realtime` publication. To check, open
+**Database → Publications → supabase_realtime** (or **Table Editor → table → Realtime**) and make
+sure the three tables are switched on. Switch them on there if they aren't. RLS still applies to
+Realtime subscribers, so each phone only receives rows from its own groups.
+
+## 5. Check RLS
+
+Paste [`tests/rls_check.sql`](tests/rls_check.sql) into the SQL editor and run it. It creates two
+users and two groups inside a transaction, acts as the second user, and lists each check with
+`PASS` or `FAIL`. Then it rolls back, so nothing is left behind. Every row should say `PASS`.
+
+## What clients can do (v1)
+
+Policies apply to the `authenticated` role, which anonymous users also get. `anon` gets nothing.
+
+| Table | Read | Write from the app |
+|---|---|---|
+| `profiles` | yourself and people in your groups | insert or update your own row |
+| `app_config` | everyone signed in | none |
+| `goal_templates` | active templates | none |
+| `groups`, `group_members`, `group_goals`, `feed_events` | members of the group | none: RPCs and triggers write them |
+| `daily_results` | **your own rows only**, so a missed day stays private | insert or update your own rows, for goals of your groups |
+| `weekly_gains` | nobody (no policy) | none: RPCs write it and return only the group sum |
+| `reactions` | members of the event's group | add or remove your own |
+| `encouragements` | sender and recipient | send as yourself to a member of your group |
+
+`is_member(group_id)` is a `security definer` helper the policies use to check membership.
+
+## Adding things
+
+- **A goal template:** add a row to `seed.sql` (or a new migration) with an existing `metric_type`.
+- **A server tunable:** add a key to `app_config` in `seed.sql` and to `assets/config/defaults.json`.
+- **A schema change:** add `migrations/NNNN_description.sql` with the next number. Every new table
+  needs `enable row level security` and explicit policies.
