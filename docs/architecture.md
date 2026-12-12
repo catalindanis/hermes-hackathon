@@ -9,8 +9,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9), the
 > sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
-> repository (#5), the variant selector and content catalogs (#10), and the goal metrics, forgiving progress and
-> quest rules (#12) exist.
+> repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
+> quest rules (#12), and the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
+> `AppContainer`) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -247,6 +248,23 @@ evening before.
 `DataStore` holds the install date, target packages, chosen hobby, demo mode and the user's
 overrides of config values.
 
+- Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
+  `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis
+  from the injected `Clock`, dates are `toEpochDay()`, enums are stored by name. A row whose intervention id is no
+  longer in `InterventionId` is skipped on read.
+- `LocalRepository` is the only door to Room and speaks engine types. Time ranges are half-open. `saveSession`
+  upserts by `(pkg, start)` (unique index). `sessionsBetween` returns the sessions that overlap the range, running
+  ones included.
+- `DayUsage` for a date comes from the day's sessions through the engine's `DayUsages.forDate`: sessions are cut
+  at local midnight, a running session counts up to now, minutes are rounded down, and the active intervals are the
+  cut sessions. `DailySummary` is stored separately for open counts. A session left running (null end) after
+  the process died counts up to now on every day since, so sensing (#13) must close orphaned sessions on start.
+  `observeDayUsage` re-emits on session writes only.
+- `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>`. Target packages fall back to
+  `targets.defaultPackages`. Config overrides are stored as a JSON object in the `ConfigOverrides.merge` format.
+- The schema is version 1 with `fallbackToDestructiveMigration()`: a schema change wipes local history until real
+  migrations are added.
+
 ### Remote (Supabase Postgres)
 ```
 profiles(id uuid pk = auth.uid, display_name text, created_at)
@@ -380,9 +398,10 @@ not read by the build. Never commit real values.
 - Needs JDK 17 (Gradle doesn't download one; JDK 21+ won't run Gradle 8.9) and the Android SDK.
   AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
-- Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01; minSdk 26, compileSdk and
-  targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine): 3.0.3 and later are built with Kotlin 2.1, so
-  bump Kotlin first if you upgrade it.
+- Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21 (KSP 2.0.21-1.0.28), Compose BOM 2024.10.01, Room 2.6.1,
+  DataStore 1.1.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine):
+  3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
+  Android (Room) run on Robolectric 4.14.1. The first run downloads its Android jar.
 - Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
   `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test
   `:engine:test :app:testDebugUnitTest`, build `assembleDebug`, dev `installDebug`.
