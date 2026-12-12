@@ -23,6 +23,7 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.navOptions
 import app.unscroll.AppContainer
 import app.unscroll.BuildConfig
+import app.unscroll.engine.config.AppConfig
 import app.unscroll.ui.groups.GroupDetailScreen
 import app.unscroll.ui.groups.GroupsScreen
 import app.unscroll.ui.groups.GroupsViewModel
@@ -31,6 +32,8 @@ import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
 import app.unscroll.ui.quests.questsViewModelFactory
 import app.unscroll.ui.reflection.ReflectionScreen
+import app.unscroll.ui.reflection.ReflectionViewModel
+import app.unscroll.ui.reflection.reflectionViewModelFactory
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsViewModel
 import app.unscroll.ui.today.TodayScreen
@@ -62,7 +65,12 @@ fun UnscrollNavHost(
                     viewModel.refresh()
                     onPauseOrDispose {}
                 }
-                TodayScreen(uiState)
+                TodayScreen(
+                    uiState,
+                    onOpenReflection = {
+                        navController.navigate(Routes.REFLECTION, navOptions { launchSingleTop = true })
+                    }
+                )
             }
             composable(Routes.QUESTS) {
                 val viewModel: QuestsViewModel = viewModel(factory = questsViewModelFactory(container))
@@ -83,13 +91,23 @@ fun UnscrollNavHost(
                 val uiState by viewModel.uiState.collectAsState()
                 SettingsScreen(
                     uiState = uiState,
+                    onTargetChange = viewModel::setTargetSelected,
+                    onTimingChange = viewModel::changeTiming,
                     versionName = BuildConfig.VERSION_NAME,
                     onVersionTap = viewModel::onVersionTap,
                     onEnableDemo = viewModel::onEnableDemo,
                     onDisableDemo = viewModel::onDisableDemo
                 )
             }
-            composable(Routes.REFLECTION) { ReflectionScreen() }
+            composable(Routes.REFLECTION) {
+                val viewModel: ReflectionViewModel = viewModel(factory = reflectionViewModelFactory(container))
+                val uiState by viewModel.uiState.collectAsState()
+                LifecycleResumeEffect(viewModel) {
+                    viewModel.refresh()
+                    onPauseOrDispose {}
+                }
+                ReflectionScreen(uiState, onTry = viewModel::tryExperiment)
+            }
             composable(Routes.GROUP) { entry ->
                 GroupDetailScreen(groupId = entry.arguments?.getString(Routes.ARG_ID).orEmpty())
             }
@@ -118,7 +136,9 @@ fun UnscrollNavHost(
 private fun settingsViewModelFactory(container: AppContainer) = viewModelFactory {
     initializer {
         SettingsViewModel(
-            settings = container.settingsStore.settings,
+            settings = container.settingsStore,
+            // Matches assets/config/defaults.json until the loaded config is wired (#30).
+            baseConfig = AppConfig(),
             enableDemo = { container.appScope.async { container.demoController.enable() }.await() },
             disableDemo = { container.appScope.async { container.demoController.disable() }.await() },
             // Only the error type: a message could hold package names.

@@ -20,6 +20,8 @@ import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.config.AppConfigParser
+import app.unscroll.engine.insights.InsightCatalog
+import app.unscroll.engine.insights.InsightCatalogParser
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
@@ -87,6 +89,8 @@ class AppContainer(val context: Context) {
 
     val questCatalog: QuestCatalog by lazy { CatalogParser.quests(readCatalog("quests")) }
     val suggestionCatalog: SuggestionCatalog by lazy { CatalogParser.suggestions(readCatalog("suggestions")) }
+
+    val insightCatalog: InsightCatalog by lazy { InsightCatalogParser.parse(readCatalog("insights")) }
 
     private fun readCatalog(name: String): String =
         context.assets.open("catalog/$name.json").bufferedReader().use { it.readText() }

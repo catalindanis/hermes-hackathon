@@ -1,5 +1,6 @@
 package app.unscroll.ui.today
 
+import app.unscroll.data.local.FakeUsageHistory
 import app.unscroll.data.local.Settings
 import app.unscroll.data.local.model.DailySummary
 import app.unscroll.engine.config.AppConfig
@@ -37,7 +38,7 @@ class TodayViewModelTest {
     // A Wednesday.
     private val today = LocalDate.of(2026, 3, 18)
     private val clock = FakeClock(at(today, hour = 20), ZoneOffset.UTC)
-    private val repository = FakeTodayRepository()
+    private val repository = FakeUsageHistory()
     private val settings = MutableStateFlow(
         Settings(
             installDate = today.minusDays(16),
