@@ -25,6 +25,8 @@ data class Settings(
     val targetPackages: Set<String>,
     val hobby: String?,
     val demoMode: Boolean,
+    /** True once the first-run usage history backfill has been saved. */
+    val historyImported: Boolean,
     /** The person's own config values, in the flat-key format of `ConfigOverrides.merge`. */
     val configOverrides: Map<String, JsonElement>
 )
@@ -40,6 +42,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             targetPackages = prefs[TARGET_PACKAGES] ?: defaultTargets,
             hobby = prefs[HOBBY],
             demoMode = prefs[DEMO_MODE] ?: false,
+            historyImported = prefs[HISTORY_IMPORTED] ?: false,
             configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty()
         )
     }
@@ -66,6 +69,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         dataStore.edit { it[DEMO_MODE] = enabled }
     }
 
+    suspend fun setHistoryImported(imported: Boolean) {
+        dataStore.edit { it[HISTORY_IMPORTED] = imported }
+    }
+
     suspend fun setConfigOverrides(overrides: Map<String, JsonElement>) {
         dataStore.edit { it[CONFIG_OVERRIDES] = JsonObject(overrides).toString() }
     }
@@ -76,6 +83,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val HOBBY = stringPreferencesKey("hobby")
         val DEMO_MODE = booleanPreferencesKey("demo_mode")
         val CONFIG_OVERRIDES = stringPreferencesKey("config_overrides")
+        val HISTORY_IMPORTED = booleanPreferencesKey("history_imported")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =

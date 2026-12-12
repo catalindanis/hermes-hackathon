@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.map
 class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock) {
     suspend fun recordOpen(event: OpenEvent): Long = db.openEvents().insert(event.toEntity())
 
+    suspend fun recordOpens(events: List<OpenEvent>) = db.openEvents().insertAll(events.map { it.toEntity() })
+
     suspend fun opensBetween(from: Instant, to: Instant): List<OpenEvent> =
         db.openEvents().between(from.toEpochMilli(), to.toEpochMilli()).map { it.toDomain() }
 
@@ -36,6 +38,12 @@ class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock
 
     /** Inserts the session, or updates the saved one with the same (pkg, start). Returns its id. */
     suspend fun saveSession(session: Session): Long = db.sessions().upsert(session.toEntity())
+
+    /** Sessions with no end yet. After the process died these are orphans that sensing closes on start. */
+    suspend fun runningSessions(): List<Session> = db.sessions().running().map { it.toDomain() }
+
+    /** Start of the oldest recorded session, or null when there is none. */
+    suspend fun earliestSessionStart(): Instant? = db.sessions().earliestStart()?.let(Instant::ofEpochMilli)
 
     /** Sessions that overlap the range, running ones included. */
     suspend fun sessionsBetween(from: Instant, to: Instant): List<Session> =
@@ -92,6 +100,9 @@ class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock
     suspend fun saveDailySummary(summary: DailySummary) = db.dailySummaries().upsert(summary.toEntity())
 
     suspend fun dailySummary(date: LocalDate): DailySummary? = db.dailySummaries().get(date.toEpochDay())?.toDomain()
+
+    /** The newest date with a saved summary, or null when there is none. */
+    suspend fun latestDailySummaryDate(): LocalDate? = db.dailySummaries().latestDate()?.let(LocalDate::ofEpochDay)
 
     /** Both dates inclusive. */
     fun observeDailySummaries(from: LocalDate, to: LocalDate): Flow<List<DailySummary>> =
