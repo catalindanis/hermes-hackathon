@@ -56,17 +56,18 @@ flowchart LR
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
-| Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `unscroll://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot (being renamed to `Clemi`), `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
+| Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `clemio://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
+| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot (being renamed to `Clemi`), `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 | Mandarin (planned) | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; `GiftRules` says which gifts that stage unlocks. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
 | Plus and gifts (planned) | `PlusRepository` (the "has Plus" contract), the plans screen with a demo-only button, and creating, sharing and redeeming gift codes. No real payment. | `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/gifts/` |
 
-**Brand.** The product is Clemio; the `applicationId`, packages, the `unscroll://` scheme and `unscroll.db` keep
-the working name, so installs, data and invite links carry over. The logo sources are in `design/brand/`. The
-launcher icon (`ic_launcher_foreground`, `ic_launcher_monochrome`), the notification icon (`ic_notification`) and
-the welcome logo (`ic_logo_horizontal`) in `res/drawable/` are drawn from those SVGs, so change them together.
+**Brand.** The product is Clemio; the `applicationId`, packages and `unscroll.db` keep the working name, so installs
+and data carry over. Deep links use the `clemio://` scheme (`Routes.SCHEME`, matched by the intent filter in
+`AndroidManifest.xml`); older `unscroll://` invite links no longer open the app.
+The logo sources are in `design/brand/`. The launcher icon (`ic_launcher_foreground`, `ic_launcher_monochrome`), the
+notification icon (`ic_notification`) and the welcome logo (`ic_logo_horizontal`) in `res/drawable/` are drawn from those SVGs, so change them together.
 
 ## Extension points (how to add things)
 | Add | Do this |
@@ -638,7 +639,7 @@ class FeedRepository {
   departed actor is "Someone in the group", and an unknown type is skipped.
 - **Name.** The first create or join asks for the person's name and emoji, saved together in
   `profiles.display_name` ("🦊 Ana"), and only when there is no name yet.
-- **Invite.** The group screen shares `unscroll://join/{code}` and the code itself. A link only fills in the code:
+- **Invite.** The group screen shares `clemio://join/{code}` and the code itself. A link only fills in the code:
   joining always takes a tap.
 - **Goals.** `GoalThreshold.kt` maps each metric type to what the screen says about it: a new metric type adds one
   entry there and a string. A reached goal stays until

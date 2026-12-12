@@ -122,7 +122,7 @@ internal fun ErrorMessage(error: RemoteError, modifier: Modifier = Modifier, onR
 
 /** Opens the share sheet with the invite link and code. */
 internal fun shareInvite(context: Context, code: String) {
-    val message = context.getString(R.string.group_share_text, "unscroll://${Routes.join(code)}", code)
+    val message = context.getString(R.string.group_share_text, Routes.joinLink(code), code)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
     context.startActivity(Intent.createChooser(send, context.getString(R.string.group_share)))
 }

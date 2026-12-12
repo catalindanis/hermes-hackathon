@@ -68,7 +68,7 @@ class GroupEntryViewModelTest {
     fun aPastedInviteLinkIsReducedToItsCode() = runTest {
         val viewModel = GroupEntryViewModel(EntryMode.JOIN, data)
 
-        viewModel.onCodeChange(" unscroll://join/abc234\n")
+        viewModel.onCodeChange(" clemio://join/abc234\n")
 
         assertEquals("ABC234", viewModel.uiState.value.code)
     }
