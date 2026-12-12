@@ -9,7 +9,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.android.Android
+import io.ktor.client.engine.okhttp.OkHttp
 
 /**
  * Builds the one Supabase client from `BuildConfig`. When the URL or key is empty (no `local.properties`) or the
@@ -39,7 +39,7 @@ class SupabaseProvider(
         if (!isConfigured) return null
         return try {
             createSupabaseClient(url, anonKey) {
-                this@SupabaseProvider.httpEngine?.let { httpEngine = it } ?: run { httpEngine = Android.create() }
+                this@SupabaseProvider.httpEngine?.let { httpEngine = it } ?: run { httpEngine = defaultHttpEngine() }
                 install(Auth) { configureAuth() }
                 install(Postgrest)
                 install(Realtime)
@@ -52,3 +52,6 @@ class SupabaseProvider(
         }
     }
 }
+
+/** OkHttp, because Realtime needs WebSockets and Ktor's `Android` engine has none. */
+internal fun defaultHttpEngine(): HttpClientEngine = OkHttp.create()
