@@ -17,9 +17,10 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > layers (#14: tint, time bar, haptics, system grayscale), the group, goal and feed repositories (#20), the wiring
 > from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
-> `FriendsListener`) exist.
-> Everything else here is the planned design, including the "grow, harvest, gift" extension (Clemi the
-> mandarin, Plus and gift codes): see "Grow, harvest, gift (planned)" and ADR 0006.
+> `FriendsListener`), the mandarin engine (#76: `MandarinGrowth`, `GiftRules`) and the Plus contract (#77:
+> `0005_plus_gifts.sql`, `PlusRepository` and its fake) exist.
+> Everything else here is the planned design, including the rest of the "grow, harvest, gift" extension (Clemi the
+> mandarin, the Plus and gift screens): see "Grow, harvest, gift (planned)" and ADR 0006.
 
 ## Overview
 
@@ -54,14 +55,14 @@ flowchart LR
 | Overlay | `OverlayManager.render(decisions)` takes each tick's decisions: a layer is on only while its decision is in the list. `TintLayer` (`muted` warm gray, or `warm` amber; any other variant is muted) and `TimeBarLayer` (slim top bar, glides unless animations are off) share one touch-through `TYPE_APPLICATION_OVERLAY` window. `HAPTIC_PULSE` calls `Haptics.pulse()`. `clear()` removes everything and restores the display colours when you leave the target app, the screen turns off or the service stops. `CardController` shows the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`), each in its own touchable window (see Cards below). | `app/.../overlay/`, `app/.../overlay/cards/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. The previous values are saved in SharedPreferences before the change and written back by `restore()`, which also runs when the app process starts and when `OverlayManager` is created, so a killed process can't leave the phone gray. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
-| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below). | `app/.../data/remote/` (`dto/`, `model/`) |
+| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below), and `PlusRepository` the Plus and gift RPCs (see "Grow, harvest, gift"). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `clemio://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot (being renamed to `Clemi`), `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 | Mandarin (planned) | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; `GiftRules` says which gifts that stage unlocks. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
-| Plus and gifts (planned) | `PlusRepository` (the "has Plus" contract), the plans screen with a demo-only button, and creating, sharing and redeeming gift codes. No real payment. | `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/gifts/` |
+| Plus and gifts | `PlusRepository` (the "has Plus" contract, built in #77 over `0005_plus_gifts.sql`), and, planned, the plans screen with a demo-only button and creating, sharing and redeeming gift codes. No real payment. | `app/.../data/remote/`, `app/.../ui/plus/` (planned), `app/.../ui/gifts/` (planned) |
 
 **Brand.** The product is Clemio; the `applicationId`, packages and `unscroll.db` keep the working name, so installs
 and data carry over. Deep links use the `clemio://` scheme (`Routes.SCHEME`, matched by the intent filter in
@@ -389,8 +390,9 @@ object GiftRules {
 - The Today screen gets a mandarin card: the stage, "N more good days to the next stage" or "The next stage opens in
   week N", and, when ripe, **Harvest** (opens Gifts) and a link to Plus.
 
-**"Has Plus" contract** (`data/remote/PlusRepository.kt`, `data/remote/model/Plus.kt`). It's defined before the screens
-that use it, so they can build against `FakePlusRepository` in tests:
+**"Has Plus" contract** (`data/remote/PlusRepository.kt`, `data/remote/model/Plus.kt`; built in #77). It's defined before
+the screens that use it, so they can build against `FakePlusRepository` (test sources, same rules as the server, two
+fakes can share a `FakePlusServer`):
 ```kotlin
 enum class PlusSource { DEMO, GIFT }
 data class PlusStatus(val active: Boolean, val until: Instant?, val source: PlusSource?) { companion object { val FREE } }
@@ -404,10 +406,18 @@ interface PlusRepository {
     suspend fun myGifts(): Result<List<GiftCode>>
 }
 ```
-- `active` is `until > clock.now()`. **No existing feature may check `active`** until the Free vs Plus issue is
-  decided. The Plus screen shows its Free vs Plus list as a placeholder.
-- Errors are `RemoteError` with new codes: `invalid_kind`, `invalid_plan`, `already_redeemed`, `own_code` (and
-  `invalid_code`, which already exists).
+- `SupabasePlusRepository(provider, auth, clock)` is in `AppContainer.plusRepository`, with `wallClock`: the server's
+  `plus_until` is real time, so the faster demo clock must not decide `active`. `active` is `until > clock.now()` when the
+  status was read, so a screen that stays open should `refresh()`. `status` changes only when a call succeeds: a failed
+  call (offline, no network) keeps the last value. Nothing refreshes it at start-up; the screens do.
+- `createGift` calls `create_gift_code` and then `my_gift_codes`, because the first answer doesn't say whether a friend
+  already used a code you created earlier. `myGifts` skips a gift kind this app doesn't know.
+- **No existing feature may check `active`** until the Free vs Plus issue is decided. The Plus screen shows its Free vs
+  Plus list as a placeholder.
+- Errors are `RemoteError`: `invalid_plan` and `invalid_kind` → `INVALID_PLUS`, `own_code` → `OWN_CODE`,
+  `already_redeemed` → `ALREADY_REDEEMED`. `invalid_code` stays `INVALID_CODE` (its text talks about a group invite), but
+  `redeemGift` turns it into `GIFT_NOT_FOUND` with its own text. Each has an `error_remote_*` string. `error_remote_offline`
+  still says "Groups are not available": a Plus screen should show its own text for `OFFLINE`.
 
 **Screens and routes** (added to `Routes` by the contract issue): `plus` (plans and prices from config, one button
 **"Start Plus (demo, no payment)"**, the current status, and "Have a gift code?"), `gifts` (unlocked gifts: create a code,
@@ -467,7 +477,7 @@ weekly_gains(group_id, user_id, week_start date, half_hours int, pk(...))  -- no
 feed_events(id bigserial, group_id, type text, actor_id uuid null, payload jsonb, created_at)
 reactions(event_id, user_id, kind text check in ('clap','fire','strong'), pk(event_id, user_id, kind))
 encouragements(id bigserial, group_id, from_user, to_user, template_key text, created_at)
--- planned, 0005_plus_gifts.sql (ADR 0006)
+-- 0005_plus_gifts.sql (#77, ADR 0006)
 plus_entitlements(user_id uuid pk = auth.uid, plus_until timestamptz, source text check in ('demo','gift'), updated_at)
 gift_codes(code text pk, kind text check in ('week','month'), days int, created_by uuid, created_at,
            redeemed_by uuid null, redeemed_at timestamptz null, unique(created_by, kind))
@@ -497,8 +507,9 @@ gift_codes(code text pk, kind text check in ('week','month'), days int, created_
 - `start_goal` overrides only a template's numeric params, so no free text or app name chosen by a user
   reaches the group.
 - A missed day never creates a feed event.
-- (planned) `plus_entitlements`: a user selects only their own row. `gift_codes`: the creator selects their own codes,
-  and a redeemer sees nothing but the RPC result. Clients write neither table directly; only the RPCs below do.
+- `plus_entitlements`: a user selects only their own row. `gift_codes`: the creator selects their own codes, but the
+  column grant leaves out `created_by` and `redeemed_by`, so nobody can read who redeemed a code; a redeemer sees nothing
+  but the RPC result. Clients write neither table directly; only the RPCs below do.
   Neither table holds usage, good days or a stage, but creating a gift kind implies the unlock (ADR 0006).
 - When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
   group…".
@@ -517,11 +528,11 @@ gift_codes(code text pk, kind text check in ('week','month'), days int, created_
 | `post_weekly_recap(group_id, week_start)` | RPC → `boolean`, idempotent | Writes `weekly_recap {weekStart, hoursGained}` (half-hours / 2, e.g. 4.5) once per group and week, but only once the week is over (`week_start + 7 <=` server date) and at least `recap.minMembers` members submitted, so the first phone can't post its own gain as the group's. Returns false until then, true once the recap exists. Any member's app calls it on Monday after submitting. |
 | Feed | select `feed_events` + `reactions` | Realtime INSERT on `feed_events` filtered by `group_id`, and INSERT on `reactions` with no filter (it has no `group_id`; RLS limits it to your groups). Don't subscribe to reaction DELETEs: Realtime doesn't apply RLS to them. |
 | Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
-| `my_plus()` (planned) | RPC → `{plus_until, source} \| null` | The caller's own row. |
-| `demo_subscribe(plan_id)` (planned) | RPC → `plus_until` | **No payment.** `plan_id` is `plus` or `organisation` (in the demo both give the caller Plus; organisation seats are not built). It sets `plus_until = greatest(now(), plus_until) + days`, with the days from `app_config` `plus.days` (default 30), and `source = 'demo'`. Raises `invalid_plan`. |
-| `create_gift_code(kind)` (planned) | RPC → `{code, kind, days}` | `kind` is `week` or `month`. One code per user and kind: a second call returns the same code. Same alphabet and length as invite codes. The days come from `app_config` `gift.weekDays` / `gift.monthDays` (default 7 / 30). The unlock is checked on the phone (ADR 0006). Raises `invalid_kind`. |
-| `redeem_gift_code(code)` (planned) | RPC → `plus_until` | Case-insensitive, whitespace ignored. Locks the row (`for update`), so a code works once. Extends `plus_until` from `greatest(now(), plus_until)` and sets `source = 'gift'`. Raises `invalid_code`, `own_code`, `already_redeemed`. |
-| `my_gift_codes()` (planned) | RPC → rows | The caller's codes with `redeemed` (true/false) but not who redeemed them. |
+| `my_plus()` | RPC → rows `(plus_until, source)` | The caller's own row; no row for a person who never had Plus (the app reads that as Free). |
+| `demo_subscribe(plan_id)` | RPC → `plus_until` | **No payment.** `plan_id` is `plus` or `organisation` (in the demo both give the caller Plus; organisation seats are not built). It sets `plus_until = greatest(now(), plus_until) + days`, with the days from `app_config` `plus.days` (default 30), and `source = 'demo'`. Raises `invalid_plan`. |
+| `create_gift_code(kind)` | RPC → jsonb `{code, kind, days}` | `kind` is `week` or `month`. One code per user and kind: a second call returns the same code. Same alphabet and length as invite codes. The days come from `app_config` `gift.weekDays` / `gift.monthDays` (default 7 / 30). The unlock is checked on the phone (ADR 0006). Raises `invalid_kind`. |
+| `redeem_gift_code(code)` | RPC → `plus_until` | Case-insensitive, whitespace ignored. Locks the row (`for update`), so a code works once. Checks in this order: `invalid_code` (unknown), `own_code`, `already_redeemed`. Extends `plus_until` from `greatest(now(), plus_until)` and sets `source = 'gift'`. |
+| `my_gift_codes()` | RPC → rows `(code, kind, days, redeemed)` | The caller's codes, oldest first, with `redeemed` (true/false) but not who redeemed them. A code keeps the `days` it had when it was created. |
 
 **Feed event types:** `member_joined`, `goal_started`, `goal_met`, `group_progress`,
 `goal_completed`, `weekly_recap`. The payload holds only template and goal keys, the day and counts (goal
@@ -529,7 +540,7 @@ events always carry `goalId` and `templateId`). The app renders text from the st
 
 **RPC errors:** raised with SQLSTATE `P0001` and a stable code as the message (`not_authenticated`,
 `invalid_name`, `invalid_emoji`, `invalid_code`, `group_full`, `not_member`, `invalid_template`, `invalid_params`,
-`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`, and, planned,
+`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`,
 `invalid_plan`, `invalid_kind`, `own_code`, `already_redeemed`), which PostgREST
 passes to the app to map to a friendly string.
 
@@ -573,7 +584,8 @@ class FeedRepository {
 - **Errors.** The stable `P0001` message of an RPC becomes a `RemoteError.Kind`, through one map in `RemoteError.kt`:
   `group_full` → `GROUP_FULL`, `invalid_code` → `INVALID_CODE`, `not_member` → `NOT_MEMBER`, `too_many_goals` →
   `TOO_MANY_GOALS`, `invalid_template` / `invalid_params` / `invalid_duration` / `invalid_required` → `INVALID_GOAL`,
-  `invalid_name` / `invalid_emoji` → `INVALID_GROUP`, `not_authenticated` → `AUTH`. Each kind has a friendly string
+  `invalid_name` / `invalid_emoji` → `INVALID_GROUP`, `invalid_plan` / `invalid_kind` → `INVALID_PLUS`, `own_code` →
+  `OWN_CODE`, `already_redeemed` → `ALREADY_REDEEMED`, `not_authenticated` → `AUTH`. Each kind has a friendly string
   (`error_remote_*`). Other failures keep `NETWORK`, `AUTH` (401) or `SERVER`; `invalid_day`, `invalid_week` and
   `invalid_half_hours` are the caller's bugs and stay `SERVER`. To add a code, add it to that map and a string.
 - **The feed flow.** It emits a `Result` after the first read and again on every live change: a new event, a reaction on an

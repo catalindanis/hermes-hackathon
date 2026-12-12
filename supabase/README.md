@@ -1,6 +1,6 @@
 # Supabase backend
 
-Schema, row level security, triggers and RPCs for Clemio's groups. The data model and privacy rules
+Schema, row level security, triggers and RPCs for Clemio's groups, and for Plus and gift codes (no payment). The data model and privacy rules
 are in [docs/architecture.md](../docs/architecture.md#remote-supabase-postgres); the reasons are in
 ADR [0003](../docs/decisions/0003-supabase-backend-no-fcm.md) and
 [0004](../docs/decisions/0004-privacy-by-design-on-device-deterministic-models.md).
@@ -13,6 +13,7 @@ supabase/
 ├── tests/rls_check.sql     # manual RLS check, cleans up after itself
 ├── tests/group_rpcs_check.sql  # manual check of the group RPCs (#18), cleans up after itself
 ├── tests/goals_feed_check.sql  # manual check of goals, the feed trigger and weekly gains (#19)
+├── tests/plus_gifts_check.sql  # manual check of Plus and gift codes (#77), cleans up after itself
 └── tests/goals_feed_scenario.sql  # 3 users x 7 days, prints the feed (#19)
 ```
 
@@ -28,7 +29,7 @@ supabase/
 Either way works. Run the migrations in number order, then the seed.
 
 **Dashboard (no install):** open **SQL Editor → New query**, paste the contents of each file in
-`migrations/` in order (`0001_init.sql`, `0002_grants.sql`, `0003_group_rpcs.sql`, `0004_goals_feed.sql`, …), press **Run**, then do the same with `seed.sql`.
+`migrations/` in order (`0001_init.sql`, `0002_grants.sql`, `0003_group_rpcs.sql`, `0004_goals_feed.sql`, `0005_plus_gifts.sql`, …), press **Run**, then do the same with `seed.sql`.
 
 **Supabase CLI:**
 
@@ -80,7 +81,15 @@ To see the feed the phones get, run [`tests/goals_feed_scenario.sql`](tests/goal
 and Cristi keep "No phone after 11 PM" for a week (two misses and one hidden name) and post a weekly recap. The
 result is the group's feed in order, ending in `group_progress 5/5`, `goal_completed` and `weekly_recap 4.5`.
 
-## 8. Check the app's sign-in (one user, one profile)
+## 8. Check Plus and gift codes
+
+Paste all of [`tests/plus_gifts_check.sql`](tests/plus_gifts_check.sql) into the SQL editor and run it (needs `0005_plus_gifts.sql`
+and the seed). Four test users create gift codes, redeem them and subscribe in the demo; every row should say `PASS`. The
+script lowers `gift.weekDays` to 3 for one check, puts it back and deletes its test data. It covers: a code works once,
+your own code and a used code are refused, a redeem extends from `greatest(now(), plus_until)`, the same code comes back on
+a second `create_gift_code`, and nobody (not even the creator) can read who redeemed a code.
+
+## 9. Check the app's sign-in (one user, one profile)
 
 Put `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `local.properties` (or as environment variables) and run:
 
@@ -147,6 +156,21 @@ that moves a row, and keeps a met day met. After it, the trigger `daily_results_
 `goal_met` (no actor if `show_name` is false), then recounts the goal's days by `success_rule`: a new counted day
 writes `group_progress`, and reaching `required_days` marks the goal `succeeded` and writes `goal_completed`. A miss
 writes nothing. `config_int`, `goal_days_done` and the trigger functions are not executable by clients.
+
+**Plus and gift codes** (`0005_plus_gifts.sql`, ADR 0006), executable by `authenticated` only. There is no payment: Plus comes from
+the demo button or from a friend's code.
+
+| RPC | Returns | Errors (message, SQLSTATE `P0001`) |
+|---|---|---|
+| `my_plus()` | rows `(plus_until, source)`, none for a person who never had Plus | none |
+| `demo_subscribe(plan_id)` | the new `plus_until` (adds `plus.days` to `greatest(now(), plus_until)`, source `demo`) | `invalid_plan` (not `plus` or `organisation`) |
+| `create_gift_code(kind)` | jsonb `{code, kind, days}`; the same code on a second call | `invalid_kind` (not `week` or `month`) |
+| `redeem_gift_code(code)` | the new `plus_until` (adds the code's days to `greatest(now(), plus_until)`, source `gift`) | `invalid_code`, `own_code`, `already_redeemed` |
+| `my_gift_codes()` | rows `(code, kind, days, redeemed)`, never who redeemed | none |
+
+All five raise `not_authenticated` without a signed-in user. `plus_entitlements` is readable only by its owner. `gift_codes` is
+readable by the creator for `code, kind, days, created_at, redeemed_at` only (no `created_by`, no `redeemed_by`). Clients write
+neither table. Days come from `app_config` (`gift.weekDays` 7, `gift.monthDays` 30, `plus.days` 30; run `seed.sql` to add them).
 
 ## Adding things
 
