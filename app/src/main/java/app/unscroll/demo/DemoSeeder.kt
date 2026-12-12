@@ -1,0 +1,101 @@
+package app.unscroll.demo
+
+import app.unscroll.data.local.LocalRepository
+import app.unscroll.data.local.model.DailySummary
+import app.unscroll.data.local.model.SuggestionDone
+import app.unscroll.engine.model.DayUsages
+import app.unscroll.engine.model.OpenEvent
+import app.unscroll.engine.model.OpenOutcome
+import app.unscroll.engine.model.Session
+import app.unscroll.engine.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * Writes a believable week: the seven full days before today. The data is fixed, so every demo looks the same.
+ * Evenings are heaviest, with the longest sessions after 18:00 on today's and tomorrow's weekday, so the
+ * evening is a danger zone while the demo runs.
+ */
+class DemoSeeder(private val repository: LocalRepository, private val clock: Clock) {
+    /** The install date that puts the plan in week 3 on [today]. */
+    fun installDate(today: LocalDate): LocalDate = today.minusWeeks(DEMO_PLAN_WEEK - 1L)
+
+    /** Adds the history; it doesn't delete what is there. Does nothing without a target app. */
+    suspend fun seed(today: LocalDate, targetPackages: Set<String>) {
+        val apps = targetPackages.sorted()
+        if (apps.isEmpty()) return
+        val main = apps.first()
+        val other = apps.getOrElse(1) { main }
+
+        DAYS.forEach { day ->
+            val date = today.minusDays(day.daysAgo.toLong())
+            val sessions = sessionsOf(day, date, main, other)
+            val opens = sessions.map { (session, outcome) -> OpenEvent(session.pkg, session.start, outcome) } +
+                day.dismissedAt.map { OpenEvent(main, at(date, it), OpenOutcome.DISMISSED) }
+
+            sessions.forEach { repository.saveSession(it.first) }
+            opens.forEach { repository.recordOpen(it) }
+            day.suggestions.forEach { (time, id) ->
+                repository.recordSuggestionDone(SuggestionDone(id, at(date, time)))
+            }
+            repository.saveDailySummary(
+                DailySummary(
+                    date = date,
+                    appMinutes = DayUsages.forDate(date, sessions.map { it.first }, clock.zone, clock.now()).appMinutes,
+                    intentionalOpens = opens.count { it.outcome == OpenOutcome.INTENTIONAL },
+                    totalOpens = opens.size
+                )
+            )
+        }
+    }
+
+    private fun sessionsOf(day: Day, date: LocalDate, main: String, other: String): List<Pair<Session, OpenOutcome>> {
+        fun session(pkg: String, time: LocalTime, minutes: Int, outcome: OpenOutcome): Pair<Session, OpenOutcome> {
+            val start = at(date, time)
+            return Session(pkg, start, start.plusSeconds(minutes * 60L)) to outcome
+        }
+        return listOfNotNull(
+            session(other, t(12, 30), 8, OpenOutcome.IGNORED),
+            session(main, t(18, 5), day.eveningMinutes, OpenOutcome.INTENTIONAL),
+            day.secondEveningMinutes?.let { session(main, t(19, 10), it, OpenOutcome.IGNORED) },
+            session(other, t(21, 30), 14, OpenOutcome.INTENTIONAL),
+            session(main, t(22, 30), 10, OpenOutcome.IGNORED)
+        )
+    }
+
+    private fun at(date: LocalDate, time: LocalTime): Instant = date.atTime(time).atZone(clock.zone).toInstant()
+
+    private class Day(
+        val daysAgo: Int,
+        val eveningMinutes: Int,
+        val secondEveningMinutes: Int?,
+        /** Opens that ended with "I don't need this now". */
+        val dismissedAt: List<LocalTime>,
+        /** When a suggestion was marked done, and its id in `catalog/suggestions.json`. */
+        val suggestions: List<Pair<LocalTime, String>>
+    )
+
+    private companion object {
+        const val DEMO_PLAN_WEEK = 3
+
+        fun t(hour: Int, minute: Int = 0): LocalTime = LocalTime.of(hour, minute)
+
+        val DAYS = listOf(
+            Day(7, 52, 35, listOf(t(9, 15), t(16)), listOf(t(16, 2) to "water")),
+            Day(6, 48, 34, listOf(t(10, 40), t(17, 20)), listOf(t(17, 22) to "stretch")),
+            Day(5, 40, null, listOf(t(11, 5), t(15, 45)), listOf(t(15, 47) to "walk")),
+            Day(4, 30, null, listOf(t(14, 10)), listOf(t(14, 12) to "text_friend")),
+            // The most opened day, so the reflection has one to name.
+            Day(
+                3,
+                32,
+                null,
+                listOf(t(8, 30), t(9, 50), t(11, 20), t(14, 35), t(16, 25), t(20, 15)),
+                listOf(t(8, 32) to "water", t(16, 27) to "book_page")
+            ),
+            Day(2, 26, null, listOf(t(13, 15), t(17)), listOf(t(17, 3) to "hobby_step")),
+            Day(1, 28, null, listOf(t(9, 40), t(16, 50)), listOf(t(9, 42) to "water", t(16, 52) to "stretch"))
+        )
+    }
+}

@@ -1,0 +1,176 @@
+package app.unscroll.demo
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import app.unscroll.data.local.InMemoryDataStore
+import app.unscroll.data.local.LocalRepository
+import app.unscroll.data.local.SettingsStore
+import app.unscroll.data.local.db.UnscrollDatabase
+import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.insights.LongestScrollTimeRule
+import app.unscroll.engine.insights.WeekData
+import app.unscroll.engine.model.OpenEvent
+import app.unscroll.engine.model.OpenOutcome
+import app.unscroll.engine.plan.PlanSchedule
+import app.unscroll.engine.time.DemoClock
+import app.unscroll.engine.time.FakeClock
+import app.unscroll.engine.zones.DangerZones
+import app.unscroll.engine.zones.ZoneKey
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Runs the controller and the seeder against an in-memory database. */
+@RunWith(RobolectricTestRunner::class)
+class DemoControllerTest {
+    private val zone = ZoneId.of("Europe/Bucharest")
+    private val today = LocalDate.of(2026, 12, 10)
+    private val realNow: Instant = today.atTime(10, 0).atZone(zone).toInstant()
+    private val real = FakeClock(realNow, zone)
+    private val clock = DemoClock(real, timeScale = 60)
+    private val config = AppConfig()
+    private val instagram = "com.instagram.android"
+    private val settings = SettingsStore(InMemoryDataStore(), config.targets.defaultPackages.toSet())
+    private val realInstall = LocalDate.of(2026, 12, 9)
+    private lateinit var db: UnscrollDatabase
+    private lateinit var repo: LocalRepository
+    private lateinit var controller: DemoController
+
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), UnscrollDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repo = LocalRepository(db, clock)
+        controller = DemoController(clock, settings, repo, DemoSeeder(repo, clock))
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private suspend fun sessions() = repo.sessionsBetween(Instant.EPOCH, realNow.plus(Duration.ofDays(30)))
+
+    private suspend fun opens() = repo.opensBetween(Instant.EPOCH, realNow.plus(Duration.ofDays(30)))
+
+    private suspend fun recordRealOpen() =
+        repo.recordOpen(OpenEvent("real.app", realNow.minusSeconds(60), OpenOutcome.IGNORED))
+
+    @Test
+    fun enablingSpeedsUpTheClockAndShowsWeekThree() = runTest {
+        controller.enable()
+        real.advance(Duration.ofSeconds(1))
+
+        assertEquals(realNow.plus(Duration.ofMinutes(1)), clock.now())
+        val saved = settings.settings.first()
+        assertTrue(saved.demoMode)
+        assertEquals(3, PlanSchedule.week(checkNotNull(saved.installDate), today))
+    }
+
+    @Test
+    fun seedsSevenPastDaysWithIntentionalOpensAndCompletedSuggestions() = runTest {
+        controller.enable()
+
+        val pastWeek = (1L..7L).map { today.minusDays(it) }.toSet()
+        assertEquals(pastWeek, sessions().map { it.start.atZone(zone).toLocalDate() }.toSet())
+        assertTrue(sessions().all { checkNotNull(it.end) <= realNow })
+        assertTrue(opens().any { it.outcome == OpenOutcome.INTENTIONAL })
+        assertTrue(opens().any { it.outcome == OpenOutcome.DISMISSED })
+        assertTrue(repo.observeSuggestionsDoneBetween(Instant.EPOCH, realNow).first().isNotEmpty())
+        pastWeek.forEach { date ->
+            val summary = checkNotNull(repo.dailySummary(date))
+            assertEquals(repo.dayUsage(date).appMinutes, summary.appMinutes)
+        }
+    }
+
+    @Test
+    fun theEveningIsADangerZoneTodayAndTomorrow() = runTest {
+        controller.enable()
+
+        val zones = DangerZones.compute(opens(), sessions(), config.zones, zone)
+
+        assertTrue(zones.all { it.hour in 18..19 })
+        assertTrue(ZoneKey(today.dayOfWeek, 18, instagram) in zones)
+        assertTrue(ZoneKey(today.plusDays(1).dayOfWeek, 18, instagram) in zones)
+    }
+
+    @Test
+    fun theLongestScrollsStartAfterSix() = runTest {
+        controller.enable()
+
+        val rule = LongestScrollTimeRule(config.insights.minSessionsPerHour, config.insights.minExtraMinutes)
+        val days = (1L..7L).map { repo.dayUsage(today.minusDays(it)) }
+        val data = WeekData(days, emptyList(), sessions(), opens(), zone)
+
+        assertEquals(18, rule.evaluate(data)?.args?.get(LongestScrollTimeRule.ARG_HOUR))
+    }
+
+    @Test
+    fun reseedingReplacesTheDataAndRestartsTheClock() = runTest {
+        controller.enable()
+        val first = sessions().size
+        real.advance(Duration.ofHours(1))
+
+        controller.enable()
+
+        assertEquals(first, sessions().size)
+        assertEquals(real.now(), clock.now())
+    }
+
+    @Test
+    fun enablingDeletesTheRealHistory() = runTest {
+        recordRealOpen()
+
+        controller.enable()
+
+        assertFalse(opens().any { it.pkg == "real.app" })
+    }
+
+    @Test
+    fun disablingRestoresTheRealClockAndInstallDateAndRemovesTheDemoData() = runTest {
+        settings.setInstallDate(realInstall)
+        controller.enable()
+        real.advance(Duration.ofMinutes(1))
+
+        controller.disable()
+
+        assertEquals(real.now(), clock.now())
+        val saved = settings.settings.first()
+        assertFalse(saved.demoMode)
+        assertNull(saved.demoStartedAt)
+        assertEquals(realInstall, saved.installDate)
+        assertTrue(sessions().isEmpty())
+        assertTrue(opens().isEmpty())
+    }
+
+    @Test
+    fun disablingOutsideDemoModeKeepsTheHistory() = runTest {
+        recordRealOpen()
+
+        controller.disable()
+
+        assertEquals(1, opens().size)
+    }
+
+    @Test
+    fun demoTimeContinuesAfterARestart() = runTest {
+        controller.enable()
+        real.advance(Duration.ofMinutes(1))
+
+        val restarted = DemoClock(real, timeScale = 60)
+        DemoController(restarted, settings, repo, DemoSeeder(repo, restarted)).restore()
+
+        assertEquals(clock.now(), restarted.now())
+    }
+}
