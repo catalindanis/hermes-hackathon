@@ -84,7 +84,8 @@ object ConfigOverrides {
             ),
             zones = base.zones.copy(
                 topN = int("zones.topN", base.zones.topN, min = 0),
-                minPercentile = fraction("zones.minPercentile", base.zones.minPercentile)
+                minPercentile = fraction("zones.minPercentile", base.zones.minPercentile),
+                historyDays = int("zones.historyDays", base.zones.historyDays, min = 1)
             ),
             group = base.group.copy(maxMembers = int("group.maxMembers", base.group.maxMembers, min = 1)),
             goals = base.goals.copy(

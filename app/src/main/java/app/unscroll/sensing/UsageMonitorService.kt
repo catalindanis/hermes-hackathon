@@ -3,8 +3,6 @@ package app.unscroll.sensing
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,11 +18,11 @@ import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
 import app.unscroll.UnscrollApp
-import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.interventions.InterventionDecision
 import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,27 +35,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and shows the spike's test tint
- * while a target app is in front. Polling stops while the screen is off and slows down when no target is open.
+ * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and feeds [UsageMonitor], which
+ * records opens and sessions and publishes `SensingEvent`s. Polling stops while the screen is off and slows down
+ * when no target is open. Every failure is caught and logged: the service never crashes.
  */
 class UsageMonitorService : Service() {
-    /**
-     * Wall-clock time: usage event timestamps are wall-clock, so this must not be the demo clock.
-     * The single composition point until #13 wires sensing through `AppContainer`.
-     */
-    private val nowMillis: () -> Long = System::currentTimeMillis
+    private val container by lazy { (application as UnscrollApp).container }
+    private val monitor by lazy { container.usageMonitor }
+    private val config by lazy { container.config }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> logError("Monitor job failed", e) }
+    )
 
-    // Kotlin defaults match assets/config/defaults.json. #13 reads the loaded config through AppContainer.
-    private val config = AppConfig()
-    private val tracker = ForegroundTracker(config.targets.defaultPackages.toSet())
     private lateinit var overlay: OverlayManager
-    private lateinit var usageStats: UsageStatsManager
+    private var startJob: Job? = null
     private var pollJob: Job? = null
 
     @Volatile private var screenOn = true
-    private val window = EventWindow(config.poll.queryOverlapMs.toLong())
+    private val window by lazy { EventWindow(config.poll.queryOverlapMs.toLong()) }
 
     private val screenReceiver =
         object : BroadcastReceiver() {
@@ -73,21 +69,27 @@ class UsageMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        overlay = (application as UnscrollApp).container.overlay
-        usageStats = getSystemService(UsageStatsManager::class.java)
-        screenOn = getSystemService(PowerManager::class.java).isInteractive
+        overlay = container.overlay
+        screenOn = runCatching { getSystemService(PowerManager::class.java).isInteractive }.getOrDefault(true)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        startJob = scope.launch { guarded("Start failed") { monitor.start() } }
+        scope.launch {
+            startJob?.join()
+            container.settingsStore.settings.collect { guarded("Settings update failed") { monitor.onSettings(it) } }
+        }
+        if (BuildConfig.DEBUG) showTestTint()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
             startInForeground()
         } catch (e: RuntimeException) {
-            Log.e(TAG, "Could not start in foreground", e)
+            logError("Could not start in foreground", e)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -99,7 +101,9 @@ class UsageMonitorService : Service() {
         pollJob?.cancel()
         scope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }
-        overlay.clear()
+        // The app scope outlives the service, so the open session is still saved.
+        container.appScope.launch { guarded("Close on stop failed") { monitor.onScreenOff() } }
+        runCatching { overlay.clear() }
         super.onDestroy()
     }
 
@@ -130,8 +134,9 @@ class UsageMonitorService : Service() {
     private fun onScreenOff() {
         screenOn = false
         pollJob?.cancel()
-        // Receivers run on the main thread, like every overlay call.
-        overlay.clear()
+        scope.launch { guarded("Screen off failed") { monitor.onScreenOff() } }
+        // Receivers run on the main thread, like every overlay call. Restores the display colours too.
+        runCatching { overlay.clear() }
         debugLog("screen off: polling paused")
     }
 
@@ -147,12 +152,11 @@ class UsageMonitorService : Service() {
         pollJob =
             scope.launch {
                 previous?.cancelAndJoin()
-                // The screen was off: the next resume counts as a fresh open.
-                tracker.reset()
+                startJob?.join()
                 while (isActive) {
-                    pollOnce()
+                    guarded("Poll failed") { pollOnce() }
                     val wait = PollSchedule.nextDelayMs(
-                        inTarget = tracker.inTarget,
+                        inTarget = monitor.inTarget,
                         screenOn = screenOn,
                         activeMs = config.poll.activeMs.toLong(),
                         idleMs = config.poll.idleMs.toLong()
@@ -163,46 +167,42 @@ class UsageMonitorService : Service() {
     }
 
     private suspend fun pollOnce() {
-        try {
-            val now = nowMillis()
-            val range = window.range(now)
-            // queryEvents is a blocking binder call.
-            val queried = withContext(Dispatchers.IO) { queryResumeEvents(range.first, now) }
-            val events = window.accept(queried, now)
-            if (events.isEmpty()) return
-            events.forEach { debugLog("resumed ${it.packageName} latency=${now - it.timeMillis}ms") }
-            when (val change = tracker.onEvents(events)) {
-                is ForegroundChange.EnteredTarget -> {
-                    debugLog("open ${change.event.packageName} detected after ${now - change.event.timeMillis}ms")
-                    withContext(Dispatchers.Main) { overlay.render(SPIKE_DECISIONS) }
+        // Usage event timestamps are wall-clock, so the query range is too (not the demo clock).
+        val now = container.wallClock.now().toEpochMilli()
+        val range = window.range(now)
+        // queryEvents is a blocking binder call.
+        val queried = withContext(Dispatchers.IO) {
+            container.usageEventSource.query(range.first, now).filterIsInstance<ResumeEvent>()
+        }
+        val events = window.accept(queried, now)
+        events.forEach { debugLog("resumed ${it.packageName} latency=${now - it.timeMillis}ms") }
+        if (events.isNotEmpty()) monitor.onResumes(events)
+        monitor.tick()
+    }
+
+    /** Debug builds only: the spike's tint shows that detection works until #16 renders the policy's decisions. */
+    private fun showTestTint() {
+        scope.launch {
+            monitor.events.collect { event ->
+                guarded("Test tint failed") {
+                    when (event) {
+                        is SensingEvent.Opened -> withContext(Dispatchers.Main) { overlay.render(SPIKE_DECISIONS) }
+                        is SensingEvent.Closed -> withContext(Dispatchers.Main) { overlay.clear() }
+                        is SensingEvent.Tick -> Unit
+                    }
                 }
-                is ForegroundChange.LeftTarget -> {
-                    debugLog("exit detected after ${now - change.event.timeMillis}ms")
-                    withContext(Dispatchers.Main) { overlay.clear() }
-                }
-                null -> Unit
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: RuntimeException) {
-            Log.e(TAG, "Poll failed", e)
         }
     }
 
-    private fun queryResumeEvents(from: Long, to: Long): List<ResumeEvent> {
-        val resumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            UsageEvents.Event.ACTIVITY_RESUMED
-        } else {
-            @Suppress("DEPRECATION")
-            UsageEvents.Event.MOVE_TO_FOREGROUND
+    private suspend fun guarded(what: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logError(what, e)
         }
-        val result = mutableListOf<ResumeEvent>()
-        val usageEvents = usageStats.queryEvents(from, to) ?: return result
-        val event = UsageEvents.Event()
-        while (usageEvents.getNextEvent(event)) {
-            if (event.eventType == resumed) result += ResumeEvent(event.packageName, event.timeStamp)
-        }
-        return result
     }
 
     /** Package names are only logged in debug builds (privacy convention). */
@@ -218,6 +218,11 @@ class UsageMonitorService : Service() {
         /** The spike's fixed test tint, shown on entering a target app until #16 renders the policy's decisions. */
         private val SPIKE_DECISIONS =
             listOf(InterventionDecision(InterventionId.TINT_FADE, "muted", mapOf("alpha" to 0.35)))
+
+        /** Release builds log only the exception type: a message could hold a package name. */
+        private fun logError(what: String, e: Throwable) {
+            if (BuildConfig.DEBUG) Log.e(TAG, what, e) else Log.e(TAG, "$what: ${e::class.java.simpleName}")
+        }
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, UsageMonitorService::class.java))

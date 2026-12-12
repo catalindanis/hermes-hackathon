@@ -19,10 +19,15 @@ import app.unscroll.engine.catalog.CatalogParser
 import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.config.AppConfigParser
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
 import app.unscroll.overlay.OverlayManager
+import app.unscroll.sensing.AndroidUsageEventSource
+import app.unscroll.sensing.UsageEventSource
+import app.unscroll.sensing.UsageHistoryImporter
+import app.unscroll.sensing.UsageMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,17 +44,44 @@ class AppContainer(val context: Context) {
     /** The only time source. It is the real time until demo mode speeds it up. */
     val clock: Clock = demoClock
 
+    /**
+     * The phone's real clock, only for reading `UsageStatsManager` (its event times are wall-clock). Everything
+     * that is recorded or decided uses [clock].
+     */
+    val wallClock: Clock = SystemClock()
+
+    /** `assets/config/defaults.json`; the remote `app_config` overlay comes with #30. */
+    val config: AppConfig by lazy { loadConfig() }
+
     val database: UnscrollDatabase by lazy { UnscrollDatabase.create(context) }
 
     val localRepository: LocalRepository by lazy { LocalRepository(database, clock) }
 
     val settingsStore: SettingsStore by lazy {
-        // Kotlin defaults match assets/config/defaults.json until the loaded config is wired (#30).
         SettingsStore(
             PreferenceDataStoreFactory.create(
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
             ) { context.preferencesDataStoreFile("settings") },
-            defaultTargets = AppConfig().targets.defaultPackages.toSet()
+            defaultTargets = config.targets.defaultPackages.toSet()
+        )
+    }
+
+    val usageEventSource: UsageEventSource by lazy { AndroidUsageEventSource(context) }
+
+    /** Sensing state shared by the service and its consumers (#16 collects [UsageMonitor.events]). */
+    val usageMonitor: UsageMonitor by lazy {
+        UsageMonitor(
+            repo = localRepository,
+            settingsStore = settingsStore,
+            importer = UsageHistoryImporter(
+                usageEventSource,
+                localRepository,
+                settingsStore,
+                config.session,
+                wallClock
+            ),
+            config = config,
+            clock = clock
         )
     }
 
@@ -93,7 +125,16 @@ class AppContainer(val context: Context) {
         }
     }
 
+    private fun loadConfig(): AppConfig = try {
+        context.assets.open(CONFIG_ASSET).bufferedReader().use { AppConfigParser.parse(it.readText()) }
+    } catch (e: Exception) {
+        // A missing or broken file keeps the Kotlin defaults, which match it.
+        Log.w(TAG, "Could not read $CONFIG_ASSET: ${e::class.java.simpleName}")
+        AppConfig()
+    }
+
     private companion object {
         const val TAG = "AppContainer"
+        const val CONFIG_ASSET = "config/defaults.json"
     }
 }

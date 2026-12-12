@@ -15,6 +15,12 @@ interface OpenEventDao {
     @Insert
     suspend fun insert(event: OpenEventEntity): Long
 
+    @Insert
+    suspend fun insertAll(events: List<OpenEventEntity>)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM open_events WHERE pkg = :pkg AND at = :at)")
+    suspend fun exists(pkg: String, at: Long): Boolean
+
     @Query("SELECT * FROM open_events WHERE at >= :from AND at < :to ORDER BY at")
     suspend fun between(from: Long, to: Long): List<OpenEventEntity>
 
@@ -40,6 +46,12 @@ interface SessionDao {
         update(session.copy(id = existing.id))
         return existing.id
     }
+
+    @Query("SELECT * FROM sessions WHERE endAt IS NULL ORDER BY startAt")
+    suspend fun running(): List<SessionEntity>
+
+    @Query("SELECT MIN(startAt) FROM sessions")
+    suspend fun earliestStart(): Long?
 
     /** Sessions that overlap the range, running ones included. */
     @Query("SELECT * FROM sessions WHERE startAt < :to AND (endAt IS NULL OR endAt > :from) ORDER BY startAt")
@@ -98,6 +110,9 @@ interface DailySummaryDao {
 
     @Query("SELECT * FROM daily_summaries WHERE date = :date")
     suspend fun get(date: Long): DailySummaryEntity?
+
+    @Query("SELECT MAX(date) FROM daily_summaries")
+    suspend fun latestDate(): Long?
 
     /** Both dates inclusive. */
     @Query("SELECT * FROM daily_summaries WHERE date >= :fromDate AND date <= :toDate ORDER BY date")

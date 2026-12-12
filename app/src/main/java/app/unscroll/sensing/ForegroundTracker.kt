@@ -1,7 +1,16 @@
 package app.unscroll.sensing
 
 /** A usage event reduced to what sensing needs. Free of Android types so it can be unit-tested on the JVM. */
-data class ResumeEvent(val packageName: String, val timeMillis: Long)
+sealed interface RawUsageEvent {
+    /** Wall-clock time from `UsageStatsManager`. */
+    val timeMillis: Long
+}
+
+/** An activity of [packageName] came to the front. */
+data class ResumeEvent(val packageName: String, override val timeMillis: Long) : RawUsageEvent
+
+/** The screen stopped being interactive. */
+data class ScreenOffEvent(override val timeMillis: Long) : RawUsageEvent
 
 sealed interface ForegroundChange {
     val event: ResumeEvent
@@ -12,7 +21,7 @@ sealed interface ForegroundChange {
 }
 
 /** Tracks which app is in front from `ACTIVITY_RESUMED` events and reports target enter/leave transitions. */
-class ForegroundTracker(private val targets: Set<String>) {
+class ForegroundTracker(var targets: Set<String>) {
     var foregroundPackage: String? = null
         private set
 
@@ -22,12 +31,13 @@ class ForegroundTracker(private val targets: Set<String>) {
     fun onEvents(events: List<ResumeEvent>): ForegroundChange? {
         val latest = events.maxByOrNull { it.timeMillis } ?: return null
         val wasTarget = inTarget
+        val previous = foregroundPackage
         foregroundPackage = latest.packageName
         return when {
             !wasTarget && inTarget -> ForegroundChange.EnteredTarget(latest)
             wasTarget && !inTarget -> ForegroundChange.LeftTarget(latest)
-            wasTarget && inTarget && events.any { it.packageName !in targets } ->
-                // Switched from one target through another app to a target within one poll: treat as a new open.
+            wasTarget && inTarget && (previous != latest.packageName || events.any { it.packageName !in targets }) ->
+                // Another target, or the same one again through another app within one poll: a new open.
                 ForegroundChange.EnteredTarget(latest)
             else -> null
         }
