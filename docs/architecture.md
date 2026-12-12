@@ -276,7 +276,7 @@ renders text from the string templates in `FeedRenderers`.
 ├── engine/                  # pure Kotlin/JVM module: no Android imports
 │   └── src/{main,test}/kotlin/app/unscroll/engine/
 │       ├── config/ model/ time/ friction/ plan/ zones/ bandit/ interventions/
-│       └── goals/ insights/ quests/ progress/
+│       └── goals/ insights/ catalog/ quests/ progress/
 ├── app/                     # Android application module (package app.unscroll)
 │   └── src/main/
 │       ├── java/app/unscroll/
