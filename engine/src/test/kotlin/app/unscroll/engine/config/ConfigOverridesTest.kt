@@ -1,0 +1,60 @@
+package app.unscroll.engine.config
+
+import kotlin.test.assertEquals
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import org.junit.Test
+
+class ConfigOverridesTest {
+    private fun overrides(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
+
+    private val base = AppConfig(group = GroupConfig(maxMembers = 4))
+
+    @Test
+    fun overridesOnlyTheGivenKeys() {
+        val merged = ConfigOverrides.merge(base, overrides("""{ "fade.maxAlpha": 0.4, "openPause.seconds": [1, 2] }"""))
+
+        assertEquals(
+            base.copy(fade = FadeConfig(maxAlpha = 0.4), openPause = OpenPauseConfig(minSeconds = 1, maxSeconds = 2)),
+            merged
+        )
+    }
+
+    @Test
+    fun partialWeightsKeepTheOtherWeights() {
+        val merged = ConfigOverrides.merge(base, overrides("""{ "friction.weights": { "opens": 0.5 } }"""))
+
+        assertEquals(FrictionWeights(opens = 0.5), merged.friction.weights)
+    }
+
+    @Test
+    fun wrongTypesKeepTheBaseValue() {
+        val merged =
+            ConfigOverrides.merge(
+                base,
+                overrides(
+                    """
+                    {
+                      "group.maxMembers": "9",
+                      "plan.weeks": 2.5,
+                      "fade.maxAlpha": null,
+                      "openPause.seconds": [3],
+                      "targets.defaultPackages": ["a", 1],
+                      "friction.weights": 1
+                    }
+                    """
+                )
+            )
+
+        assertEquals(base, merged)
+    }
+
+    @Test
+    fun doesNotChangeTheBase() {
+        val merged = ConfigOverrides.merge(base, overrides("""{ "group.maxMembers": 8 }"""))
+
+        assertEquals(8, merged.group.maxMembers)
+        assertEquals(4, base.group.maxMembers)
+    }
+}

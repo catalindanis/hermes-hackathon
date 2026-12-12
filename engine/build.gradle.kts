@@ -16,3 +16,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
 }
+
+tasks.test {
+    // AppConfigParserTest compares its copy with the app asset, so a change there must rerun the tests.
+    inputs.file(rootProject.file("app/src/main/assets/config/defaults.json"))
+}
