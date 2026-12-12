@@ -44,7 +44,15 @@ data class Settings(
     /** One entry per group and week whose weekly gain pass is done. The evaluator owns the format. */
     val submittedGains: Set<String> = emptySet(),
     /** The highest mandarin stage shown so far. Demo mode has its own value. */
-    val mandarinMaxStage: Int = 0
+    val mandarinMaxStage: Int = 0,
+    /** A copy of the server's Plus end date (real time), so Plus works offline. Null without Plus. */
+    val plusUntil: Instant? = null,
+    /** A copy of the free days earned by referrals. */
+    val bonusDays: Int = 0,
+    /** True once a friend's invite code was accepted, so onboarding doesn't send it twice. */
+    val inviteCodeUsed: Boolean = false,
+    /** True once the server was told that this person's mandarin is ripe. */
+    val qualificationReported: Boolean = false
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -65,7 +73,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             hiddenNameDay = prefs[HIDDEN_NAME_DAY]?.let(LocalDate::ofEpochDay),
             submittedResults = prefs[SUBMITTED_RESULTS] ?: emptySet(),
             submittedGains = prefs[SUBMITTED_GAINS] ?: emptySet(),
-            mandarinMaxStage = prefs[MANDARIN_MAX_STAGE] ?: 0
+            mandarinMaxStage = prefs[MANDARIN_MAX_STAGE] ?: 0,
+            plusUntil = prefs[PLUS_UNTIL]?.let(Instant::ofEpochMilli),
+            bonusDays = prefs[BONUS_DAYS] ?: 0,
+            inviteCodeUsed = prefs[INVITE_CODE_USED] ?: false,
+            qualificationReported = prefs[QUALIFICATION_REPORTED] ?: false
         )
     }
 
@@ -172,6 +184,25 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         dataStore.edit { it[SUBMITTED_GAINS] = transform(it[SUBMITTED_GAINS] ?: emptySet()) }
     }
 
+    // Plus and referrals belong to the account, not to the plan: demo mode leaves them as they are.
+
+    /** Null removes the cached Plus end date. */
+    suspend fun setPlusUntil(until: Instant?) {
+        dataStore.edit { if (until == null) it.remove(PLUS_UNTIL) else it[PLUS_UNTIL] = until.toEpochMilli() }
+    }
+
+    suspend fun setBonusDays(days: Int) {
+        dataStore.edit { it[BONUS_DAYS] = days }
+    }
+
+    suspend fun setInviteCodeUsed() {
+        dataStore.edit { it[INVITE_CODE_USED] = true }
+    }
+
+    suspend fun setQualificationReported() {
+        dataStore.edit { it[QUALIFICATION_REPORTED] = true }
+    }
+
     private fun triedExperiment(prefs: Preferences): TriedExperiment? {
         val id = prefs[EXPERIMENT_ID] ?: return null
         val week = prefs[EXPERIMENT_WEEK] ?: return null
@@ -194,6 +225,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val SUBMITTED_GAINS = stringSetPreferencesKey("submitted_gains")
         val MANDARIN_MAX_STAGE = intPreferencesKey("mandarin_max_stage")
         val REAL_MANDARIN_MAX_STAGE = intPreferencesKey("real_mandarin_max_stage")
+        val PLUS_UNTIL = longPreferencesKey("plus_until")
+        val BONUS_DAYS = intPreferencesKey("bonus_days")
+        val INVITE_CODE_USED = booleanPreferencesKey("invite_code_used")
+        val QUALIFICATION_REPORTED = booleanPreferencesKey("qualification_reported")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =

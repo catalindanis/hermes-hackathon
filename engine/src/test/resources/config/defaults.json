@@ -39,13 +39,13 @@
   "friends.reconnectDelaySeconds": 30,
   "friends.joinTimeoutSeconds": 20,
   "demo.timeScale": 60,
-  "mandarin.stageGoodDays": [0, 4, 10, 18, 28],
-  "mandarin.stageMinWeek": [1, 2, 4, 6, 8],
-  "gift.weekStage": 2,
-  "gift.weekDays": 7,
-  "gift.monthStage": 4,
-  "gift.monthDays": 30,
+  "mandarin.stageGoodDays": [0, 3, 7, 13, 20],
+  "mandarin.stageMinWeek": [1, 1, 2, 3, 4],
+  "access.freeDays": 28,
+  "referral.bonusDays": 7,
   "plus.price": "€3.99",
   "plus.orgPricePerMember": "€2.00",
-  "plus.days": 30
+  "plus.days": 30,
+  "plus.yearlyPrice": "€29.99",
+  "plus.yearlyDays": 365
 }

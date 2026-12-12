@@ -90,7 +90,7 @@ class DemoControllerTest {
 
     @Test
     fun jumpingSetsTheWeekSeedsTheWeeksBeforeAndGrowsTheMandarin() = runTest {
-        mapOf(1 to 0, 4 to 2, 8 to 4).forEach { (week, expectedStage) ->
+        mapOf(1 to 0, 4 to 3, 8 to 4).forEach { (week, expectedStage) ->
             controller.jumpToWeek(week)
 
             val saved = settings.settings.first()
@@ -104,12 +104,12 @@ class DemoControllerTest {
         }
     }
 
-    /** The demo script (step 6 in the vision) reads this number out. */
+    /** What the current seed gives. #101 tunes it so that week 4 is ripe. */
     @Test
-    fun weekFourIsFourGoodDaysFromTheNextStage() = runTest {
+    fun weekFourIsSixGoodDaysFromRipe() = runTest {
         controller.jumpToWeek(4)
 
-        assertEquals(4, mandarin().goodDaysToNext)
+        assertEquals(6, mandarin().goodDaysToNext)
     }
 
     @Test
