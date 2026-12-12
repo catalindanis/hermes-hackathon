@@ -128,15 +128,16 @@ is deleted and its code stops working.
 
 | RPC | Returns | Errors (message, SQLSTATE `P0001`) |
 |---|---|---|
-| `start_goal(group_id, template_id, params?, duration?, required?)` | the `group_goals` row; writes `goal_started` | `not_member`, `invalid_template`, `invalid_params`, `invalid_duration`, `invalid_required`, `too_many_goals` (active goals ≥ `app_config.goals.maxActivePerGroup`) |
+| `start_goal(group_id, template_id, params?, duration?, required?)` | the `group_goals` row; writes `goal_started` | `not_member`, `invalid_template`, `invalid_params` (only numeric template keys, whole numbers 1..1440), `invalid_duration` (not 1..56), `invalid_required`, `too_many_goals` (active goals ≥ `app_config.goals.maxActivePerGroup`; expired goals are ended first) |
 | `submit_weekly_gain(group_id, week_start, half_hours)` | nothing (upserts your row) | `not_member`, `invalid_week` (not a Monday), `invalid_half_hours` (not 0..336) |
-| `group_weekly_gain(group_id, week_start)` | the members' sum, or null under `recap.minMembers` members | `not_member`, `invalid_week` |
-| `post_weekly_recap(group_id, week_start)` | true once the week's `weekly_recap` exists; false while fewer than `recap.minMembers` submitted | `not_member`, `invalid_week` |
+| `group_weekly_gain(group_id, week_start)` | the half-hours frozen in the week's `weekly_recap`, or null until it's posted | `not_member`, `invalid_week` |
+| `post_weekly_recap(group_id, week_start)` | true once the week's `weekly_recap` exists; false while the week isn't over or fewer than `recap.minMembers` submitted | `not_member`, `invalid_week` |
 
-The trigger `daily_results_feed` runs on every `daily_results` insert or update. When `met` turns true it writes
+Before every `daily_results` write, `daily_results_guard` raises `invalid_day` for a day after tomorrow or an update
+that moves a row, and keeps a met day met. After it, the trigger `daily_results_feed` runs. When `met` turns true it writes
 `goal_met` (no actor if `show_name` is false), then recounts the goal's days by `success_rule`: a new counted day
 writes `group_progress`, and reaching `required_days` marks the goal `succeeded` and writes `goal_completed`. A miss
-writes nothing. `config_int`, `goal_days_done` and the trigger function are not executable by clients.
+writes nothing. `config_int`, `goal_days_done` and the trigger functions are not executable by clients.
 
 ## Adding things
 

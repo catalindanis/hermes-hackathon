@@ -327,8 +327,11 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
   days inside the goal's window; `weekly_gains` only through the `submit_weekly_gain` RPC.
 - Clients never write `groups`, `group_members`, `group_goals` or `feed_events` directly. RPCs and
   triggers do. Policies use the `security definer` helper `is_member(group_id)`.
-- `weekly_gains` has no SELECT policy. Phones read it only through the `group_weekly_gain` RPC,
-  which returns the sum and returns `null` when the group has fewer than 3 members.
+- `weekly_gains` has no SELECT policy. The only sum that leaves the database is the one frozen in the
+  week's `weekly_recap`, taken once at least `recap.minMembers` members submitted; `group_weekly_gain`
+  returns that same number. A live sum could be differenced to get one person's gain.
+- `start_goal` overrides only a template's numeric params, so no free text or app name chosen by a user
+  reaches the group.
 - A missed day never creates a feed event.
 - When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
   group…".
@@ -340,11 +343,11 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 | `create_group(name, emoji)` | RPC → `groups` row | Creates the group, adds the caller as a member, writes `member_joined` and generates a 6-character `invite_code` with no look-alike characters (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`). Raises `invalid_name` (blank or over 40) and `invalid_emoji` (over 16). |
 | `join_group(code)` | RPC → `group_id` | Code is case-insensitive and whitespace is ignored. Raises `invalid_code`, and `group_full` when members ≥ `app_config.group.maxMembers`. Idempotent for an existing member (no new event); otherwise writes `member_joined`. |
 | `leave_group(group_id)` | RPC | Removes the caller; deletes the group when nobody is left. No-op for a non-member. No feed event. |
-| `start_goal(group_id, template_id, params?, duration?, required?)` | RPC → `group_goals` row | Member only. Starts today (server date) from an active template. `params` override the template's keys (only keys it has, same JSON type); `duration` and `required` default to the template's (`required` capped at `duration`). At most `goals.maxActivePerGroup` active goals. Writes `goal_started {templateId, durationDays, daysNeeded}`. Raises `not_member`, `invalid_template`, `invalid_params`, `invalid_duration`, `invalid_required`, `too_many_goals`. |
-| Submit day | upsert `daily_results` | Trigger, only when `met` turns true: a `goal_met {templateId, day}` event (null actor when `show_name = false`). Then, for an active goal, it recounts by `success_rule`; a count above the last announced one writes `group_progress {daysDone, daysNeeded}`, and reaching `required_days` sets `status = succeeded` and writes `goal_completed`. A miss or a repeated result writes nothing. |
+| `start_goal(group_id, template_id, params?, duration?, required?)` | RPC → `group_goals` row | Member only. Starts today (server date) from an active template. `params` may override only the template's numeric keys, as whole numbers 1..1440 (text such as a package, category or curfew time always comes from the template); `duration` (1..56) and `required` default to the template's (`required` capped at `duration`). At most `goals.maxActivePerGroup` active goals; goals whose window has passed are set to `ended` first, so a missed goal frees its slot. Writes `goal_started {templateId, durationDays, daysNeeded}`. Raises `not_member`, `invalid_template`, `invalid_params`, `invalid_duration`, `invalid_required`, `too_many_goals`. |
+| Submit day | upsert `daily_results` | A day after tomorrow (server date) raises `invalid_day`, as does an update that moves a row to another goal, user or day. A met day stays met (a later `met = false` is ignored). Trigger, only when `met` turns true: a `goal_met {templateId, day}` event (null actor when `show_name = false`). Then, for an active goal, it recounts by `success_rule`; a count above the last announced one writes `group_progress {daysDone, daysNeeded}`, and reaching `required_days` sets `status = succeeded` and writes `goal_completed`. A miss or a repeated result writes nothing. |
 | `submit_weekly_gain(group_id, week_start, half_hours)` | RPC | Member only. Upserts the caller's own row. `week_start` must be a Monday, `half_hours` 0..336. Raises `not_member`, `invalid_week`, `invalid_half_hours`. |
-| `group_weekly_gain(group_id, week_start)` | RPC → `int \| null` | Member only. Sum of the current members' half-hours (0 if nobody submitted), or null when the group has fewer than `recap.minMembers` members |
-| `post_weekly_recap(group_id, week_start)` | RPC → `boolean`, idempotent | Writes `weekly_recap {weekStart, hoursGained}` (half-hours / 2, e.g. 4.5) once per group and week, but only after at least `recap.minMembers` members submitted, so the first phone can't post its own gain as the group's. Returns false until then, true once the recap exists. Any member's app calls it on Monday after submitting. |
+| `group_weekly_gain(group_id, week_start)` | RPC → `int \| null` | Member only. The half-hours frozen in that week's `weekly_recap`, or null until it is posted. Later submissions don't change it. |
+| `post_weekly_recap(group_id, week_start)` | RPC → `boolean`, idempotent | Writes `weekly_recap {weekStart, hoursGained}` (half-hours / 2, e.g. 4.5) once per group and week, but only once the week is over (`week_start + 7 <=` server date) and at least `recap.minMembers` members submitted, so the first phone can't post its own gain as the group's. Returns false until then, true once the recap exists. Any member's app calls it on Monday after submitting. |
 | Feed | select `feed_events` + `reactions` | Realtime INSERT on `feed_events` filtered by `group_id`, and INSERT on `reactions` with no filter (it has no `group_id`; RLS limits it to your groups). Don't subscribe to reaction DELETEs: Realtime doesn't apply RLS to them. |
 | Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
 
@@ -354,7 +357,7 @@ events always carry `goalId` and `templateId`). The app renders text from the st
 
 **RPC errors:** raised with SQLSTATE `P0001` and a stable code as the message (`not_authenticated`,
 `invalid_name`, `invalid_emoji`, `invalid_code`, `group_full`, `not_member`, `invalid_template`, `invalid_params`,
-`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_week`, `invalid_half_hours`), which PostgREST
+`invalid_duration`, `invalid_required`, `too_many_goals`, `invalid_day`, `invalid_week`, `invalid_half_hours`), which PostgREST
 passes to the app to map to a friendly string.
 
 **Dates:** `start_goal` uses the server's date (UTC) and late joiners are compared by `joined_at::date` (UTC),

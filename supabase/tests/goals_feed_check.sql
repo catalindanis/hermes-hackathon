@@ -7,7 +7,8 @@
 -- the script deletes its own test data (users, groups, the temporary template) before the final SELECT.
 --
 -- What it does: users U1..U5 sign in (role `authenticated`, JWT sub = Un). Group A is U1, U2, U3 (U5 joins
--- later), group C is U1, U2. Feed events are summarised as `type(detail)`: the actor (U1, or `anon` for a
+-- later), group C is U1, U2. As the owner it moves goal start dates and join dates into the past, since a phone
+-- cannot submit a day after tomorrow. Feed events are summarised as `type(detail)`: the actor (U1, or `anon` for a
 -- hidden name), `daysDone/daysNeeded` for progress, or the hours for a recap.
 
 insert into auth.users (id) values
@@ -103,6 +104,11 @@ insert into check_results (check_name, actual, expected) values
   ('start: params not an object',    pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm', '[1]')), 'invalid_params'),
   ('start: params unknown key',      pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm', '{"bogus": 1}')), 'invalid_params'),
   ('start: params wrong type',       pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm', '{"from": 23}')), 'invalid_params'),
+  ('start: text param not overridable', pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm', '{"from": "22:00"}')), 'invalid_params'),
+  ('start: package not overridable', pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'instagram_max_1h', '{"package": "com.example"}')), 'invalid_params'),
+  ('start: number 0',                pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'instagram_max_1h', '{"maxMinutes": 0}')), 'invalid_params'),
+  ('start: number not whole',        pg_temp.call(format('select (public.start_goal(%L, %L, %L)).id', (select id from check_groups where k = 'a'), 'instagram_max_1h', '{"maxMinutes": 1.5}')), 'invalid_params'),
+  ('start: duration 57',             pg_temp.call(format('select (public.start_goal(%L, %L, null, 57)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm')), 'invalid_duration'),
   ('start: duration 0',              pg_temp.call(format('select (public.start_goal(%L, %L, null, 0)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm')), 'invalid_duration'),
   ('start: required > duration',     pg_temp.call(format('select (public.start_goal(%L, %L, null, 7, 8)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm')), 'invalid_required'),
   ('start: required 0',              pg_temp.call(format('select (public.start_goal(%L, %L, null, null, 0)).id', (select id from check_groups where k = 'a'), 'no_phone_after_11pm')), 'invalid_required'),
@@ -131,14 +137,22 @@ insert into check_results (check_name, actual, expected) values
                                      '{"daysNeeded": 5, "templateId": "no_phone_after_11pm", "durationDays": 7} true');
 
 insert into check_goals (k, id)
-select 'a3', (public.start_goal((select id from check_groups where k = 'a'), 'no_phone_after_11pm', '{"from": "22:00"}', 3)).id;
+select 'a3', (public.start_goal((select id from check_groups where k = 'a'), 'instagram_max_1h', '{"maxMinutes": 45}', 3)).id;
 insert into check_results (check_name, actual, expected)
-select 'start: override params, duration 3 caps required',
+select 'start: override a number, duration 3 caps required',
        format('%s %s %s', g.duration_days, g.required_days, g.params),
-       '3 3 {"to": "05:00", "from": "22:00"}'
+       '3 3 {"package": "com.instagram.android", "maxMinutes": 45}'
 from public.group_goals g where g.id = (select id from check_goals where k = 'a3');
 insert into check_results (check_name, actual, expected) values
   ('start: third active goal',       pg_temp.call(format('select (public.start_goal(%L, %L)).id', (select id from check_groups where k = 'a'), 'social_max_3h')), 'too_many_goals');
+
+-- As the owner, move the past into place: group A's members joined 10 days ago, goal a7's 7 days end today
+-- and goal a3 (3 days) started yesterday. Phones cannot claim a day after tomorrow (invalid_day).
+reset role;
+update public.group_members set joined_at = now() - interval '10 days' where group_id = (select id from check_groups where k = 'a');
+update public.group_goals set start_date = current_date - 6 where id = (select id from check_goals where k = 'a7');
+update public.group_goals set start_date = current_date - 1 where id = (select id from check_goals where k = 'a3');
+set role authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Trigger, all_members_same_day (goal a7: 7 days, 5 needed).
@@ -164,6 +178,13 @@ select pg_temp.submit('a7', 0, true, false);
 insert into check_results values ('day 0: U3 sends met again: no event', pg_temp.events_since('a'), '');
 
 select pg_temp.mark();
+select pg_temp.submit('a7', 0, false);
+select pg_temp.submit('a7', 0, true);
+insert into check_results values ('day 0: U3 flips met off and on: no event', pg_temp.events_since('a'), '');
+insert into check_results values ('day 0: met stays met', (select met::text from public.daily_results where goal_id = (select id from check_goals where k = 'a7') and user_id = auth.uid() and day = current_date - 6), 'true');
+insert into check_results values ('client cannot move a result', pg_temp.call(format('update public.daily_results set day = day + 1 where goal_id = %L and day = current_date - 6 returning day', (select id from check_goals where k = 'a7'))), 'invalid_day');
+
+select pg_temp.mark();
 select pg_temp.act_as(1); select pg_temp.submit('a7', 1, true);
 select pg_temp.act_as(2); select pg_temp.submit('a7', 1, false);
 select pg_temp.act_as(3); select pg_temp.submit('a7', 1, true);
@@ -184,16 +205,20 @@ insert into check_results values ('goal a7 status', (select status from public.g
 select pg_temp.mark();
 select pg_temp.act_as(1); select pg_temp.submit('a7', 6, true);
 insert into check_results values ('after success: goal_met only', pg_temp.events_since('a'), 'goal_met(U1)');
-insert into check_results values ('a succeeded goal frees a slot', pg_temp.call(format('select (public.start_goal(%L, %L)).template_id', (select id from check_groups where k = 'a'), 'social_max_3h')), 'social_max_3h');
+insert into check_goals (k, id)
+select 'as', (public.start_goal((select id from check_groups where k = 'a'), 'social_max_3h')).id;
+insert into check_results values ('a succeeded goal frees a slot', (select template_id from public.group_goals where id = (select id from check_goals where k = 'as')), 'social_max_3h');
+
+-- Goal as started today: tomorrow is allowed (time zones), the day after is not.
+select pg_temp.mark();
+insert into check_results values
+  ('day after tomorrow',            pg_temp.call($q$select pg_temp.submit('as', 2, true)$q$), 'invalid_day'),
+  ('tomorrow is allowed',           pg_temp.call($q$select pg_temp.submit('as', 1, true)$q$), 'null');
 
 -- ---------------------------------------------------------------------------
--- Late joiner (goal a3, 3 days, 3 needed). As the owner: members joined 10 days ago, the goal started
--- yesterday. U5 joins today, so yesterday counts without U5 and today needs U5 too.
+-- Late joiner (goal a3, 3 days, 3 needed, started yesterday). U5 joins today, so yesterday counts without
+-- U5 and today needs U5 too.
 -- ---------------------------------------------------------------------------
-reset role;
-update public.group_members set joined_at = now() - interval '10 days' where group_id = (select id from check_groups where k = 'a');
-update public.group_goals set start_date = current_date - 1 where id = (select id from check_goals where k = 'a3');
-set role authenticated;
 select pg_temp.act_as(5);
 select public.join_group((select invite_code from check_groups where k = 'a'));
 
@@ -207,6 +232,18 @@ select pg_temp.mark();
 select pg_temp.act_as(5); select pg_temp.submit('a3', 1, true);
 insert into check_results values ('late joiner: U5 met today', pg_temp.events_since('a'), 'goal_met(U5) group_progress(2/3)');
 
+-- Expiry: both slots are taken (a3, as). Once a3's window has passed, starting a goal ends it first.
+select pg_temp.act_as(1);
+insert into check_results values
+  ('cap: both slots taken',         pg_temp.call(format('select (public.start_goal(%L, %L)).id', (select id from check_groups where k = 'a'), 'gain_30min_vs_last_week')), 'too_many_goals');
+reset role;
+update public.group_goals set start_date = current_date - 3 where id = (select id from check_goals where k = 'a3');
+set role authenticated;
+insert into check_results values
+  ('cap: expired goal frees a slot', pg_temp.call(format('select (public.start_goal(%L, %L)).template_id', (select id from check_groups where k = 'a'), 'gain_30min_vs_last_week')), 'gain_30min_vs_last_week');
+insert into check_results values
+  ('cap: expired goal is ended',     (select status from public.group_goals where id = (select id from check_goals where k = 'a3')), 'ended');
+
 -- ---------------------------------------------------------------------------
 -- each_member_n_days (group C: U1, U2; 2 days each).
 -- ---------------------------------------------------------------------------
@@ -218,6 +255,11 @@ select public.join_group((select invite_code from check_groups where k = 'c'));
 select pg_temp.act_as(1);
 insert into check_goals (k, id)
 select 'c2', (public.start_goal((select id from check_groups where k = 'c'), 'check_each_member_2_days')).id;
+reset role;
+update public.group_members set joined_at = now() - interval '10 days' where group_id = (select id from check_groups where k = 'c');
+update public.group_goals set start_date = current_date - 6 where id = (select id from check_goals where k = 'c2');
+set role authenticated;
+select pg_temp.act_as(1);
 
 select pg_temp.mark();
 select pg_temp.submit('c2', 0, true), pg_temp.submit('c2', 3, true);
@@ -250,7 +292,7 @@ select pg_temp.mark();
 select public.submit_weekly_gain((select id from check_groups where k = 'a'), current_setting('check.week')::date, 4);
 insert into check_results values
   ('recap: 1 submitter: not posted',  pg_temp.call(format('select public.post_weekly_recap(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), 'false'),
-  ('sum: 4 members, 1 submitted',     pg_temp.call(format('select public.group_weekly_gain(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), '4');
+  ('sum: null before the recap',      pg_temp.call(format('select public.group_weekly_gain(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), 'null');
 select public.submit_weekly_gain((select id from check_groups where k = 'a'), current_setting('check.week')::date, 5);
 select pg_temp.act_as(2);
 select public.submit_weekly_gain((select id from check_groups where k = 'a'), current_setting('check.week')::date, 3);
@@ -258,6 +300,14 @@ insert into check_results values
   ('recap: 2 submitters: not posted', pg_temp.call(format('select public.post_weekly_recap(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), 'false');
 select pg_temp.act_as(3);
 select public.submit_weekly_gain((select id from check_groups where k = 'a'), current_setting('check.week')::date, 0);
+select public.submit_weekly_gain((select id from check_groups where k = 'a'), date_trunc('week', current_date)::date, 0);
+select pg_temp.act_as(1);
+select public.submit_weekly_gain((select id from check_groups where k = 'a'), date_trunc('week', current_date)::date, 0);
+select pg_temp.act_as(2);
+select public.submit_weekly_gain((select id from check_groups where k = 'a'), date_trunc('week', current_date)::date, 0);
+insert into check_results values
+  ('recap: week not over yet',        pg_temp.call(format('select public.post_weekly_recap(%L, %L)', (select id from check_groups where k = 'a'), date_trunc('week', current_date)::date)), 'false');
+select pg_temp.act_as(3);
 insert into check_results values
   ('recap: 3 submitters: posted',     pg_temp.call(format('select public.post_weekly_recap(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), 'true');
 select pg_temp.act_as(2);
@@ -266,7 +316,7 @@ insert into check_results values
 select pg_temp.act_as(5);
 select public.submit_weekly_gain((select id from check_groups where k = 'a'), current_setting('check.week')::date, 6);
 insert into check_results values
-  ('sum: resubmit replaces, late adds', pg_temp.call(format('select public.group_weekly_gain(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), '14'),
+  ('sum: frozen at the recap (5+3+0)', pg_temp.call(format('select public.group_weekly_gain(%L, %L)', (select id from check_groups where k = 'a'), current_setting('check.week'))), '8'),
   ('recap: one event, (5+3+0)/2 h',   pg_temp.events_since('a'), 'weekly_recap(4.0)'),
   ('recap: payload weekStart',        (select payload ->> 'weekStart' from public.feed_events where group_id = (select id from check_groups where k = 'a') and type = 'weekly_recap'), current_setting('check.week'));
 
