@@ -18,16 +18,19 @@ import app.unscroll.ui.nav.Routes
 /**
  * Local notifications on the "Friends" channel. Tapping one opens the group. Without the notification permission
  * it shows nothing. An Encourage is one notification per row; reactions share one per feed event, which a new
- * reaction updates without sounding again.
+ * reaction updates without sounding again. The channel is high importance so a notice pops up on screen.
  */
 class AndroidFriendsNotifier(private val context: Context) : FriendsNotifier {
     private val channelCreated by lazy {
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.friends_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         ).apply { description = context.getString(R.string.friends_channel_description) }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        // A channel's importance can't change once it exists, so the old default-importance channel is replaced.
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+        manager.createNotificationChannel(channel)
     }
 
     // The permission is checked just before notify().
@@ -41,7 +44,7 @@ class AndroidFriendsNotifier(private val context: Context) : FriendsNotifier {
             .setColor(context.getColor(R.color.brand_orange))
             .setContentTitle(resolve(message.title))
             .setContentText(resolve(message.body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
@@ -80,16 +83,17 @@ class AndroidFriendsNotifier(private val context: Context) : FriendsNotifier {
         return context.getString(text.res, *args)
     }
 
-    private companion object {
-        const val CHANNEL_ID = "friends"
+    internal companion object {
+        const val CHANNEL_ID = "friends_alerts"
+        const val LEGACY_CHANNEL_ID = "friends"
 
         // The tag keeps the two kinds apart, so a row id and an event id never replace each other.
-        fun tag(notice: FriendNotice): String = when (notice) {
+        private fun tag(notice: FriendNotice): String = when (notice) {
             is FriendNotice.Encouraged -> "encourage"
             is FriendNotice.Reacted -> "reaction"
         }
 
-        fun id(notice: FriendNotice): Int = when (notice) {
+        private fun id(notice: FriendNotice): Int = when (notice) {
             is FriendNotice.Encouraged -> notice.id.toInt()
             is FriendNotice.Reacted -> notice.eventId.toInt()
         }
