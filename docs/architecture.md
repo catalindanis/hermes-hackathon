@@ -658,6 +658,8 @@ class FeedRepository {
   add an entry and a string.
 - **Ids.** One notification per Encourage row; reactions share one per feed event, which a new reaction updates
   without sounding again. No notification without `POST_NOTIFICATIONS`.
+- **Channel.** `friends_alerts` is high importance, so a notice pops up on screen. It replaces the old default-
+  importance `friends` channel (deleted on first use), because a channel's importance can't change once it exists.
 - **Reconnects.** Once joined, supabase-kt reconnects the socket and rejoins the channel by itself after a network
   loss. The source fails when sign-in fails or the first join takes longer than `friends.joinTimeoutSeconds` (20, a
   join the server refuses never ends otherwise); `FriendsListener` then waits `friends.reconnectDelaySeconds` (30)
