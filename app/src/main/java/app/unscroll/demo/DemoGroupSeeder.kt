@@ -4,7 +4,6 @@ import app.unscroll.data.remote.model.GoalStatus
 import app.unscroll.data.remote.model.Group
 import app.unscroll.engine.time.Clock
 import app.unscroll.ui.groups.GroupsData
-import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
@@ -25,7 +24,7 @@ class DemoGroupSeeder(private val data: GroupsData, private val wallClock: Clock
             ?: data.createGroup(GROUP_NAME, GROUP_EMOJI).getOrElse { return Result.failure(it) }
 
         val goals = data.goals(group.id).getOrElse { return Result.failure(it) }
-        val today = LocalDate.ofInstant(wallClock.now(), ZoneOffset.UTC)
+        val today = wallClock.now().atZone(ZoneOffset.UTC).toLocalDate()
         val running = goals.any {
             it.templateId == CURFEW_TEMPLATE && it.status != GoalStatus.ENDED && !today.isAfter(it.lastDay)
         }
