@@ -94,6 +94,7 @@ class SupabasePlusRepository(
         }
     }
 
+    // The three referral calls below never publish [status], so they run outside the `publishing` lock on purpose.
     override suspend fun myReferralCode(): Result<String> = remote.run { client, _ ->
         client.postgrest.rpc("my_referral_code").decodeAs<String>()
     }

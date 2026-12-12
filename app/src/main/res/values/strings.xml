@@ -388,7 +388,7 @@
     <string name="settings_privacy_summary">Only “goal met: yes/no”, rounded group totals and the Plus and invite details listed below. Never app names or minutes.</string>
     <string name="settings_privacy_local">Never leaves your phone: which apps you use, when and for how long, how often you open them, your ratings, your hobby and what you try.</string>
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
-    <string name="settings_privacy_plus">If you use Plus or invite codes, these are sent too: your Plus end date, your invite code, who invited whom, and that a friend you invited qualified (reached a ripe mandarin, which earns you a free week). Never good days, minutes or apps.</string>
+    <string name="settings_privacy_plus">If you use Plus or invite codes, these are sent too: your Plus end date, your invite code, who invited whom, that a friend you invited qualified, and, if a friend invited you, when your mandarin ripened (which earns them a free week). Never good days, minutes or apps.</string>
 
     <!-- Placeholders until the Plus and gift screens land (#79, #80). -->
     <string name="plus_title">Clemio Plus</string>
