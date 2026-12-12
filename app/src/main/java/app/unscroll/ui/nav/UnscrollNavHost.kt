@@ -35,8 +35,6 @@ import app.unscroll.data.remote.model.Group
 import app.unscroll.ui.components.LoadingScreen
 import app.unscroll.ui.feed.FeedViewModel
 import app.unscroll.ui.feed.feedViewModelFactory
-import app.unscroll.ui.gifts.GiftRedeemScreen
-import app.unscroll.ui.gifts.GiftsScreen
 import app.unscroll.ui.groups.EntryMode
 import app.unscroll.ui.groups.ErrorMessage
 import app.unscroll.ui.groups.GroupDetailViewModel
@@ -50,6 +48,7 @@ import app.unscroll.ui.groups.GroupsViewModel
 import app.unscroll.ui.groups.groupDetailViewModelFactory
 import app.unscroll.ui.groups.groupEntryViewModelFactory
 import app.unscroll.ui.groups.groupsViewModelFactory
+import app.unscroll.ui.invite.InviteScreen
 import app.unscroll.ui.plus.PlusScreen
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
@@ -100,7 +99,7 @@ fun UnscrollNavHost(
                     uiState,
                     onOpenReflection = { navController.openTab(TopLevelDestination.REFLECT) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS, navOptions { launchSingleTop = true }) },
-                    onHarvest = { navController.navigate(Routes.GIFTS, navOptions { launchSingleTop = true }) },
+                    onOpenInvite = { navController.navigate(Routes.INVITE, navOptions { launchSingleTop = true }) },
                     onOpenPlus = { navController.navigate(Routes.PLUS, navOptions { launchSingleTop = true }) },
                     onMandarinShown = viewModel::onMandarinShown
                 )
@@ -204,17 +203,15 @@ fun UnscrollNavHost(
             composable(Routes.PLUS) {
                 PlusScreen(onBack = { navController.popBackStack() })
             }
-            composable(Routes.GIFTS) {
-                GiftsScreen(onBack = { navController.popBackStack() })
+            composable(Routes.INVITE) {
+                InviteScreen(onBack = { navController.popBackStack() })
             }
             composable(
-                route = Routes.GIFT,
-                deepLinks = listOf(navDeepLink { uriPattern = Routes.GIFT_DEEP_LINK })
-            ) { entry ->
-                GiftRedeemScreen(
-                    code = entry.arguments?.getString(Routes.ARG_CODE).orEmpty(),
-                    onBack = { navController.popBackStack() }
-                )
+                route = Routes.INVITE_CODE,
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.INVITE_DEEP_LINK })
+            ) {
+                // The app is past onboarding here, the only place a code can be used (ADR 0007).
+                InviteScreen(onBack = { navController.popBackStack() }, openedFromLink = true)
             }
         }
 

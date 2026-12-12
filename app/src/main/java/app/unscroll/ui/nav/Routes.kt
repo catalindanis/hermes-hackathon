@@ -11,16 +11,16 @@ object Routes {
     /** The Plus plans screen. */
     const val PLUS = "plus"
 
-    /** The gifts the person has unlocked. */
-    const val GIFTS = "gifts"
+    /** The invite screen: the person's referral code and Share (#80). */
+    const val INVITE = "invite"
 
     const val ARG_ID = "id"
     const val ARG_CODE = "code"
     const val GROUP = "group/{$ARG_ID}"
     const val JOIN = "join/{$ARG_CODE}"
 
-    /** Redeeming the gift code from a gift link. Typing a code in (#80) needs its own route or an optional argument. */
-    const val GIFT = "gift/{$ARG_CODE}"
+    /** Opened by an invite link. Codes are entered only during onboarding (#80), so after it this only explains that. */
+    const val INVITE_CODE = "invite/{$ARG_CODE}"
 
     /** Joining by code or creating a group; [JOIN] is the same screen with the code from a link. */
     const val GROUP_START = "groups/start"
@@ -34,8 +34,8 @@ object Routes {
     /** Matched by the join intent filter in AndroidManifest.xml. */
     const val JOIN_DEEP_LINK = "$SCHEME://$JOIN"
 
-    /** Matched by the gift intent filter in AndroidManifest.xml. */
-    const val GIFT_DEEP_LINK = "$SCHEME://$GIFT"
+    /** Matched by the invite intent filter in AndroidManifest.xml. */
+    const val INVITE_DEEP_LINK = "$SCHEME://$INVITE_CODE"
 
     /** Opened by friend notifications through an explicit intent, so it needs no intent filter. */
     const val GROUP_DEEP_LINK = "$SCHEME://$GROUP"
@@ -51,8 +51,6 @@ object Routes {
     /** The invite link people share. */
     fun joinLink(code: String) = "$SCHEME://${join(code)}"
 
-    fun gift(code: String) = "gift/$code"
-
-    /** The gift link people share. */
-    fun giftLink(code: String) = "$SCHEME://${gift(code)}"
+    /** The referral link people share from the invite screen. */
+    fun inviteLink(code: String) = "$SCHEME://invite/$code"
 }

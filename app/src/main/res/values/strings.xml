@@ -338,7 +338,7 @@
     <string name="mandarin_next_week">The next stage opens in week %1$d</string>
     <string name="mandarin_ripe">Clemi is ripe.</string>
     <string name="mandarin_description">Clemi the mandarin, stage %1$d of %2$d. %3$s</string>
-    <string name="mandarin_harvest">Harvest</string>
+    <string name="mandarin_invite">Invite a friend</string>
     <string name="mandarin_plus">See Clemio Plus</string>
 
     <!-- Reflection screen. -->
@@ -390,10 +390,9 @@
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
     <string name="settings_privacy_plus">If you use Plus or gifts, these are sent too: your Plus end date and how you got it (demo or gift), the gift codes you create (which shows you reached that stage of the mandarin), and who used whose gift code.</string>
 
-    <!-- Placeholders until the Plus and gift screens land (#79, #80). -->
+    <!-- Placeholders until the Plus and invite screens land (#79, #80). -->
     <string name="plus_title">Clemio Plus</string>
-    <string name="gifts_title">Gifts</string>
-    <string name="gift_redeem_title">Redeem a gift</string>
+    <string name="invite_title">Invite a friend</string>
     <string name="placeholder_coming_soon">Coming soon.</string>
-    <string name="gift_redeem_code">Code: %1$s</string>
+    <string name="invite_link_after_onboarding">Invite codes are entered when you start. This one can\'t be used on this phone now, but you can still invite your own friends.</string>
 </resources>
