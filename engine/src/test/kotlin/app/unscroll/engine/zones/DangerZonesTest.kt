@@ -5,6 +5,7 @@ import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.model.Session
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -109,6 +110,18 @@ class DangerZonesTest {
         val zones = DangerZones.compute(emptyList(), sessions, ZonesConfig(topN = 1), zone)
 
         assertEquals(setOf(ZoneKey(DayOfWeek.MONDAY, 22, APP)), zones)
+    }
+
+    @Test(timeout = 2_000)
+    fun aHalfHourClockChangeDoesNotStallTheSplit() {
+        // On 5 April 2026, Lord Howe Island goes from 02:00 back to 01:30. This starts at the second 01:45.
+        val zone = ZoneId.of("Australia/Lord_Howe")
+        val start = Instant.parse("2026-04-04T15:15:00Z")
+        val sessions = listOf(Session(APP, start, end = start.plusSeconds(30 * 60)))
+
+        val zones = DangerZones.compute(emptyList(), sessions, ZonesConfig(minPercentile = 0.0), zone)
+
+        assertEquals(setOf(ZoneKey(DayOfWeek.SUNDAY, 1, APP), ZoneKey(DayOfWeek.SUNDAY, 2, APP)), zones)
     }
 
     @Test

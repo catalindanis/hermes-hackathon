@@ -54,6 +54,13 @@ object DangerZones {
         return millis
     }
 
-    private fun nextHour(at: Instant, zone: ZoneId): Instant =
-        at.atZone(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant()
+    /**
+     * When the local clock next shows a full hour, always later than [at]. It adds the rest of the hour to [at]
+     * because truncating the local time can go back past [at] around a half-hour clock change.
+     */
+    private fun nextHour(at: Instant, zone: ZoneId): Instant {
+        val time = at.atZone(zone).toLocalTime()
+        val intoHour = Duration.between(time.truncatedTo(ChronoUnit.HOURS), time)
+        return at.plus(Duration.ofHours(1).minus(intoHour))
+    }
 }
