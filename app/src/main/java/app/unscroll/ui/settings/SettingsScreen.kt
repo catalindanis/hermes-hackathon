@@ -43,6 +43,7 @@ fun SettingsScreen(
     onVersionTap: () -> Unit,
     onEnableDemo: () -> Unit,
     onDisableDemo: () -> Unit,
+    onEvaluateToday: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -97,7 +98,7 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_privacy_groups), style = MaterialTheme.typography.bodyMedium)
         }
 
-        if (uiState.showDemo) DemoSection(uiState, onEnableDemo, onDisableDemo)
+        if (uiState.showDemo) DemoSection(uiState, onEnableDemo, onDisableDemo, onEvaluateToday)
         Text(
             stringResource(R.string.settings_version, versionName),
             style = MaterialTheme.typography.bodyMedium,
@@ -112,7 +113,12 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun DemoSection(uiState: SettingsUiState, onEnable: () -> Unit, onDisable: () -> Unit) {
+private fun DemoSection(
+    uiState: SettingsUiState,
+    onEnable: () -> Unit,
+    onDisable: () -> Unit,
+    onEvaluateToday: () -> Unit
+) {
     Text(stringResource(R.string.demo_title), style = MaterialTheme.typography.titleLarge)
     Text(
         stringResource(R.string.demo_body),
@@ -128,6 +134,25 @@ private fun DemoSection(uiState: SettingsUiState, onEnable: () -> Unit, onDisabl
         }
     }
     if (uiState.failed) Text(stringResource(R.string.demo_failed), style = MaterialTheme.typography.bodyMedium)
+
+    Text(
+        stringResource(R.string.demo_evaluate_body),
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center
+    )
+    OutlinedButton(onClick = onEvaluateToday, enabled = !uiState.busy, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.demo_evaluate))
+    }
+    uiState.evaluation?.let {
+        Text(evaluationText(it), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun evaluationText(evaluation: Evaluation): String = when (evaluation) {
+    is Evaluation.Sent -> stringResource(R.string.demo_evaluate_sent, evaluation.results)
+    Evaluation.NothingToSend -> stringResource(R.string.demo_evaluate_none)
+    is Evaluation.Failed -> stringResource(evaluation.messageRes)
 }
 
 @Composable

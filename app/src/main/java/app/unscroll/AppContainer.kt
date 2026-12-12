@@ -23,13 +23,16 @@ import app.unscroll.demo.DemoController
 import app.unscroll.demo.DemoSeeder
 import app.unscroll.engine.bandit.VariantSelector
 import app.unscroll.engine.catalog.CatalogParser
+import app.unscroll.engine.catalog.CategoryCatalog
 import app.unscroll.engine.catalog.PromptCatalog
 import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.goals.GoalMetricRegistry
 import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.InsightCatalogParser
 import app.unscroll.engine.interventions.InterventionPolicy
+import app.unscroll.engine.progress.ForgivingProgress
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
@@ -44,6 +47,10 @@ import app.unscroll.sensing.AndroidUsageEventSource
 import app.unscroll.sensing.UsageEventSource
 import app.unscroll.sensing.UsageHistoryImporter
 import app.unscroll.sensing.UsageMonitor
+import app.unscroll.sync.GoalEvaluator
+import app.unscroll.sync.GoalSyncScheduler
+import app.unscroll.sync.LocalGoalUsageSource
+import app.unscroll.sync.RepositoryGoalSyncRemote
 import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -195,9 +202,30 @@ class AppContainer(val context: Context) {
     val goalRepository = GoalRepository(supabase, authRepository)
     val feedRepository = FeedRepository(supabase, authRepository)
 
+    val categoryCatalog: CategoryCatalog by lazy { CatalogParser.categories(readCatalog("categories")) }
+
+    /** Decides each day's group goals on the device and sends only the answers (#21). */
+    val goalEvaluator: GoalEvaluator by lazy {
+        GoalEvaluator(
+            remote = RepositoryGoalSyncRemote(goalRepository, groupRepository),
+            usage = LocalGoalUsageSource(localRepository, clock),
+            settings = settingsStore,
+            metrics = GoalMetricRegistry.create(categoryCatalog, clock),
+            progress = ForgivingProgress(config.progress, clock),
+            clock = clock,
+            log = { Log.w("GoalSync", it) }
+        )
+    }
+
     /** Continues demo time if demo mode was on when the process ended. */
     fun restoreDemo() {
         appScope.launch { demoController.restore() }
+    }
+
+    /** Plans the daily goal evaluation and one run now for missed days. Safe to call on every launch. */
+    fun startGoalSync() {
+        if (!supabase.isConfigured) return
+        appScope.launch { GoalSyncScheduler.schedule(context, wallClock, config.goals) }
     }
 
     /**

@@ -64,7 +64,8 @@ data class ZonesConfig(val topN: Int = 5, val minPercentile: Double = 0.75, val 
 
 data class GroupConfig(val maxMembers: Int = 6)
 
-data class GoalsConfig(val maxActivePerGroup: Int = 2)
+/** [evaluateDelayMinutes]: how long after local midnight the daily goal evaluation runs, so sensing has saved the day. */
+data class GoalsConfig(val maxActivePerGroup: Int = 2, val evaluateDelayMinutes: Int = 10)
 
 data class RecapConfig(val minMembers: Int = 3)
 

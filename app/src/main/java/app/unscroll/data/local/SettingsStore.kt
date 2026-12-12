@@ -35,7 +35,13 @@ data class Settings(
     val demoStartedAt: Instant? = null,
     /** True once the first-run usage history backfill has been saved. */
     val historyImported: Boolean = false,
-    val triedExperiment: TriedExperiment? = null
+    val triedExperiment: TriedExperiment? = null,
+    /** The one day whose goal result is sent without the person's name ("hide my name today"). Null = no day. */
+    val hiddenNameDay: LocalDate? = null,
+    /** One entry per daily goal result already sent, so a day is sent once. The evaluator owns the format. */
+    val submittedResults: Set<String> = emptySet(),
+    /** One entry per group and week whose weekly gain pass is done. The evaluator owns the format. */
+    val submittedGains: Set<String> = emptySet()
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -52,7 +58,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty(),
             demoStartedAt = prefs[DEMO_STARTED_AT]?.let(Instant::ofEpochMilli),
             historyImported = prefs[HISTORY_IMPORTED] ?: false,
-            triedExperiment = triedExperiment(prefs)
+            triedExperiment = triedExperiment(prefs),
+            hiddenNameDay = prefs[HIDDEN_NAME_DAY]?.let(LocalDate::ofEpochDay),
+            submittedResults = prefs[SUBMITTED_RESULTS] ?: emptySet(),
+            submittedGains = prefs[SUBMITTED_GAINS] ?: emptySet()
         )
     }
 
@@ -127,6 +136,21 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         }
     }
 
+    /** Hides the person's name on the goal result of [day], or shows it again for every day when null. */
+    suspend fun setHiddenNameDay(day: LocalDate?) {
+        dataStore.edit { if (day == null) it.remove(HIDDEN_NAME_DAY) else it[HIDDEN_NAME_DAY] = day.toEpochDay() }
+    }
+
+    /** Changes the sent daily results in one step, so a pass that ends early can't overwrite another one. */
+    suspend fun updateSubmittedResults(transform: (Set<String>) -> Set<String>) {
+        dataStore.edit { it[SUBMITTED_RESULTS] = transform(it[SUBMITTED_RESULTS] ?: emptySet()) }
+    }
+
+    /** Like [updateSubmittedResults], for the weekly gains. */
+    suspend fun updateSubmittedGains(transform: (Set<String>) -> Set<String>) {
+        dataStore.edit { it[SUBMITTED_GAINS] = transform(it[SUBMITTED_GAINS] ?: emptySet()) }
+    }
+
     private fun triedExperiment(prefs: Preferences): TriedExperiment? {
         val id = prefs[EXPERIMENT_ID] ?: return null
         val week = prefs[EXPERIMENT_WEEK] ?: return null
@@ -144,6 +168,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val HISTORY_IMPORTED = booleanPreferencesKey("history_imported")
         val EXPERIMENT_ID = stringPreferencesKey("experiment_id")
         val EXPERIMENT_WEEK = longPreferencesKey("experiment_week")
+        val HIDDEN_NAME_DAY = longPreferencesKey("hidden_name_day")
+        val SUBMITTED_RESULTS = stringSetPreferencesKey("submitted_results")
+        val SUBMITTED_GAINS = stringSetPreferencesKey("submitted_gains")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =

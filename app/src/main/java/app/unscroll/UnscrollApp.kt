@@ -14,5 +14,6 @@ class UnscrollApp : Application() {
         container = AppContainer(this)
         container.restoreDemo()
         container.startSession()
+        container.startGoalSync()
     }
 }

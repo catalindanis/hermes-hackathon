@@ -2,8 +2,10 @@ package app.unscroll.ui.settings
 
 import app.unscroll.data.local.InMemoryDataStore
 import app.unscroll.data.local.SettingsStore
+import app.unscroll.data.remote.RemoteError
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.config.ConfigOverrides
+import app.unscroll.sync.SyncReport
 import app.unscroll.ui.onboarding.TargetChoice
 import java.io.IOException
 import java.time.Instant
@@ -42,7 +44,19 @@ class SettingsViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = SettingsViewModel(settings, AppConfig(), { enable() }, { disables++ })
+    private var report = SyncReport()
+    private var evaluations = 0
+
+    private fun viewModel() = SettingsViewModel(
+        settings,
+        AppConfig(),
+        { enable() },
+        { disables++ },
+        {
+            evaluations++
+            report
+        }
+    )
 
     private fun SettingsViewModel.value(timing: Timing) = uiState.value.timings.first { it.timing == timing }
 
@@ -193,6 +207,70 @@ class SettingsViewModelTest {
         viewModel.onEnableDemo()
 
         assertTrue(viewModel.uiState.value.failed)
+        assertFalse(viewModel.uiState.value.busy)
+    }
+
+    @Test
+    fun evaluatingTodayShowsHowManyResultsWereSent() = runTest {
+        report = SyncReport(resultsSent = 2)
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.evaluation)
+
+        viewModel.onEvaluateToday()
+
+        assertEquals(1, evaluations)
+        assertEquals(Evaluation.Sent(2), viewModel.uiState.value.evaluation)
+        assertFalse(viewModel.uiState.value.busy)
+        assertFalse(viewModel.uiState.value.failed)
+    }
+
+    @Test
+    fun evaluatingTodayWithNothingToSendSaysSo() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onEvaluateToday()
+
+        assertEquals(Evaluation.NothingToSend, viewModel.uiState.value.evaluation)
+    }
+
+    @Test
+    fun evaluatingTodayShowsTheFriendlyErrorAndClearsTheOldResult() = runTest {
+        val viewModel = viewModel()
+        report = SyncReport(resultsSent = 1)
+        viewModel.onEvaluateToday()
+
+        report = SyncReport(error = RemoteError(RemoteError.Kind.NETWORK))
+        viewModel.onEvaluateToday()
+
+        assertEquals(Evaluation.Failed(RemoteError.Kind.NETWORK.messageRes), viewModel.uiState.value.evaluation)
+    }
+
+    @Test
+    fun evaluatingTodayIgnoresTapsWhileWorking() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = SettingsViewModel(settings, AppConfig(), {}, {}, {
+            evaluations++
+            gate.await()
+            SyncReport(resultsSent = 1)
+        })
+
+        viewModel.onEvaluateToday()
+        viewModel.onEvaluateToday()
+        assertTrue(viewModel.uiState.value.busy)
+        gate.complete(Unit)
+
+        assertEquals(1, evaluations)
+        assertEquals(Evaluation.Sent(1), viewModel.uiState.value.evaluation)
+    }
+
+    @Test
+    fun evaluatingTodayShowsAMessageWhenItBreaks() = runTest {
+        val viewModel = SettingsViewModel(settings, AppConfig(), {}, {}, { throw IOException("disk full") })
+
+        viewModel.onEvaluateToday()
+
+        assertTrue(viewModel.uiState.value.failed)
+        assertNull(viewModel.uiState.value.evaluation)
         assertFalse(viewModel.uiState.value.busy)
     }
 }
