@@ -34,6 +34,7 @@ class SettingsStoreTest {
         assertEquals(defaults, settings.targetPackages)
         assertNull(settings.hobby)
         assertFalse(settings.demoMode)
+        assertFalse(settings.historyImported)
         assertEquals(emptyMap(), settings.configOverrides)
     }
 
@@ -44,6 +45,7 @@ class SettingsStoreTest {
         store.setTargetPackages(setOf("a", "b"))
         store.setHobby("guitar")
         store.startDemo(Instant.ofEpochMilli(5_000), LocalDate.of(2026, 12, 1))
+        store.setHistoryImported(true)
         store.setConfigOverrides(mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6)))
 
         val settings = store.settings.first()
@@ -55,7 +57,8 @@ class SettingsStoreTest {
                 hobby = "guitar",
                 demoMode = true,
                 configOverrides = mapOf("fade.maxAlpha" to JsonPrimitive(0.4), "plan.weeks" to JsonPrimitive(6)),
-                demoStartedAt = Instant.ofEpochMilli(5_000)
+                demoStartedAt = Instant.ofEpochMilli(5_000),
+                historyImported = true
             ),
             settings
         )

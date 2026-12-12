@@ -22,6 +22,7 @@
   "plan.rampStart": 0.2,
   "zones.topN": 5,
   "zones.minPercentile": 0.75,
+  "zones.historyDays": 28,
   "group.maxMembers": 6,
   "goals.maxActivePerGroup": 2,
   "recap.minMembers": 3,

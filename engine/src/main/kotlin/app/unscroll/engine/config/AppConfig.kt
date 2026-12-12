@@ -59,7 +59,8 @@ data class BanditConfig(val noveltyWindow: Int = 3)
 
 data class PlanConfig(val weeks: Int = 8, val observationDays: Int = 7, val rampStart: Double = 0.2)
 
-data class ZonesConfig(val topN: Int = 5, val minPercentile: Double = 0.75)
+/** [historyDays]: how many past days of sessions and opens the danger zones are computed from. */
+data class ZonesConfig(val topN: Int = 5, val minPercentile: Double = 0.75, val historyDays: Int = 28)
 
 data class GroupConfig(val maxMembers: Int = 6)
 

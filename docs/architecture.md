@@ -12,8 +12,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
 > quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
 > `AppContainer`), onboarding (#23), the intervention policy (#11), the quests and suggestions screen (#25),
-> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19) and demo mode (#17)
-> exist.
+> the Today screen (#24), the group RPCs (#18), the goal, feed and weekly-gain SQL (#19), demo mode (#17) and
+> production sensing (#13: `UsageMonitor`, history backfill, daily summaries, boot restart) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -45,7 +45,7 @@ flowchart LR
 |---|---|---|
 | Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
 | Config | Loads `assets/config/defaults.json`, overlays the Supabase `app_config` table (cached) and exposes a typed `AppConfig` | `app/.../config/` |
-| Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It emits `AppOpened`/`AppClosed` (the #3 spike emits `ForegroundChange` from `ForegroundTracker`; #13 renames it). `UsageHistoryImporter` backfills about 7 days on first run. | `app/.../sensing/` |
+| Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It feeds `UsageMonitor` (built in `AppContainer`), which records opens and sessions and publishes `events: SharedFlow<SensingEvent>`. `UsageHistoryImporter` backfills what Android still keeps on first run, and `BootReceiver` restarts the service. See "Sensing (#13)" below. | `app/.../sensing/` |
 | Overlay | `OverlayManager` puts layers in a `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (touch-through, alpha grows), `TimeBarLayer`, plus the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`) and `Haptics`. It restores everything when you leave the target app. | `app/.../overlay/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
@@ -245,6 +245,34 @@ to 24:00. So a day is final right after its midnight, and the early hours of a n
 `DayUsage.activeIntervals` must hold every interval that overlaps the day, including one that started the
 evening before.
 
+## Sensing (#13)
+- **Flow:** the service reads resume events. `TargetEvents` (over `ForegroundTracker`) turns them into
+  `AppOpened`/`AppClosed` for the targets in `SettingsStore`, and `UsageMonitor` passes them to `SessionTracker`,
+  then saves every changed session and each open (outcome `IGNORED` until #15 sets it) through `LocalRepository`.
+- **Times:** live opens and sessions are stamped with the injected `Clock` when they are detected (about 1 s late),
+  so the faster demo clock works. Only the `UsageStatsManager` query range uses `AppContainer.wallClock`.
+  Backfilled history keeps the events' own (wall-clock) times.
+- **Opens:** every entry into a target is an open, including a direct switch from one target to another and a
+  return within `session.gapSeconds` (the session itself resumes).
+- **`SensingEvent`** (for #16): `Opened(context, openId)`, `Tick(context)` on every poll while a target is in front
+  (about every `poll.activeMs`), and `Closed(pkg, at)`. The `SessionContext` holds the friction timer, the decayed
+  opens since local midnight, the plan week (`PlanSchedule.week` from the install date, week 1 without one) and
+  whether now is in a danger zone. The flow is hot and drops the oldest events when a collector falls 64 behind.
+- **Danger zones** come from the last `zones.historyDays` days, on start and at each day rollover.
+- **Start** (each time the service starts; safe to repeat): close orphaned running sessions (end = the first
+  screen off or other app after their start in the usage events, else now), import the history once
+  (`Settings.historyImported`: `queryEvents` from 0, replayed by `HistoryReplay` with the targets of that moment,
+  saved in one transaction that skips opens already saved), roll over, then pick up a target already in front
+  (the newest resume of the last day). The import waits until onboarding is done (install date set), so it
+  uses the chosen targets even when a reboot starts the service mid-onboarding. Monitor calls finish even when the poll is cancelled
+  (`NonCancellable`), so Room and the in-memory state agree.
+- **Day rollover** is checked on every poll. It writes a `DailySummary` (`DailySummaries.build`) for each finished
+  day after the newest saved one (or from the install date or oldest session, whichever is first), and reloads danger zones and today's opens.
+- **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is
+  granted. Every poll, callback and start step is caught and logged; release builds log only the exception type.
+- **Debug builds** still show the spike's test tint on `Opened` and hide it on `Closed`, until #14/#16.
+- **Config** comes from `assets/config/defaults.json` (`AppContainer.config`); #30 adds the remote overlay.
+
 ## Sensing findings (spike #3)
 - **Latency:** opens are detected after 0.14 to 0.6 s and exits after 0.72 to 0.75 s on a Galaxy S24+
   (SM-S926B, Android 17, One UI 9). On an API 37 emulator, opens take 0.1 to 1.1 s. The time is the poll
@@ -288,11 +316,11 @@ install date) and the user's overrides of config values.
   at local midnight, a running session counts up to now, minutes are rounded down, and the active intervals are the
   cut sessions. `DailySummary` is stored separately for open counts. A past day counts as recorded only if it
   has sessions or a `DailySummary` (the Today screen leaves other days out of good days and the trend), so
-  sensing (#13) must save a summary for every monitored day, days without target app use and missed rollovers
-  included. A session left running (null end) after
-  the process died counts up to now on every day since, so sensing (#13) must close orphaned sessions on start.
+  sensing saves a summary for every monitored day, from the install date (or the oldest session) on, days without
+  target app use and missed rollovers included. A session left running (null end) after the process died would
+  count up to now on every day since, so sensing closes orphaned sessions on start.
   `observeDayUsage` re-emits on session writes only.
-- `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>`. Target packages fall back to
+- `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>` (including `historyImported`). Target packages fall back to
   `targets.defaultPackages`. Config overrides are stored as a JSON object in the `ConfigOverrides.merge` format.
 - The schema is version 1 with `fallbackToDestructiveMigration()`: a schema change wipes local history until real
   migrations are added.
@@ -413,7 +441,7 @@ while `daily_results.day` is the phone's local date, so these can differ by a da
   "stoppingPoint.minutes": 25, "stoppingPoint.dangerZoneEarlyMinutes": 5, "windDown.leadMinutes": 2,
   "bandit.noveltyWindow": 3,
   "plan.weeks": 8, "plan.observationDays": 7, "plan.rampStart": 0.2,
-  "zones.topN": 5, "zones.minPercentile": 0.75,
+  "zones.topN": 5, "zones.minPercentile": 0.75, "zones.historyDays": 28,
   "group.maxMembers": 6, "goals.maxActivePerGroup": 2,
   "recap.minMembers": 3,
   "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
@@ -436,7 +464,7 @@ not read by the build. Never commit real values.
 
 ## Permissions
 `PACKAGE_USAGE_STATS` (granted by the user in Settings), `SYSTEM_ALERT_WINDOW`,
-`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `VIBRATE`,
+`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`,
 `INTERNET`. `WRITE_SECURE_SETTINGS` is optional and needed only for true grayscale:
 `adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS`.
 `android:allowBackup="false"`.
@@ -459,8 +487,9 @@ not read by the build. Never commit real values.
 - Windows: if Gradle fails with `Unable to establish loopback connection`, your temp path has a space or an
   8.3 short name. Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/Users/Public/gradle-tmp` (any folder
   path without spaces).
-- Sensing spike: install the debug build and open **Unscroll Debug**. Grant the three permissions, tap
-  Start monitor, then open a target app and watch `adb logcat -s UsageMonitor`. On an emulator you can grant
+- Sensing: install the debug build and open **Unscroll Debug**. Grant the three permissions, tap
+  Start monitor, then open a target app and watch `adb logcat -s UsageMonitor`. After `adb reboot` the
+  notification comes back by itself once the phone is unlocked. On an emulator you can grant
   them faster with `adb shell appops set app.unscroll GET_USAGE_STATS allow`, the same for
   `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
