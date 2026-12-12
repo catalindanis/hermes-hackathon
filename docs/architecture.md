@@ -483,7 +483,9 @@ while `daily_results.day` is the phone's local date, so these can differ by a da
 `AppContainer.baseConfig` is the first two, `AppContainer.config` all three. Both are built once per process.
 On every launch `AppContainer.startSession()` fetches `app_config` in the background and replaces the cache
 (`filesDir/app_config.json`), so remote changes apply on the next launch. A failed fetch, or no Supabase, keeps
-the cached copy. Screens that edit overrides merge them over `baseConfig`.
+the cached copy. Screens that edit overrides merge them over `baseConfig`. `demo.timeScale` and the
+`SettingsStore` default targets are read from `baseConfig`. After changing `demo.timeScale` remotely, reseed
+demo mode.
 
 They're read at build time and turned into `BuildConfig` fields: the environment variable wins, then
 `local.properties` (git-ignored), else an empty string (the build still succeeds). `.env` files are

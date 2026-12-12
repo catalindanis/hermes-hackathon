@@ -47,6 +47,13 @@ class ConfigLoaderTest {
     }
 
     @Test
+    fun anEmptyRemoteTargetListKeepsTheDefault() {
+        file.writeText("""{"targets.defaultPackages": []}""")
+
+        assertEquals(AppConfig().targets, loader().base().targets)
+    }
+
+    @Test
     fun aMissingOrBrokenCacheGivesTheDefaults() {
         assertEquals(26, loader().base().stoppingPoint.minutes)
 

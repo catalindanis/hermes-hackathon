@@ -36,7 +36,8 @@ object ConfigOverrides {
         // copy() rather than constructors: a field missing here then keeps the base value.
         return base.copy(
             targets = base.targets.copy(
-                defaultPackages = overrides["targets.defaultPackages"].asStringList() ?: base.targets.defaultPackages
+                defaultPackages = overrides["targets.defaultPackages"].asStringList()?.takeIf { it.isNotEmpty() }
+                    ?: base.targets.defaultPackages
             ),
             poll = base.poll.copy(
                 activeMs = int("poll.activeMs", base.poll.activeMs, min = 100),
