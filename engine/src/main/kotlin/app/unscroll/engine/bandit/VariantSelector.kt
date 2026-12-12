@@ -24,7 +24,8 @@ data class BanditState(
 /**
  * Thompson sampling over one Beta(α,β) per (intervention, variant), with a novelty penalty: up to
  * `bandit.noveltyWindow` recently shown variants sit out, as long as [MIN_CANDIDATES] stay eligible, so that
- * ratings still have an effect. A variant is never shown twice in a row when there is another one.
+ * ratings still have an effect. With a window of at least 1, a variant is never shown twice in a row when there
+ * is another one.
  *
  * Safe to call from several threads: the service picks while the UI rewards.
  */

@@ -36,10 +36,10 @@
     <string name="prompt_pause_one_breath">Take one breath. Then you choose.</string>
     <string name="prompt_pause_how_feel">How do you feel right now? You can open it, or wait a little.</string>
     <string name="prompt_pause_right_time">Is now a good time for this?</string>
-    <string name="prompt_wind_down_two_minutes">Wind down in 2 minutes.</string>
-    <string name="prompt_wind_down_last_one">In 2 minutes there is a good place to stop. Pick one last thing to watch.</string>
+    <string name="prompt_wind_down_two_minutes">Time to start winding down.</string>
+    <string name="prompt_wind_down_last_one">A good place to stop is close. Pick one last thing to watch.</string>
     <string name="prompt_wind_down_soon">A good stopping point is coming soon.</string>
-    <string name="prompt_wind_down_finish">You can start to finish what you are looking at.</string>
+    <string name="prompt_wind_down_finish">Now is a good time to finish what you are looking at.</string>
     <string name="prompt_wind_down_stretch">Almost at a stopping point. Relax your shoulders.</string>
     <string name="prompt_stop_good_point">This is a good stopping point.</string>
     <string name="prompt_stop_natural_break">Here is a natural break. Stop here if you like.</string>
