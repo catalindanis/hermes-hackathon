@@ -63,7 +63,8 @@
   keeps working). Never crash the foreground service. Catch and log instead.
 - **Supabase:**
   - Schema changes are new numbered files in `supabase/migrations/`; never edit one that's merged.
-  - Every table has RLS turned on with explicit policies.
+  - Every table has RLS turned on with explicit policies, and explicit `grant`s to `authenticated`
+    for what those policies allow (new Supabase projects grant the API roles nothing by default).
   - Logic that must not be spoofed (feed, caps, progress) lives in SQL triggers or
     `security definer` RPCs.
 

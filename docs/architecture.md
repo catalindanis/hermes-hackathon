@@ -185,7 +185,13 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 **Privacy rules (enforced by schema and RLS):**
 - No minutes, package names or diagnosis ever reach the server.
 - Members can read only their own groups' rows.
+- `daily_results` is readable only by the user it belongs to, not by other members, so a missed day
+  stays private. Group progress reaches the phones through feed events.
 - `daily_results` and `weekly_gains` can be inserted or updated only by the user they belong to.
+  `daily_results` is written directly by the app, only for goals of the user's groups and only for
+  days inside the goal's window; `weekly_gains` only through the `submit_weekly_gain` RPC.
+- Clients never write `groups`, `group_members`, `group_goals` or `feed_events` directly. RPCs and
+  triggers do. Policies use the `security definer` helper `is_member(group_id)`.
 - `weekly_gains` has no SELECT policy. Phones read it only through the `group_weekly_gain` RPC,
   which returns the sum and returns `null` when the group has fewer than 3 members.
 - A missed day never creates a feed event.
@@ -204,8 +210,8 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 | `submit_weekly_gain(group_id, week_start, half_hours)` | RPC | Upsert of the caller's own row |
 | `group_weekly_gain(group_id, week_start)` | RPC → `int \| null` | Sum of half-hours, or null when there are fewer than 3 members |
 | `post_weekly_recap(group_id, week_start)` | RPC, idempotent | Writes `weekly_recap {hoursGained}` once per week. Any member's app calls it on Monday. |
-| Feed | select `feed_events` + `reactions` | Realtime on `feed_events` and `reactions` filtered by `group_id` |
-| Encourage | insert `encouragements(to_user, template_key)` | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
+| Feed | select `feed_events` + `reactions` | Realtime INSERT on `feed_events` filtered by `group_id`, and INSERT on `reactions` with no filter (it has no `group_id`; RLS limits it to your groups). Don't subscribe to reaction DELETEs: Realtime doesn't apply RLS to them. |
+| Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
 
 **Feed event types:** `member_joined`, `goal_started`, `goal_met`, `group_progress`,
 `goal_completed`, `weekly_recap`. The payload holds only template and goal keys and counts. The app
@@ -237,6 +243,7 @@ renders text from the string templates in `FeedRenderers`.
 └── supabase/
     ├── migrations/NNNN_*.sql  # schema, RLS, triggers, RPCs
     ├── seed.sql               # goal_templates, app_config
+    ├── tests/rls_check.sql    # manual RLS check for the SQL editor (rolls back)
     └── README.md              # how to apply (dashboard SQL editor or `supabase db push`)
 ```
 
