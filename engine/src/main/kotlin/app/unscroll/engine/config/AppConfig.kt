@@ -5,6 +5,7 @@ package app.unscroll.engine.config
  */
 data class AppConfig(
     val targets: TargetsConfig = TargetsConfig(),
+    val poll: PollConfig = PollConfig(),
     val session: SessionConfig = SessionConfig(),
     val friction: FrictionConfig = FrictionConfig(),
     val fade: FadeConfig = FadeConfig(),
@@ -25,6 +26,12 @@ data class AppConfig(
 data class TargetsConfig(
     val defaultPackages: List<String> = listOf("com.instagram.android", "com.zhiliaoapp.musically")
 )
+
+/**
+ * Usage polling: [activeMs] while a target app is in front, [idleMs] otherwise (this sets how fast an open is
+ * detected), and [queryOverlapMs] re-read before the previous query to catch events the system wrote late.
+ */
+data class PollConfig(val activeMs: Int = 1000, val idleMs: Int = 1500, val queryOverlapMs: Int = 2000)
 
 data class SessionConfig(val gapSeconds: Int = 60)
 

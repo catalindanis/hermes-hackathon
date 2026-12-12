@@ -40,6 +40,7 @@ class AppConfigParserTest {
             """
             {
               "targets.defaultPackages": ["a.b"],
+              "poll.activeMs": 401, "poll.idleMs": 402, "poll.queryOverlapMs": 403,
               "session.gapSeconds": 11,
               "friction.opensHalfLifeMinutes": 12,
               "friction.weights": { "session": 0.1, "opens": 0.2, "dangerZone": 0.3 },
@@ -63,6 +64,7 @@ class AppConfigParserTest {
 
         val expected = AppConfig(
             targets = TargetsConfig(listOf("a.b")),
+            poll = PollConfig(401, 402, 403),
             session = SessionConfig(11),
             friction = FrictionConfig(12, FrictionWeights(0.1, 0.2, 0.3), 27, 28),
             fade = FadeConfig(13, 14, 0.4),

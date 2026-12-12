@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_app_name">Unscroll Debug</string>
+    <string name="debug_title">Sensing spike</string>
+    <string name="debug_usage_access">Usage access</string>
+    <string name="debug_overlay">Display over other apps</string>
+    <string name="debug_notifications">Notifications</string>
+    <string name="debug_granted">Granted</string>
+    <string name="debug_missing">Not granted</string>
+    <string name="debug_grant">Grant</string>
+    <string name="debug_start_service">Start monitor</string>
+    <string name="debug_stop_service">Stop monitor</string>
+    <string name="debug_hint">Open Instagram or TikTok: a soft tint appears. Watch logcat tag UsageMonitor for latency.</string>
+</resources>

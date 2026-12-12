@@ -1,5 +1,8 @@
 {
   "targets.defaultPackages": ["com.instagram.android", "com.zhiliaoapp.musically"],
+  "poll.activeMs": 1000,
+  "poll.idleMs": 1500,
+  "poll.queryOverlapMs": 2000,
   "session.gapSeconds": 60,
   "friction.opensHalfLifeMinutes": 180,
   "friction.weights": { "session": 0.6, "opens": 0.25, "dangerZone": 0.15 },
