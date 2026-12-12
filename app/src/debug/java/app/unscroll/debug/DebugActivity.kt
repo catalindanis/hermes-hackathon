@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,14 +34,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
+import app.unscroll.engine.interventions.InterventionDecision
+import app.unscroll.engine.interventions.InterventionId
+import app.unscroll.overlay.OverlayManager
 import app.unscroll.sensing.Permissions
 import app.unscroll.sensing.UsageMonitorService
 
-/** Debug-only screen for the sensing spike (#3): grant permissions and start or stop the monitor. */
+/**
+ * Debug-only screen: grant permissions, start or stop the monitor (#3), and trigger each ambient overlay layer by hand
+ * with made-up decisions (#14).
+ */
 class DebugActivity : ComponentActivity() {
-    private data class PermissionState(val usage: Boolean, val overlay: Boolean, val notifications: Boolean)
+    private data class PermissionState(
+        val usage: Boolean,
+        val overlay: Boolean,
+        val notifications: Boolean,
+        val grayscale: Boolean
+    )
 
-    private var state by mutableStateOf(PermissionState(usage = false, overlay = false, notifications = false))
+    /** The layers the debug buttons turned on. Each press renders all of them, as a policy tick would. */
+    private data class Layers(
+        val tintVariant: String = "muted",
+        val tintAlpha: Double = 0.0,
+        val barProgress: Double? = null,
+        val grayscale: Boolean = false
+    )
+
+    private var state by mutableStateOf(
+        PermissionState(usage = false, overlay = false, notifications = false, grayscale = false)
+    )
+    private var layers by mutableStateOf(Layers())
+    private val overlay by lazy { OverlayManager(this) }
 
     private var askedForNotifications = false
 
@@ -53,7 +78,7 @@ class DebugActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.safeDrawingPadding().padding(16.dp),
+                        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(stringResource(R.string.debug_title), style = MaterialTheme.typography.headlineSmall)
@@ -73,10 +98,76 @@ class DebugActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(stringResource(R.string.debug_stop_service)) }
                         Text(stringResource(R.string.debug_hint), style = MaterialTheme.typography.bodyMedium)
+                        LayerControls()
                     }
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        overlay.clear()
+        super.onDestroy()
+    }
+
+    @Composable
+    private fun LayerControls() {
+        Text(stringResource(R.string.debug_layers_title), style = MaterialTheme.typography.titleLarge)
+        PermissionRow(R.string.debug_grayscale, state.grayscale, onGrant = null)
+        if (!state.grayscale) {
+            Text(stringResource(R.string.debug_grayscale_adb), style = MaterialTheme.typography.bodySmall)
+        }
+        Text(
+            stringResource(
+                R.string.debug_layers_state,
+                layers.tintVariant,
+                layers.tintAlpha,
+                layers.barProgress ?: 0.0,
+                layers.grayscale.toString()
+            )
+        )
+        LayerButton(R.string.debug_tint_muted) { stepTint("muted") }
+        LayerButton(R.string.debug_tint_warm) { stepTint("warm") }
+        LayerButton(R.string.debug_time_bar) {
+            val next = (layers.barProgress ?: 0.0) + BAR_STEP
+            update(layers.copy(barProgress = if (next > 1.0 + 1e-9) null else next))
+        }
+        LayerButton(R.string.debug_haptic) {
+            overlay.render(decisions(layers) + InterventionDecision(InterventionId.HAPTIC_PULSE, "default", emptyMap()))
+        }
+        LayerButton(R.string.debug_grayscale_toggle, enabled = state.grayscale) {
+            update(layers.copy(grayscale = !layers.grayscale))
+        }
+        OutlinedButton(
+            onClick = {
+                layers = Layers()
+                overlay.clear()
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.debug_clear_layers)) }
+        Text(stringResource(R.string.debug_layers_hint), style = MaterialTheme.typography.bodyMedium)
+    }
+
+    /** Each press makes the tint stronger, up to the touch-through limit, then turns it off. */
+    private fun stepTint(variant: String) {
+        val base = if (layers.tintVariant == variant) layers.tintAlpha else 0.0
+        val next = base + TINT_STEP
+        update(layers.copy(tintVariant = variant, tintAlpha = if (next > MAX_TINT + 1e-9) 0.0 else next))
+    }
+
+    private fun update(next: Layers) {
+        layers = next
+        overlay.render(decisions(next))
+    }
+
+    private fun decisions(l: Layers): List<InterventionDecision> = buildList {
+        if (l.tintAlpha >
+            0
+        ) {
+            add(InterventionDecision(InterventionId.TINT_FADE, l.tintVariant, mapOf("alpha" to l.tintAlpha)))
+        }
+        l.barProgress?.let { add(InterventionDecision(InterventionId.TIME_BAR, "default", mapOf("progress" to it))) }
+        if (l.grayscale) add(InterventionDecision(InterventionId.SYSTEM_GRAYSCALE, "default", emptyMap()))
     }
 
     override fun onResume() {
@@ -111,18 +202,28 @@ class DebugActivity : ComponentActivity() {
         state = PermissionState(
             usage = Permissions.hasUsageAccess(this),
             overlay = Permissions.canDrawOverlays(this),
-            notifications = Permissions.hasPostNotifications(this)
+            notifications = Permissions.hasPostNotifications(this),
+            grayscale = overlay.canUseGrayscale
         )
     }
 }
 
 @Composable
-private fun PermissionRow(label: Int, granted: Boolean, onGrant: () -> Unit) {
+private fun PermissionRow(label: Int, granted: Boolean, onGrant: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(if (granted) R.string.debug_granted else R.string.debug_missing))
         }
-        if (!granted) Button(onClick = onGrant) { Text(stringResource(R.string.debug_grant)) }
+        if (!granted && onGrant != null) Button(onClick = onGrant) { Text(stringResource(R.string.debug_grant)) }
     }
 }
+
+@Composable
+private fun LayerButton(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
+}
+
+private const val TINT_STEP = 0.2
+private const val MAX_TINT = 0.8
+private const val BAR_STEP = 0.25

@@ -11,4 +11,15 @@
     <string name="debug_start_service">Start monitor</string>
     <string name="debug_stop_service">Stop monitor</string>
     <string name="debug_hint">Open Instagram or TikTok: a soft tint appears. Watch logcat tag UsageMonitor for latency.</string>
+    <string name="debug_layers_title">Overlay layers</string>
+    <string name="debug_grayscale">True grayscale (adb grant)</string>
+    <string name="debug_grayscale_adb">adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="debug_layers_state">Tint %1$s %2$.1f · bar %3$.2f · grayscale %4$s</string>
+    <string name="debug_tint_muted">Tint: muted (step)</string>
+    <string name="debug_tint_warm">Tint: warm (step)</string>
+    <string name="debug_time_bar">Time bar: fill one step</string>
+    <string name="debug_haptic">Haptic pulse</string>
+    <string name="debug_grayscale_toggle">Grayscale on/off</string>
+    <string name="debug_clear_layers">Clear all layers</string>
+    <string name="debug_layers_hint">Touches pass through the tint and bar. Clear, leaving this screen, or stopping the monitor restores the display colours.</string>
 </resources>
