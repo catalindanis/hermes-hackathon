@@ -11,7 +11,7 @@
     <string name="onboarding_start">Let\'s go</string>
     <string name="onboarding_permissions_title">Three permissions</string>
     <string name="onboarding_usage_title">Usage access</string>
-    <string name="onboarding_usage_body">Unscroll can see when you open the apps you choose. This information stays on your phone.</string>
+    <string name="onboarding_usage_body">Unscroll can see which apps you use and when. This information stays on your phone.</string>
     <string name="onboarding_usage_allow">Allow usage access</string>
     <string name="onboarding_usage_missing">Without usage access, Unscroll cannot see when you open an app. You can allow it later in Android settings.</string>
     <string name="onboarding_overlay_title">Show on top of other apps</string>

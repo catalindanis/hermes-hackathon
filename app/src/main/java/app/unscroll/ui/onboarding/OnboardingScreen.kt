@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -166,7 +167,7 @@ private fun DefaultsStep(
 
     Title(R.string.onboarding_hobby_title)
     Text(stringResource(R.string.onboarding_hobby_body), style = MaterialTheme.typography.bodyMedium)
-    Column {
+    Column(Modifier.selectableGroup()) {
         Hobby.entries.forEach { hobby ->
             val selected = uiState.hobby == hobby
             Row(
