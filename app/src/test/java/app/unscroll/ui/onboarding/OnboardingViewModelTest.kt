@@ -1,8 +1,8 @@
 package app.unscroll.ui.onboarding
 
 import androidx.lifecycle.SavedStateHandle
-import app.unscroll.data.local.FakeSettingsStore
-import app.unscroll.data.local.UserSettings
+import app.unscroll.data.local.InMemoryDataStore
+import app.unscroll.data.local.SettingsStore
 import app.unscroll.engine.time.FakeClock
 import java.time.Instant
 import java.time.LocalDate
@@ -13,6 +13,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -22,7 +24,8 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingViewModelTest {
-    private val store = FakeSettingsStore()
+    private val dataStore = InMemoryDataStore()
+    private val store = SettingsStore(dataStore, defaultTargets = setOf("a.b", "c.d"))
 
     // 23:30 UTC is already the next day two hours east.
     private val clock = FakeClock(Instant.parse("2026-03-02T23:30:00Z"), ZoneId.of("UTC+02:00"))
@@ -36,6 +39,8 @@ class OnboardingViewModelTest {
 
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
         OnboardingViewModel(listOf("a.b", "c.d"), store, clock, { permissions }, savedState)
+
+    private fun saved() = runBlocking { store.settings.first() }
 
     @Test
     fun goesThroughTheThreeStepsAndBack() {
@@ -82,7 +87,9 @@ class OnboardingViewModelTest {
 
         viewModel.finish()
 
-        assertEquals(UserSettings(LocalDate.of(2026, 3, 3), setOf("a.b", "c.d"), hobbyId = null), store.settings.value)
+        assertEquals(LocalDate.of(2026, 3, 3), saved().installDate)
+        assertEquals(setOf("a.b", "c.d"), saved().targetPackages)
+        assertNull(saved().hobby)
     }
 
     @Test
@@ -93,7 +100,9 @@ class OnboardingViewModelTest {
 
         viewModel.finish()
 
-        assertEquals(UserSettings(LocalDate.of(2026, 3, 3), setOf("c.d"), "drawing"), store.settings.value)
+        assertEquals(LocalDate.of(2026, 3, 3), saved().installDate)
+        assertEquals(setOf("c.d"), saved().targetPackages)
+        assertEquals("drawing", saved().hobby)
     }
 
     @Test
@@ -109,27 +118,42 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun untickingEveryAppSavesNoApps() {
+        val viewModel = viewModel()
+        viewModel.setTargetSelected("a.b", false)
+        viewModel.setTargetSelected("c.d", false)
+
+        viewModel.finish()
+
+        // Not the defaults the store falls back to when nothing was chosen.
+        assertEquals(emptySet(), saved().targetPackages)
+    }
+
+    @Test
     fun savesOnlyOnce() {
         val viewModel = viewModel()
 
         viewModel.finish()
+        val writes = dataStore.writes
         viewModel.finish()
 
-        assertEquals(1, store.saves)
+        assertEquals(writes, dataStore.writes)
     }
 
     @Test
     fun aFailedSaveCanBeTriedAgain() {
         val viewModel = viewModel()
-        store.failWrites = true
+        dataStore.failWrites = true
         viewModel.finish()
         assertTrue(viewModel.uiState.value.saveFailed)
         assertFalse(viewModel.uiState.value.isSaving)
 
-        store.failWrites = false
+        assertNull(saved().installDate)
+
+        dataStore.failWrites = false
         viewModel.finish()
 
-        assertEquals(1, store.saves)
+        assertEquals(LocalDate.of(2026, 3, 3), saved().installDate)
         assertFalse(viewModel.uiState.value.saveFailed)
     }
 }

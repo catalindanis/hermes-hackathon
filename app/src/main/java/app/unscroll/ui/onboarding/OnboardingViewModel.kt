@@ -81,11 +81,10 @@ class OnboardingViewModel(
 
         viewModelScope.launch {
             try {
-                settings.saveOnboarding(
-                    installDate = clock.now().atZone(clock.zone).toLocalDate(),
-                    targetPackages = current.targets.filter { it.selected }.map { it.packageName }.toSet(),
-                    hobbyId = current.hobby?.id
-                )
+                settings.setTargetPackages(current.targets.filter { it.selected }.map { it.packageName }.toSet())
+                settings.setHobby(current.hobby?.id)
+                // Last, because the install date is what marks onboarding as done.
+                settings.ensureInstallDate(clock.now().atZone(clock.zone).toLocalDate())
             } catch (e: IOException) {
                 state.update { it.copy(isSaving = false, saveFailed = true) }
             }

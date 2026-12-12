@@ -71,7 +71,8 @@
 ### Testing
 - **Engine:** JUnit 4 + `kotlin.test`, fast and deterministic, with a fake `Clock` and a seeded
   `Random`. Every acceptance criterion about logic gets a unit test here.
-- **App:** JVM unit tests for ViewModels and mappers (`kotlinx-coroutines-test`, Turbine). Code
+- **App:** JVM unit tests for ViewModels and mappers (`kotlinx-coroutines-test`, Turbine). Room tests run on
+  Robolectric with an in-memory database; DataStore tests use a file in a `TemporaryFolder`. Code
   that depends on overlays, services or permissions is checked manually; write the steps in the PR.
 - **SQL:** check it manually in the Supabase SQL editor; paste the queries you ran into the PR.
 

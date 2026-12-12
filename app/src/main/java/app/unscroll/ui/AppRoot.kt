@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.unscroll.AppContainer
+import app.unscroll.engine.config.AppConfig
 import app.unscroll.sensing.Permissions
 import app.unscroll.sensing.UsageMonitorService
 import app.unscroll.ui.nav.UnscrollNavHost
@@ -33,7 +34,7 @@ fun AppRoot(container: AppContainer, newLink: Uri?, onNewLinkHandled: () -> Unit
         factory = viewModelFactory {
             initializer {
                 AppViewModel(
-                    settings = container.settings.settings,
+                    settings = container.settingsStore.settings,
                     hasUsageAccess = { Permissions.hasUsageAccess(context) },
                     startMonitor = { startMonitor(context) }
                 )
@@ -55,8 +56,9 @@ fun AppRoot(container: AppContainer, newLink: Uri?, onNewLinkHandled: () -> Unit
                 factory = viewModelFactory {
                     initializer {
                         OnboardingViewModel(
-                            defaultTargets = container.config.targets.defaultPackages,
-                            settings = container.settings,
+                            // Matches assets/config/defaults.json until the loaded config is wired (#30).
+                            defaultTargets = AppConfig().targets.defaultPackages,
+                            settings = container.settingsStore,
                             clock = container.clock,
                             readPermissions = {
                                 PermissionState(

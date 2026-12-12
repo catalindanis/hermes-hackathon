@@ -2,7 +2,7 @@ package app.unscroll.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.unscroll.data.local.UserSettings
+import app.unscroll.data.local.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 enum class AppState { LOADING, ONBOARDING, READY }
 
 class AppViewModel(
-    settings: Flow<UserSettings>,
+    settings: Flow<Settings>,
     private val hasUsageAccess: () -> Boolean,
     private val startMonitor: () -> Unit
 ) : ViewModel() {

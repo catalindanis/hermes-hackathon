@@ -2,78 +2,83 @@ package app.unscroll.data.local
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.io.IOException
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retryWhen
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
-/** The person's settings. They stay on the phone. A null [installDate] means onboarding is not done. */
-data class UserSettings(
-    val installDate: LocalDate? = null,
-    val targetPackages: Set<String> = emptySet(),
-    val hobbyId: String? = null
+data class Settings(
+    /** Null until onboarding sets it. */
+    val installDate: LocalDate?,
+    val targetPackages: Set<String>,
+    val hobby: String?,
+    val demoMode: Boolean,
+    /** The person's own config values, in the flat-key format of `ConfigOverrides.merge`. */
+    val configOverrides: Map<String, JsonElement>
 )
 
-/** #7 adds the rest of the settings (demo mode, config overrides) here. */
-interface SettingsStore {
-    val settings: Flow<UserSettings>
-
-    /**
-     * Saves the choices made in onboarding. The install date marks onboarding as done; a date that is
-     * already stored is kept, so the 8-week plan never restarts.
-     *
-     * @throws IOException if they could not be written.
-     */
-    suspend fun saveOnboarding(installDate: LocalDate, targetPackages: Set<String>, hobbyId: String?)
-}
-
-class DataStoreSettingsStore(private val dataStore: DataStore<Preferences>) : SettingsStore {
-    override val settings: Flow<UserSettings> = dataStore.data
-        // A failed read must not crash the app or end the flow: later writes still have to arrive. After a
-        // few tries the empty settings go out, so the app does not stay on a blank screen.
-        .retryWhen { cause, attempt ->
-            if (cause !is IOException) return@retryWhen false
-            if (attempt == READ_TRIES_BEFORE_DEFAULTS) emit(emptyPreferences())
-            delay(READ_RETRY_DELAY_MS)
-            true
-        }
-        .map { preferences ->
-            UserSettings(
-                installDate = preferences[INSTALL_DATE]?.toDateOrNull(),
-                targetPackages = preferences[TARGET_PACKAGES].orEmpty(),
-                hobbyId = preferences[HOBBY_ID]
-            )
-        }
-
-    override suspend fun saveOnboarding(installDate: LocalDate, targetPackages: Set<String>, hobbyId: String?) {
-        dataStore.edit { preferences ->
-            if (preferences[INSTALL_DATE]?.toDateOrNull() == null) {
-                preferences[INSTALL_DATE] = installDate.toString()
-            }
-            preferences[TARGET_PACKAGES] = targetPackages
-            if (hobbyId == null) preferences.remove(HOBBY_ID) else preferences[HOBBY_ID] = hobbyId
-        }
+/** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
+class SettingsStore(private val dataStore: DataStore<Preferences>, private val defaultTargets: Set<String>) {
+    // A read error gives the defaults, so the foreground service never crashes on settings.
+    val settings: Flow<Settings> = dataStore.data.catch {
+        if (it is IOException) emit(emptyPreferences()) else throw it
+    }.map { prefs ->
+        Settings(
+            installDate = prefs[INSTALL_DATE]?.let(LocalDate::ofEpochDay),
+            targetPackages = prefs[TARGET_PACKAGES] ?: defaultTargets,
+            hobby = prefs[HOBBY],
+            demoMode = prefs[DEMO_MODE] ?: false,
+            configOverrides = prefs[CONFIG_OVERRIDES]?.let(::parseOverrides).orEmpty()
+        )
     }
 
-    private fun String.toDateOrNull(): LocalDate? = try {
-        LocalDate.parse(this)
-    } catch (e: DateTimeParseException) {
-        null
+    suspend fun setInstallDate(date: LocalDate) {
+        dataStore.edit { it[INSTALL_DATE] = date.toEpochDay() }
+    }
+
+    /** Sets the install date to [today] if none is saved yet, and returns the saved one. */
+    suspend fun ensureInstallDate(today: LocalDate): LocalDate {
+        dataStore.edit { if (it[INSTALL_DATE] == null) it[INSTALL_DATE] = today.toEpochDay() }
+        return checkNotNull(settings.first().installDate)
+    }
+
+    suspend fun setTargetPackages(packages: Set<String>) {
+        dataStore.edit { it[TARGET_PACKAGES] = packages }
+    }
+
+    suspend fun setHobby(hobby: String?) {
+        dataStore.edit { if (hobby == null) it.remove(HOBBY) else it[HOBBY] = hobby }
+    }
+
+    suspend fun setDemoMode(enabled: Boolean) {
+        dataStore.edit { it[DEMO_MODE] = enabled }
+    }
+
+    suspend fun setConfigOverrides(overrides: Map<String, JsonElement>) {
+        dataStore.edit { it[CONFIG_OVERRIDES] = JsonObject(overrides).toString() }
     }
 
     private companion object {
-        const val READ_TRIES_BEFORE_DEFAULTS = 3L
-        const val READ_RETRY_DELAY_MS = 500L
-
-        val INSTALL_DATE = stringPreferencesKey("install_date")
+        val INSTALL_DATE = longPreferencesKey("install_date")
         val TARGET_PACKAGES = stringSetPreferencesKey("target_packages")
-        val HOBBY_ID = stringPreferencesKey("hobby_id")
+        val HOBBY = stringPreferencesKey("hobby")
+        val DEMO_MODE = booleanPreferencesKey("demo_mode")
+        val CONFIG_OVERRIDES = stringPreferencesKey("config_overrides")
+
+        /** A broken value is dropped rather than breaking the app. */
+        fun parseOverrides(json: String): Map<String, JsonElement> =
+            runCatching { Json.parseToJsonElement(json).jsonObject }.getOrDefault(emptyMap())
     }
 }

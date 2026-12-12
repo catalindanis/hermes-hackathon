@@ -6,14 +6,14 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
-import app.unscroll.data.local.DataStoreSettingsStore
+import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
+import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.data.remote.AuthRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.engine.config.AppConfig
-import app.unscroll.engine.config.AppConfigParser
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.SystemClock
 import kotlinx.coroutines.CoroutineScope
@@ -26,19 +26,25 @@ class AppContainer(val context: Context) {
     /** Work that outlives a screen (sign-in, sync). Failures in one job don't cancel the others. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * The only time source. Repositories capture it when they are created, so demo mode (#17) must swap it
+     * through a delegating clock rather than by replacing this value.
+     */
     val clock: Clock = SystemClock()
 
-    /** The shipped defaults. Remote overrides come with #30. */
-    val config: AppConfig by lazy {
-        AppConfigParser.parse(context.assets.open("config/defaults.json").bufferedReader().use { it.readText() })
-    }
+    val database: UnscrollDatabase by lazy { UnscrollDatabase.create(context) }
 
-    val settings: SettingsStore = DataStoreSettingsStore(
-        PreferenceDataStoreFactory.create(
-            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-            produceFile = { context.preferencesDataStoreFile("settings") }
+    val localRepository: LocalRepository by lazy { LocalRepository(database, clock) }
+
+    val settingsStore: SettingsStore by lazy {
+        // Kotlin defaults match assets/config/defaults.json until the loaded config is wired (#30).
+        SettingsStore(
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+            ) { context.preferencesDataStoreFile("settings") },
+            defaultTargets = AppConfig().targets.defaultPackages.toSet()
         )
-    )
+    }
 
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)

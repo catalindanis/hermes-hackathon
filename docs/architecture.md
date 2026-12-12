@@ -9,8 +9,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9), the
 > sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
-> repository (#5), the variant selector and content catalogs (#10), and onboarding with the first part of
-> `SettingsStore` (#23) exist.
+> repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
+> quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
+> `AppContainer`) and onboarding (#23) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -45,7 +46,7 @@ flowchart LR
 | Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` every `poll.activeMs` while a target app is open and every `poll.idleMs` otherwise, and not at all while the screen is off. It emits `AppOpened`/`AppClosed` (the #3 spike emits `ForegroundChange` from `ForegroundTracker`; #13 renames it). `UsageHistoryImporter` backfills about 7 days on first run. | `app/.../sensing/` |
 | Overlay | `OverlayManager` puts layers in a `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (touch-through, alpha grows), `TimeBarLayer`, plus the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`) and `Haptics`. It restores everything when you leave the target app. | `app/.../overlay/` |
 | System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
-| Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings: `SettingsStore` (#23) has the install date, target packages and hobby so far; #7 adds the rest. | `app/.../data/local/` |
+| Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
@@ -116,8 +117,27 @@ object CatalogParser { fun prompts(json); fun suggestions(json); fun quests(json
 
 data class DayUsage(val date: LocalDate, val appMinutes: Map<String, Int>,
                     val activeIntervals: List<Pair<Instant, Instant>>)  // screen interactive / any foreground
+fun DayUsage.minutesIn(packages: Set<String>): Int
 interface GoalMetric { val type: String; fun isMet(day: DayUsage, history: List<DayUsage>, params: JsonObject): Boolean }
-object GoalMetricRegistry { fun get(type: String): GoalMetric }
+class GoalMetricRegistry(metrics: List<GoalMetric>) {          // bad params or an unknown category throw IllegalArgumentException
+  fun get(type: String): GoalMetric                            // unknown type: IllegalArgumentException naming the known ones
+  companion object { fun create(categories: CategoryCatalog, clock: Clock): GoalMetricRegistry }
+}
+
+class ForgivingProgress(config: ProgressConfig, clock: Clock) {  // today is never judged; no streaks
+  fun goodDaysThisMonth(days: List<DayUsage>, targetPackages: Set<String>): Int    // pass from a week before the 1st
+  fun weeklyTrend(days: List<DayUsage>, targetPackages: Set<String>): WeeklyTrend? // null: too few days
+  fun weeklyGain(days: List<DayUsage>, targetPackages: Set<String>, weekStart: LocalDate): Int? // for submit_weekly_gain
+}
+data class WeeklyTrend(val direction: TrendDirection /* LESS, SAME, MORE */, val halfHours: Int)
+object WeeklyGain { fun halfHours(thisWeekMinutes: Int, lastWeekMinutes: Int): Int }  // rounding only
+
+data class SuggestionDone(val suggestionId: String, val at: Instant, val id: Long = 0)
+data class QuestStatus(val questId: String, val weekStart: LocalDate, val count: Int, val target: Int) { val completed: Boolean }
+class QuestRules(clock: Clock) {
+  fun weekStart(): LocalDate                                   // Monday, clock zone
+  fun progress(quests: List<Quest>, done: List<SuggestionDone>, opens: List<OpenEvent>): List<QuestStatus>
+}
 
 data class Insight(val ruleId: String, val strength: Double, val args: Map<String, Int>)  // strength 0..1, no text
 data class WeekData(val days: List<DayUsage>, val previousDays: List<DayUsage>,   // already cut to the target apps
@@ -149,7 +169,21 @@ rebuild `recent` from `InterventionShow`.
 **Catalogs** (`assets/catalog/`, wording only through string keys):
 `prompts.json` `{id, intervention, textKey}` (the `id` is the bandit's variant id; soft landing texts take the
 suggestion as `%1$s`) · `suggestions.json` `{id, titleKey, nextKey}` · `quests.json`
-`{id, titleKey, suggestionIds, weeklyTarget}` · `categories.json` `{id, packages}`.
+`{id, titleKey, suggestionIds?, openOutcome?, weeklyTarget}` (at least one of the two) · `categories.json`
+`{id, packages}`.
+
+**Quests** count steps in the current week (Monday to Sunday, local time): each suggestion in `suggestionIds`
+marked done, and each open that ended with `openOutcome` (`let_it_go` counts `DISMISSED`, "I don't need this
+now"). The count stops at `weeklyTarget`, and every week starts again at 0.
+
+**Forgiving progress.** A good day has no time in the target apps, or less than the average of the seven days
+before it (at least `progress.minHistoryDays` of them with data). "Good days this month" counts them from the 1st
+to yesterday; a day in between that isn't good doesn't reset anything. The weekly trend compares the seven
+full days before today with the seven before those (daily average of the days with data × 7, at least
+`progress.minDaysPerWeek` days each) and reports the difference rounded to half-hours (`SAME` when it rounds to
+0). `WeeklyGain.halfHours` rounds the minutes gained the same way (nearest half-hour, a quarter-hour rounds up)
+and gives 0 for a week with more time. Submit `ForgivingProgress.weeklyGain`, which uses the same scaled weeks,
+so the group sum agrees with each person's own trend.
 
 **Weekly insights.** This week is the seven full days before today, last week the seven before those. The
 rules are the hour with the longest sessions, the weekday with the most opens, and less time per day than
@@ -175,7 +209,12 @@ week 8 the multiplier stays at 1.0 and the plan says "step one done". The final 
 | `app_max_minutes` | `{ "package": "com.instagram.android", "maxMinutes": 60 }` | minutes for that app ≤ max |
 | `category_max_minutes` | `{ "category": "social", "maxMinutes": 180 }` | the category's total ≤ max (categories in `catalog/categories.json`) |
 | `curfew` | `{ "from": "23:00", "to": "05:00" }` | no active interval overlaps the window |
-| `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 |
+| `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 (days with data; none = not met) |
+
+A curfew that crosses midnight is checked inside the calendar day, in the clock's zone: 00:00 to `to` and `from`
+to 24:00. So a day is final right after its midnight, and the early hours of a night count for the next day.
+`DayUsage.activeIntervals` must hold every interval that overlaps the day, including one that started the
+evening before.
 
 ## Sensing findings (spike #3)
 - **Latency:** opens are detected after 0.14 to 0.6 s and exits after 0.72 to 0.75 s on a Galaxy S24+
@@ -208,6 +247,23 @@ week 8 the multiplier stays at 1.0 and the plan says "step one done". The final 
 `QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
 `DataStore` holds the install date, target packages, chosen hobby, demo mode and the user's
 overrides of config values.
+
+- Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
+  `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis
+  from the injected `Clock`, dates are `toEpochDay()`, enums are stored by name. A row whose intervention id is no
+  longer in `InterventionId` is skipped on read.
+- `LocalRepository` is the only door to Room and speaks engine types. Time ranges are half-open. `saveSession`
+  upserts by `(pkg, start)` (unique index). `sessionsBetween` returns the sessions that overlap the range, running
+  ones included.
+- `DayUsage` for a date comes from the day's sessions through the engine's `DayUsages.forDate`: sessions are cut
+  at local midnight, a running session counts up to now, minutes are rounded down, and the active intervals are the
+  cut sessions. `DailySummary` is stored separately for open counts. A session left running (null end) after
+  the process died counts up to now on every day since, so sensing (#13) must close orphaned sessions on start.
+  `observeDayUsage` re-emits on session writes only.
+- `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>`. Target packages fall back to
+  `targets.defaultPackages`. Config overrides are stored as a JSON object in the `ConfigOverrides.merge` format.
+- The schema is version 1 with `fallbackToDestructiveMigration()`: a schema change wipes local history until real
+  migrations are added.
 
 ### Remote (Supabase Postgres)
 ```
@@ -316,6 +372,7 @@ renders text from the string templates in `FeedRenderers`.
   "insights.maxCount": 2, "insights.minSessionsPerHour": 2, "insights.minOpens": 5,
   "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
   "insights.minDaysPerWeek": 3, "insights.minImprovementMinutes": 5,
+  "progress.minHistoryDays": 3, "progress.minDaysPerWeek": 3,
   "demo.timeScale": 60
 }
 ```
@@ -341,9 +398,10 @@ not read by the build. Never commit real values.
 - Needs JDK 17 (Gradle doesn't download one; JDK 21+ won't run Gradle 8.9) and the Android SDK.
   AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
-- Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01; minSdk 26, compileSdk and
-  targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine): 3.0.3 and later are built with Kotlin 2.1, so
-  bump Kotlin first if you upgrade it.
+- Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21 (KSP 2.0.21-1.0.28), Compose BOM 2024.10.01, Room 2.6.1,
+  DataStore 1.1.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine):
+  3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
+  Android (Room) run on Robolectric 4.14.1. The first run downloads its Android jar.
 - Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
   `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test
   `:engine:test :app:testDebugUnitTest`, build `assembleDebug`, dev `installDebug`.

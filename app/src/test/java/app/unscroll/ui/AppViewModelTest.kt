@@ -1,6 +1,6 @@
 package app.unscroll.ui
 
-import app.unscroll.data.local.UserSettings
+import app.unscroll.data.local.Settings
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
@@ -16,11 +16,18 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelTest {
-    private val settings = MutableSharedFlow<UserSettings>()
+    private val settings = MutableSharedFlow<Settings>()
     private var usageAccess = true
     private var starts = 0
 
-    private val done = UserSettings(installDate = LocalDate.of(2026, 3, 2))
+    private val firstRun = Settings(
+        installDate = null,
+        targetPackages = emptySet(),
+        hobby = null,
+        demoMode = false,
+        configOverrides = emptyMap()
+    )
+    private val done = firstRun.copy(installDate = LocalDate.of(2026, 3, 2))
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -35,7 +42,7 @@ class AppViewModelTest {
         val viewModel = viewModel()
         assertEquals(AppState.LOADING, viewModel.state.value)
 
-        settings.emit(UserSettings())
+        settings.emit(firstRun)
         assertEquals(AppState.ONBOARDING, viewModel.state.value)
 
         settings.emit(done)
@@ -46,7 +53,7 @@ class AppViewModelTest {
     fun doesNotStartTheMonitorBeforeOnboardingIsDone() = runTest {
         val viewModel = viewModel()
         viewModel.onAppInFront()
-        settings.emit(UserSettings())
+        settings.emit(firstRun)
         viewModel.onAppInFront()
 
         assertEquals(0, starts)

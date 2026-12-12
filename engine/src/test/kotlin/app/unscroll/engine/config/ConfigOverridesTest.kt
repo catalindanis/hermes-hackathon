@@ -67,6 +67,8 @@ class ConfigOverridesTest {
                       "friction.sessionFullMinutes": 0,
                       "friction.opensFull": 0,
                       "friction.weights": { "session": -0.5, "opens": Infinity, "dangerZone": NaN },
+                      "progress.minHistoryDays": 0,
+                      "progress.minDaysPerWeek": 0,
                       "demo.timeScale": 0
                     }
                     """
