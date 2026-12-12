@@ -6,9 +6,9 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 
 > **Status:** the scaffold (#1), the engine's shared types, `Clock` and `AppConfig` (#2), the app shell
 > (#6: theme and navigation with placeholder screens), session tracking, the decayed open count and
-> `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9) and the
+> `FrictionModel` (#8), the weekly insight rules (#28), the plan schedule and danger zones (#9), the
 > sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
-> `DebugActivity`) exist.
+> `DebugActivity`), and the variant selector and content catalogs (#10) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -102,10 +102,15 @@ class InterventionPolicy(config: AppConfig, bandit: VariantSelector, clock: Cloc
   fun onTick(ctx: SessionContext): List<InterventionDecision>   // called ~every second while in a target app
 }
 
-class VariantSelector(/* Thompson sampling Beta(α,β) per (intervention, variant), seeded Random, novelty penalty */) {
-  fun pick(id: InterventionId, variants: List<String>): String
+data class BanditArm(val interventionId: InterventionId, val variantId: String, val alpha: Int, val beta: Int)
+data class BanditState(val arms: List<BanditArm>, val recent: Map<InterventionId, List<String>>) // recent: oldest first
+class VariantSelector(config: BanditConfig, random: kotlin.random.Random) {  // Thompson sampling, Beta(1,1) at start
+  fun pick(id: InterventionId, variants: List<String>): String     // records the pick as shown
   fun reward(id: InterventionId, variant: String, helped: Boolean)  // rating or dismissal
+  fun export(): BanditState                                        // for Room
+  fun restore(state: BanditState)
 }
+object CatalogParser { fun prompts(json); fun suggestions(json); fun quests(json); fun categories(json) }
 
 data class DayUsage(val date: LocalDate, val appMinutes: Map<String, Int>,
                     val activeIntervals: List<Pair<Instant, Instant>>)  // screen interactive / any foreground
@@ -134,6 +139,15 @@ target apps. Event times come from the injected `Clock`, and sensing sends `AppC
 `FrictionModel.level` is `weights.session × min(minutes / friction.sessionFullMinutes, 1) +
 weights.opens × min(opensToday / friction.opensFull, 1) + weights.dangerZone` (only in a danger zone),
 clamped to 0..1.
+
+**Variants.** `pick` leaves out up to `bandit.noveltyWindow` recently shown variants, but always keeps at
+least two eligible so that ratings still matter (with only two variants they alternate). The app can
+rebuild `recent` from `InterventionShow`.
+
+**Catalogs** (`assets/catalog/`, wording only through string keys):
+`prompts.json` `{id, intervention, textKey}` (the `id` is the bandit's variant id; soft landing texts take the
+suggestion as `%1$s`) · `suggestions.json` `{id, titleKey, nextKey}` · `quests.json`
+`{id, titleKey, suggestionIds, weeklyTarget}` · `categories.json` `{id, packages}`.
 
 **Weekly insights.** This week is the seven full days before today, last week the seven before those. The
 rules are the hour with the longest sessions, the weekday with the most opens, and less time per day than
