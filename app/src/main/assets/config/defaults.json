@@ -38,5 +38,14 @@
   "progress.minDaysPerWeek": 3,
   "friends.reconnectDelaySeconds": 30,
   "friends.joinTimeoutSeconds": 20,
-  "demo.timeScale": 60
+  "demo.timeScale": 60,
+  "mandarin.stageGoodDays": [0, 4, 10, 18, 28],
+  "mandarin.stageMinWeek": [1, 2, 4, 6, 8],
+  "gift.weekStage": 2,
+  "gift.weekDays": 7,
+  "gift.monthStage": 4,
+  "gift.monthDays": 30,
+  "plus.price": "€3.99",
+  "plus.orgPricePerMember": "€2.00",
+  "plus.days": 30
 }

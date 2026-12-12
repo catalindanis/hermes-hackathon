@@ -125,6 +125,54 @@ class ConfigOverridesTest {
     }
 
     @Test
+    fun overridesTheMandarinGiftAndPlusKeys() {
+        val merged = ConfigOverrides.merge(
+            base,
+            overrides(
+                """
+                {
+                  "mandarin.stageGoodDays": [0, 1, 2], "mandarin.stageMinWeek": [1, 1, 2],
+                  "gift.weekStage": 1, "plus.price": "4 lei", "plus.days": 14
+                }
+                """
+            )
+        )
+
+        assertEquals(MandarinConfig(listOf(0, 1, 2), listOf(1, 1, 2)), merged.mandarin)
+        assertEquals(GiftConfig(weekStage = 1), merged.gift)
+        assertEquals(PlusConfig(price = "4 lei", days = 14), merged.plus)
+    }
+
+    @Test
+    fun badStageListsKeepBothBaseValues() {
+        val bad = listOf(
+            """{ "mandarin.stageGoodDays": [0, 4] }""",
+            """{ "mandarin.stageGoodDays": [0, 9, 4, 18, 28] }""",
+            """{ "mandarin.stageGoodDays": [1, 4, 10, 18, 28] }""",
+            """{ "mandarin.stageMinWeek": [2, 2, 4, 6, 8] }""",
+            """{ "mandarin.stageGoodDays": [], "mandarin.stageMinWeek": [] }""",
+            """{ "mandarin.stageGoodDays": [0, "4", 10, 18, 28] }"""
+        )
+
+        bad.forEach { assertEquals(base.mandarin, ConfigOverrides.merge(base, overrides(it)).mandarin, it) }
+    }
+
+    @Test
+    fun badGiftAndPlusValuesKeepTheBase() {
+        val merged = ConfigOverrides.merge(
+            base,
+            overrides(
+                """
+                { "gift.weekStage": -1, "gift.weekDays": 0, "gift.monthDays": 0, "plus.price": " ",
+                  "plus.orgPricePerMember": 2, "plus.days": 0 }
+                """
+            )
+        )
+
+        assertEquals(base, merged)
+    }
+
+    @Test
     fun aNegativeDangerZoneLeadKeepsTheBase() {
         val config = AppConfigParser.parse("""{ "stoppingPoint.dangerZoneEarlyMinutes": -1 }""")
 
