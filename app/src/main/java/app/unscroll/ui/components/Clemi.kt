@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** How the mascot looks. */
-enum class MugurMood { SMILE, CALM, WOW }
+enum class ClemiMood { SMILE, CALM, WOW }
 
 private const val VIEWBOX = 64f
 private val Ink = Color(0xFF16181D)
@@ -37,18 +37,18 @@ private val smile = path("M27.5 47.5q4.5 3.6 9 0")
 private val closedEyes = path("M21.5 40q3 2.4 6 0M36.5 40q3 2.4 6 0")
 
 /**
- * Mugur, the amber blob with a two-leaf sprout, drawn from the handoff's 64 x 64 SVG. Decorative unless a
+ * Clemi, the amber blob with a two-leaf sprout, drawn from the handoff's 64 x 64 SVG. Decorative unless a
  * [description] is given.
  */
 @Composable
-fun Mugur(mood: MugurMood, modifier: Modifier = Modifier, size: Dp = 48.dp, description: String? = null) {
+fun Clemi(mood: ClemiMood, modifier: Modifier = Modifier, size: Dp = 48.dp, description: String? = null) {
     val described = if (description != null) modifier.semantics { contentDescription = description } else modifier
     Canvas(described.size(size)) {
-        scale(this.size.width / VIEWBOX, this.size.height / VIEWBOX, pivot = Offset.Zero) { drawMugur(mood) }
+        scale(this.size.width / VIEWBOX, this.size.height / VIEWBOX, pivot = Offset.Zero) { drawClemi(mood) }
     }
 }
 
-private fun DrawScope.drawMugur(mood: MugurMood) {
+private fun DrawScope.drawClemi(mood: ClemiMood) {
     val line = Stroke(width = 2.2f, cap = StrokeCap.Round)
     drawPath(bigLeaf, LeafDark)
     drawPath(smallLeaf, LeafLight)
@@ -56,16 +56,16 @@ private fun DrawScope.drawMugur(mood: MugurMood) {
     drawOval(Body, Offset(10f, 21.5f), Size(44f, 39f))
     drawOval(Shine, Offset(20f, 30f), Size(12f, 6f))
     when (mood) {
-        MugurMood.CALM -> {
+        ClemiMood.CALM -> {
             drawPath(closedEyes, Ink, style = line)
             drawLine(Ink, Offset(28.5f, 48f), Offset(35.5f, 48f), strokeWidth = 2.2f, cap = StrokeCap.Round)
         }
-        MugurMood.SMILE, MugurMood.WOW -> {
+        ClemiMood.SMILE, ClemiMood.WOW -> {
             drawCircle(Ink, 3.1f, Offset(24.5f, 40f))
             drawCircle(Ink, 3.1f, Offset(39.5f, 40f))
             drawCircle(Color.White, 1f, Offset(25.5f, 39f))
             drawCircle(Color.White, 1f, Offset(40.5f, 39f))
-            if (mood == MugurMood.SMILE) {
+            if (mood == ClemiMood.SMILE) {
                 drawPath(smile, Ink, style = line)
             } else {
                 drawOval(Ink, Offset(29.4f, 45f), Size(5.2f, 6f))

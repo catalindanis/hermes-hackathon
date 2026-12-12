@@ -48,9 +48,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
 import app.unscroll.ui.components.CircleIconButton
+import app.unscroll.ui.components.Clemi
+import app.unscroll.ui.components.ClemiMood
 import app.unscroll.ui.components.IconBadge
-import app.unscroll.ui.components.Mugur
-import app.unscroll.ui.components.MugurMood
 import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.ScreenTitle
 import app.unscroll.ui.components.SegmentBar
@@ -165,7 +165,7 @@ private fun ColumnScope.WelcomeStep(onNext: () -> Unit) {
             WishLine(R.string.welcome_card_so, UnscrollColors.Label)
             WishLine(R.string.welcome_card_people, UnscrollColors.Teal, big = true)
         }
-        Mugur(MugurMood.SMILE, Modifier.align(Alignment.TopCenter), size = 76.dp)
+        Clemi(ClemiMood.SMILE, Modifier.align(Alignment.TopCenter), size = 76.dp)
     }
     Spacer(Modifier.weight(1f))
     Text(
@@ -350,7 +350,7 @@ private fun ColumnScope.HobbyStep(hobby: Hobby?, onHobbyClick: (Hobby) -> Unit, 
 
 @Composable
 private fun ColumnScope.DoneStep(uiState: OnboardingUiState, planWeeks: Int, onDone: () -> Unit) {
-    Mugur(MugurMood.CALM, size = 112.dp)
+    Clemi(ClemiMood.CALM, size = 112.dp)
     StepTitle(stringResource(R.string.onboarding_done_title, planWeeks), stringResource(R.string.onboarding_done_body))
     UnscrollCard(spacing = 14.dp) {
         TimelineRow(
