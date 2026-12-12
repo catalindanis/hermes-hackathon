@@ -623,6 +623,7 @@ class FeedRepository {
   "insights.minExtraOpens": 2, "insights.minExtraMinutes": 5,
   "insights.minDaysPerWeek": 3, "insights.minImprovementMinutes": 5,
   "progress.minHistoryDays": 3, "progress.minDaysPerWeek": 3,
+  "friends.reconnectDelaySeconds": 30, "friends.joinTimeoutSeconds": 20,
   "demo.timeScale": 60
 }
 ```
@@ -687,7 +688,8 @@ not read by the build. Never commit real values.
   `insert into encouragements (group_id, from_user, to_user, template_key) values ('<group>', '<A>', '<B>', 'keep_going')`
   in the SQL editor). B shows "A friend sent you: Keep going!" titled with the group. B reacts to one of A's feed events;
   A gets one notification, and a second reaction updates it silently. Tapping opens the group screen. Turn on
-  airplane mode on B for a minute, turn it off, wait up to 30 s, send again: it arrives. A build without
+  airplane mode on B for a minute, turn it off, wait up to 30 s, send again: it arrives. Then reboot B, do not open the
+  app (the boot receiver restarts the monitor), wait a minute and send again: it arrives too. A build without
   `SUPABASE_URL` runs with no notifications and no crash.
 - Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
