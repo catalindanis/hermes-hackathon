@@ -40,8 +40,9 @@ set search_path = ''
 as $$
 declare
   uid        uuid := (select auth.uid());
-  clean_name text := btrim(create_group.name);
-  clean_emoj text := nullif(btrim(create_group.emoji), '');
+  -- \s also strips tabs and newlines, which btrim() alone would keep.
+  clean_name text := regexp_replace(create_group.name, '^\s+|\s+$', '', 'g');
+  clean_emoj text := nullif(regexp_replace(create_group.emoji, '^\s+|\s+$', '', 'g'), '');
   g          public.groups;
   attempts   int := 0;
 begin
@@ -79,9 +80,11 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- join_group(code) -> group id
--- Codes are matched case-insensitively and ignore surrounding spaces. Joining a group you are
--- already in returns its id and changes nothing (even when it is full). The group row is locked
--- first, so two people joining at once cannot push it over the cap.
+-- Codes are matched case-insensitively and ignore any whitespace (a pasted code often ends in a
+-- newline). Joining a group you are already in returns its id and changes nothing (even when it is
+-- full). The group row is locked
+-- first (for no key update, which still lets other members insert feed rows meanwhile), so two
+-- people joining at once cannot push it over the cap.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.join_group(code text)
@@ -103,8 +106,8 @@ begin
 
   select g.id into gid
   from public.groups g
-  where g.invite_code = upper(btrim(join_group.code))
-  for update;
+  where g.invite_code = upper(regexp_replace(join_group.code, '\s', '', 'g'))
+  for no key update;
 
   if gid is null then
     raise exception 'invalid_code' using errcode = 'P0001';
@@ -114,8 +117,9 @@ begin
     return gid;
   end if;
 
+  -- Fallback 6 matches seed.sql and assets/config/defaults.json, for a project without the seed.
   max_members := coalesce(
-    (select (c.value #>> '{}')::int from public.app_config c where c.key = 'group.maxMembers'),
+    (select floor((c.value #>> '{}')::numeric)::int from public.app_config c where c.key = 'group.maxMembers'),
     6);
   select count(*) into member_count from public.group_members m where m.group_id = gid;
 
@@ -151,7 +155,7 @@ begin
   end if;
 
   -- Same lock as join_group, so a join and the last leave cannot interleave.
-  perform 1 from public.groups g where g.id = leave_group.group_id for update;
+  perform 1 from public.groups g where g.id = leave_group.group_id for no key update;
 
   delete from public.group_members m
   where m.group_id = leave_group.group_id and m.user_id = uid;

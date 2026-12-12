@@ -289,7 +289,7 @@ encouragements(id bigserial, group_id, from_user, to_user, template_key text, cr
 |---|---|---|
 | Sign in | `auth.signInAnonymously()` | Then upsert `profiles.display_name` |
 | `create_group(name, emoji)` | RPC → `groups` row | Creates the group, adds the caller as a member, writes `member_joined` and generates a 6-character `invite_code` with no look-alike characters (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`). Raises `invalid_name` (blank or over 40) and `invalid_emoji` (over 16). |
-| `join_group(code)` | RPC → `group_id` | Code is case-insensitive and trimmed. Raises `invalid_code`, and `group_full` when members ≥ `app_config.group.maxMembers`. Idempotent for an existing member (no new event); otherwise writes `member_joined`. |
+| `join_group(code)` | RPC → `group_id` | Code is case-insensitive and whitespace is ignored. Raises `invalid_code`, and `group_full` when members ≥ `app_config.group.maxMembers`. Idempotent for an existing member (no new event); otherwise writes `member_joined`. |
 | `leave_group(group_id)` | RPC | Removes the caller; deletes the group when nobody is left. No-op for a non-member. No feed event. |
 | `start_goal(group_id, template_id, params?, duration?, required?)` | RPC → `group_goals` row | Fills in the template's defaults. At most `goals.maxActivePerGroup` active goals. Writes a `goal_started` event. |
 | Submit day | upsert `daily_results` | Trigger: if met, a `goal_met` event. Recomputes progress; on a new counted day, a `group_progress` event `{daysDone, daysNeeded}`; on success, a `goal_completed` event. |

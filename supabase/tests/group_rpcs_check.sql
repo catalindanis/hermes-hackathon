@@ -68,6 +68,7 @@ insert into check_results (check_name, actual, expected) values
   ('create: caller is the only member',   (select string_agg(user_id::text, ',') from public.group_members where group_id = (select id from check_groups where k = 'owls')), '00000000-0000-4000-a000-000000000181'),
   ('create: one member_joined by caller', (select count(*) from public.feed_events where group_id = (select id from check_groups where k = 'owls') and type = 'member_joined' and actor_id = '00000000-0000-4000-a000-000000000181')::text, '1'),
   ('create: blank name',                  pg_temp.call($q$select public.create_group('   ', null)$q$), 'invalid_name'),
+  ('create: tabs and newlines only',      pg_temp.call($q$select public.create_group(E'\t\n ', null)$q$), 'invalid_name'),
   ('create: 41-char name',                pg_temp.call($q$select public.create_group(repeat('x', 41), null)$q$), 'invalid_name'),
   ('client cannot mint codes',            pg_temp.call($q$select public.new_invite_code()$q$), 'denied'),
   ('client cannot insert a group',        pg_temp.call($q$insert into public.groups (name, invite_code) values ('x', 'XXXXXX') returning id$q$), 'denied');
@@ -82,7 +83,7 @@ set role authenticated;
 select pg_temp.act_as(2);
 insert into check_results (check_name, actual, expected) values
   ('join: unknown code',                    pg_temp.call($q$select public.join_group('000000')$q$), 'invalid_code'),
-  ('join: lower case with spaces (U2)',     pg_temp.call(format('select public.join_group(%L)', ' ' || lower((select invite_code from check_groups where k = 'owls')) || ' ')),
+  ('join: lower case, spaces, newline (U2)', pg_temp.call(format('select public.join_group(%L)', ' ' || lower((select invite_code from check_groups where k = 'owls')) || E' \n')),
                                             (select id::text from check_groups where k = 'owls'));
 select pg_temp.act_as(3);
 insert into check_results (check_name, actual, expected) values
