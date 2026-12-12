@@ -670,8 +670,10 @@ not read by the build. Never commit real values.
   AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
 - Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21 (KSP 2.0.21-1.0.28), Compose BOM 2024.10.01, Room 2.6.1,
-  DataStore 1.1.1, WorkManager 2.9.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine):
-  3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
+  DataStore 1.1.1, WorkManager 2.9.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (OkHttp engine,
+  because Realtime needs WebSockets). Auth lifecycle callbacks are off, so the session stays loaded in the background
+  for the monitor service; `AuthRepository.ensureSignedIn` refreshes an expired token.
+    3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
   Android (Room) run on Robolectric 4.14.1. The first run downloads its Android jar.
 - Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
   `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test

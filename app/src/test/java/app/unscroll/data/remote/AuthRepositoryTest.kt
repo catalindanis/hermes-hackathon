@@ -1,10 +1,12 @@
 package app.unscroll.data.remote
 
 import app.unscroll.data.remote.MockSupabase.Companion.json
+import app.unscroll.engine.time.FakeClock
 import io.github.jan.supabase.auth.MemorySessionManager
 import io.github.jan.supabase.auth.user.UserSession
 import io.ktor.http.HttpStatusCode
 import java.io.IOException
+import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -96,6 +98,40 @@ class AuthRepositoryTest {
         online = true
         assertEquals(Result.success(MockSupabase.USER_ID), auth.ensureSignedIn())
     }
+
+    @Test
+    fun aTokenThatExpiredWhileThePhoneSleptIsRefreshed() = runTest {
+        val backend = MockSupabase(restHandler = { json(MockSupabase.SESSION_JSON) })
+        val clock = FakeClock(Instant.EPOCH)
+        val auth = AuthRepository(backend.provider(), clock = clock)
+        auth.ensureSignedIn().getOrThrow()
+        auth.ensureSignedIn().getOrThrow()
+        assertEquals(0, backend.refreshes(), "a fresh token is left alone")
+
+        clock.set(Instant.parse("2100-01-01T00:00:00Z"))
+
+        assertEquals(Result.success(MockSupabase.USER_ID), auth.ensureSignedIn())
+        assertEquals(1, backend.refreshes())
+    }
+
+    @Test
+    fun anExpiredTokenThatCannotBeRefreshedIsANetworkError() = runTest {
+        val backend =
+            MockSupabase(restHandler = {
+                json("""{"code":503,"msg":"unavailable"}""", HttpStatusCode.ServiceUnavailable)
+            })
+        val clock = FakeClock(Instant.EPOCH)
+        val auth = AuthRepository(backend.provider(), clock = clock)
+        auth.ensureSignedIn().getOrThrow()
+
+        clock.set(Instant.parse("2100-01-01T00:00:00Z"))
+        val error = auth.ensureSignedIn().exceptionOrNull() as? RemoteError
+
+        assertEquals(RemoteError.Kind.NETWORK, error?.kind)
+        assertEquals(1, backend.signUps, "no second anonymous user")
+    }
+
+    private fun MockSupabase.refreshes() = requests.count { it.path == "/auth/v1/token" }
 
     private companion object {
         val EXPIRED_SESSION_JSON =

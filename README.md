@@ -20,7 +20,7 @@ Two devices on the internet: the presenter's phone and a friend (a second phone 
 ### Before you go on stage
 1. Build both installs from **one computer** with `SUPABASE_URL` and `SUPABASE_ANON_KEY` set:
    `node scripts/gradle.mjs installDebug`. An install made on another computer is signed with another key, so
-   uninstall that one first. The shared Supabase project needs every file in [supabase/](supabase/) applied.
+   uninstall that one first. The shared Supabase project needs the migrations and `seed.sql` from [supabase/](supabase/) applied.
 2. **Phone:** go through onboarding and allow usage access, display over other apps and notifications. Then
    **Today → Settings**, tap **Version** at the bottom 5 times, **Turn on demo mode**, **Set up Night Owls**.
    Note the invite code. The screen turns gray in step 4 only if you also run this once from the computer:
@@ -55,10 +55,11 @@ To show one cue on its own, open **Clemio Debug** (the second launcher icon) and
 
 ### If the phone fails: emulator only
 Use an Android 14 (API 34) emulator and the same steps as for the phone above.
-1. `node scripts/gradle.mjs installDebug`, onboard, turn on demo mode, **Set up Night Owls**.
+1. `node scripts/gradle.mjs installDebug`, onboard, turn on demo mode, **Set up Night Owls**. This is a new group:
+   run `supabase/demo_reset.sql` with its code too, best before going on stage.
 2. There is no Instagram on a fresh emulator, so show steps 2 to 4 from **Clemio Debug**.
 3. **Today → Settings → Load sample data again → Evaluate today now**, then **Group**. With one member, your own
-   result is enough for the day to count.
+   result is enough to reach the goal.
 
 ## Getting started
 See [docs/workflow.md](docs/workflow.md) for setup and the team workflow, and [CLAUDE.md](CLAUDE.md) for the agent rules.
