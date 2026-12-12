@@ -51,6 +51,8 @@ object Routes {
     /** The invite link people share. */
     fun joinLink(code: String) = "$SCHEME://${join(code)}"
 
+    fun invite(code: String) = "$INVITE/$code"
+
     /** The referral link people share from the invite screen. */
-    fun inviteLink(code: String) = "$SCHEME://invite/$code"
+    fun inviteLink(code: String) = "$SCHEME://${invite(code)}"
 }

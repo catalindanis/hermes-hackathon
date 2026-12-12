@@ -10,6 +10,7 @@ class RoutesTest {
         assertEquals("join/ABC123", Routes.join("ABC123"))
         assertEquals("group/42/goal", Routes.groupGoal("42"))
         assertEquals("groups/start", Routes.GROUP_START)
+        assertEquals("invite/ABC123", Routes.invite("ABC123"))
     }
 
     @Test
