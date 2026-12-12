@@ -5,7 +5,16 @@ Instructions for Claude Code in this repo. A 4-person team is building a hackath
 
 ## Project
 
-> _Placeholder: `/plan-project` replaces this with a 5–10 line summary of the product, the stack and the demo._
+**Unscroll** is an Android-first digital-wellbeing app that never blocks anything. Friction grows gently over an
+8-week plan: a breath pause, a colour fade toward grayscale, a time bar and vibration, and wind-down and stopping-point
+cards. Small friend groups (≤6, set in config) share goals from templates and see a bot feed with no chat.
+- **Stack:** Kotlin + Jetpack Compose (`:app`), pure-Kotlin logic module (`:engine`, no Android imports),
+  Supabase (anonymous auth, Postgres + RLS, triggers, RPCs, Realtime). No LLMs. Models are small and deterministic.
+- **Privacy:** raw usage stays on the device. Only `met` booleans and rounded group sums reach the server.
+- **Extensibility:** tunables live in `assets/config/defaults.json` (overridden remotely by `app_config`). Goal templates
+  are DB rows. Metrics, interventions, insights and feed renderers go through registries.
+- **Demo:** live on an Android phone (emulator fallback), with demo mode (faster `Clock`, seeded history). See the vision.
+- Gradle always runs through `node scripts/gradle.mjs <tasks>` (cross-platform). Inject `Clock` and `Random`, never call `now()`.
 
 - Vision & MVP scope: [docs/vision.md](docs/vision.md)
 - Architecture: [docs/architecture.md](docs/architecture.md)

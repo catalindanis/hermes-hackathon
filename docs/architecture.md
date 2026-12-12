@@ -1,43 +1,242 @@
 # Architecture
 
-> _To be filled by `/plan-project`, then kept current by `/deliver-task` and `/sync-docs`._
+Unscroll is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine` module that holds
+all the decision logic, and a Supabase backend that stores only group data. Usage data is processed
+**only on the device**.
 
 ## Overview
 
 ```mermaid
 flowchart LR
-  user[User] --> ui[Frontend]
-  ui --> api[Backend / API]
-  api --> db[(Data store)]
-  api --> ext[External services / AI]
+  subgraph Phone["Android app (:app)"]
+    svc[UsageMonitorService<br/>foreground service] --> sess[Session + open events]
+    hist[UsageHistoryImporter<br/>~7 days backfill] --> room
+    sess --> pol[engine: InterventionPolicy]
+    pol --> ovl[OverlayManager<br/>tint, time bar, cards, haptics, grayscale]
+    ovl --> room[(Room DB)]
+    room --> ui[Compose UI<br/>Onboarding, Today, Quests, Reflection, Groups]
+    room --> goals[engine: GoalMetrics<br/>daily evaluation]
+    goals --> repo[GroupRepository]
+    ui --> repo
+    rt[Realtime listener in service] --> notif[Local notifications]
+  end
+  subgraph Engine[":engine (pure Kotlin, no Android)"]
+    pol
+    goals
+  end
+  repo -->|met: bool, rounded half-hours| sb[(Supabase<br/>anon auth, Postgres + RLS, triggers, RPCs)]
+  sb -->|feed, reactions, encouragements| rt
 ```
 
 ## Components
 | Component | Responsibility | Location |
 |---|---|---|
-| … | … | `…/` |
+| Engine | Pure, deterministic logic: friction level, sessions, 8-week plan, danger zones, bandit, intervention policy, goal metrics, insights, quests, forgiving progress. Every time value comes from an injected `Clock`. | `engine/src/main/kotlin/app/unscroll/engine/` |
+| Config | Loads `assets/config/defaults.json`, overlays the Supabase `app_config` table (cached) and exposes a typed `AppConfig` | `app/.../config/` |
+| Sensing | `UsageMonitorService` (foreground service, type `specialUse`) polls `UsageStatsManager.queryEvents` about every 1 s and emits `AppOpened`/`AppClosed`. `UsageHistoryImporter` backfills about 7 days on first run. | `app/.../sensing/` |
+| Overlay | `OverlayManager` puts layers in a `TYPE_APPLICATION_OVERLAY` window: `TintLayer` (touch-through, alpha grows), `TimeBarLayer`, plus the cards (`PauseCard`, `WindDownCard`, `StoppingPointCard`, `SoftLandingCard`) and `Haptics`. It restores everything when you leave the target app. | `app/.../overlay/` |
+| System grayscale | Turns on the system daltonizer (monochrome) at the end of the fade when `WRITE_SECURE_SETTINGS` was granted over adb. Otherwise it does nothing. | `app/.../overlay/SystemGrayscale.kt` |
+| Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
+| Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime | `app/.../data/remote/` |
+| Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
+| UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow` | `app/.../ui/` |
+| Demo | `DemoClock` (speeds up time, e.g. 1 real s = 1 min) and `DemoSeeder` (7 days of history, a group, feed). Turn it on by tapping the version label in Settings 5 times. | `app/.../demo/` |
+| Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
+
+## Extension points (how to add things)
+| Add | Do this |
+|---|---|
+| A tunable value | Add a key to `defaults.json` and to the `AppConfig` data class. You can override it remotely through `app_config`. |
+| A goal template on an existing metric | Insert a row in `goal_templates` (seed or migration) |
+| A new goal metric | Implement `GoalMetric` in `engine/goals/`, register it in `GoalMetricRegistry` and add templates that use its `metric_type` |
+| A new intervention | Implement `Intervention` in the engine and its view in `overlay/`, then register both. The bandit picks its variants from the catalog. |
+| Prompts, suggestions, quests | Edit `assets/catalog/*.json` (stable `id`s; text goes through string resources where it's shown) |
+| A feed message type | Add a `feed_events.type` value (trigger or RPC) and a renderer entry in `ui/feed/FeedRenderers.kt` (template string) |
+| An insight rule | Implement `InsightRule` in `engine/insights/` and register it |
+| Co-focus rooms (future) | A new `presence` table plus a Realtime channel, and a new intervention "a friend is also taking a break" |
+
+## Engine contracts (shared by tracks A, B, C, D)
+These are Kotlin signatures in `engine`. Change them only in a dedicated issue.
+
+```kotlin
+interface Clock { fun now(): Instant; val zone: ZoneId }
+
+data class FrictionInputs(
+  val sessionMinutes: Double,     // current continuous session in a target app
+  val opensToday: Double,         // decayed count (half-life = config friction.opensHalfLifeMinutes)
+  val planWeek: Int,              // 1..plan.weeks (and beyond)
+  val inDangerZone: Boolean,
+)
+object FrictionModel { fun level(i: FrictionInputs, c: FrictionConfig): Double } // 0.0..1.0
+
+enum class InterventionId { TIME_BAR, HAPTIC_PULSE, TINT_FADE, SYSTEM_GRAYSCALE,
+                            OPEN_PAUSE, WIND_DOWN, STOPPING_POINT, SOFT_LANDING }
+data class InterventionDecision(val id: InterventionId, val variantId: String, val params: Map<String, Double>)
+class InterventionPolicy(config: AppConfig, bandit: VariantSelector, clock: Clock) {
+  fun onOpen(ctx: SessionContext): List<InterventionDecision>
+  fun onTick(ctx: SessionContext): List<InterventionDecision>   // called ~every second while in a target app
+}
+
+class VariantSelector(/* Thompson sampling Beta(α,β) per (intervention, variant), seeded Random, novelty penalty */) {
+  fun pick(id: InterventionId, variants: List<String>): String
+  fun reward(id: InterventionId, variant: String, helped: Boolean)  // rating or dismissal
+}
+
+data class DayUsage(val date: LocalDate, val appMinutes: Map<String, Int>,
+                    val activeIntervals: List<Pair<Instant, Instant>>)  // screen interactive / any foreground
+interface GoalMetric { val type: String; fun isMet(day: DayUsage, history: List<DayUsage>, params: JsonObject): Boolean }
+object GoalMetricRegistry { fun get(type: String): GoalMetric }
+
+interface InsightRule { val id: String; fun evaluate(week: List<DayUsage>, opens: List<OpenEvent>): Insight? }
+object PlanSchedule { fun week(installDate: LocalDate, today: LocalDate): Int; fun rampMultiplier(week: Int, c: PlanConfig): Double }
+object DangerZones { fun compute(opens: List<OpenEvent>, sessions: List<Session>): Set<ZoneKey> } // weekday × hour × app
+```
+
+**The 8-week model.** `week = floor(daysSinceInstall / 7) + 1`. Week 1 (`plan.observationDays`) shows
+only the time bar and haptics. From week 2 to week `plan.weeks` (8) the friction multiplier ramps
+linearly from `plan.rampStart` to 1.0, so habits get the roughly 66 days they need to form. After
+week 8 the multiplier stays at 1.0 and the plan says "step one done". The final level is
+`FrictionModel.level × rampMultiplier`. Each intervention has a threshold on that level.
+
+**Goal metric types (v1):**
+
+| `metric_type` | Params | Met when |
+|---|---|---|
+| `app_max_minutes` | `{ "package": "com.instagram.android", "maxMinutes": 60 }` | minutes for that app ≤ max |
+| `category_max_minutes` | `{ "category": "social", "maxMinutes": 180 }` | the category's total ≤ max (categories in `catalog/categories.json`) |
+| `curfew` | `{ "from": "23:00", "to": "05:00" }` | no active interval overlaps the window |
+| `improve_vs_last_week` | `{ "category": "social", "weeklyMinutes": 30 }` | today ≤ the average of the previous 7 days − weeklyMinutes / 7 |
 
 ## Data model
-_Entities, key fields, relationships._
 
-## API contracts
-_Endpoints / events / function signatures that other tracks depend on. Change these only in a
-dedicated issue, and tell the team._
+### Local (Room, never leaves the device)
+`OpenEvent(id, pkg, at, outcome: DISMISSED|INTENTIONAL|IGNORED)`, `Session(id, pkg, start, end)`,
+`InterventionShow(id, interventionId, variantId, at, dismissed, rating: HELPED|ANNOYING|null)`,
+`BanditArm(interventionId, variantId, alpha, beta)`, `SuggestionDone(id, suggestionId, at)`,
+`QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
+`DataStore` holds the install date, target packages, chosen hobby, demo mode and the user's
+overrides of config values.
+
+### Remote (Supabase Postgres)
+```
+profiles(id uuid pk = auth.uid, display_name text, created_at)
+app_config(key text pk, value jsonb)                                  -- e.g. group.maxMembers = 6
+groups(id uuid pk, name text, emoji text, invite_code text unique, created_by uuid, created_at)
+group_members(group_id, user_id, joined_at, pk(group_id, user_id))
+goal_templates(id text pk, metric_type text, params jsonb, title_key text,
+               default_duration_days int, default_required_days int, success_rule text, active bool)
+group_goals(id uuid pk, group_id, template_id, params jsonb, start_date date,
+            duration_days int, required_days int, success_rule text, status text)  -- active|succeeded|ended
+daily_results(goal_id, user_id, day date, met bool, show_name bool, pk(goal_id, user_id, day))
+weekly_gains(group_id, user_id, week_start date, half_hours int, pk(...))  -- no SELECT policy
+feed_events(id bigserial, group_id, type text, actor_id uuid null, payload jsonb, created_at)
+reactions(event_id, user_id, kind text check in ('clap','fire','strong'), pk(event_id, user_id, kind))
+encouragements(id bigserial, group_id, from_user, to_user, template_key text, created_at)
+```
+**`success_rule` values:**
+- `all_members_same_day`: a day counts when every member met the goal that day. This is the
+  default and drives "4/7 days".
+- `each_member_n_days`: each member must reach `required_days` on their own.
+
+**Privacy rules (enforced by schema and RLS):**
+- No minutes, package names or diagnosis ever reach the server.
+- Members can read only their own groups' rows.
+- `daily_results` and `weekly_gains` can be inserted or updated only by the user they belong to.
+- `weekly_gains` has no SELECT policy. Phones read it only through the `group_weekly_gain` RPC,
+  which returns the sum and returns `null` when the group has fewer than 3 members.
+- A missed day never creates a feed event.
+- When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
+  group…".
+
+## API contracts (Supabase)
+| Call | Kind | Contract |
+|---|---|---|
+| Sign in | `auth.signInAnonymously()` | Then upsert `profiles.display_name` |
+| `create_group(name, emoji)` | RPC → `groups` row | Creates the group, adds the caller as a member and generates a 6-character `invite_code` |
+| `join_group(code)` | RPC → `group_id` | Raises `group_full` when members ≥ `app_config.group.maxMembers`, and `invalid_code` |
+| `leave_group(group_id)` | RPC | |
+| `start_goal(group_id, template_id, params?, duration?, required?)` | RPC → `group_goals` row | Fills in the template's defaults. At most `goals.maxActivePerGroup` active goals. Writes a `goal_started` event. |
+| Submit day | upsert `daily_results` | Trigger: if met, a `goal_met` event. Recomputes progress; on a new counted day, a `group_progress` event `{daysDone, daysNeeded}`; on success, a `goal_completed` event. |
+| `submit_weekly_gain(group_id, week_start, half_hours)` | RPC | Upsert of the caller's own row |
+| `group_weekly_gain(group_id, week_start)` | RPC → `int \| null` | Sum of half-hours, or null when there are fewer than 3 members |
+| `post_weekly_recap(group_id, week_start)` | RPC, idempotent | Writes `weekly_recap {hoursGained}` once per week. Any member's app calls it on Monday. |
+| Feed | select `feed_events` + `reactions` | Realtime on `feed_events` and `reactions` filtered by `group_id` |
+| Encourage | insert `encouragements(to_user, template_key)` | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
+
+**Feed event types:** `member_joined`, `goal_started`, `goal_met`, `group_progress`,
+`goal_completed`, `weekly_recap`. The payload holds only template and goal keys and counts. The app
+renders text from the string templates in `FeedRenderers`.
 
 ## Directory layout
 ```
 .
-├── .claude/      # agent harness (skills, hooks, config)
-├── .github/      # issue & PR templates
-├── docs/         # this documentation
-└── …
+├── .claude/                 # agent harness (skills, hooks, config)
+├── .github/                 # issue & PR templates
+├── docs/                    # this documentation
+├── scripts/gradle.mjs       # cross-platform Gradle wrapper launcher (gradlew vs gradlew.bat)
+├── settings.gradle.kts, build.gradle.kts, gradle/libs.versions.toml, gradlew(.bat)
+├── engine/                  # pure Kotlin/JVM module: no Android imports
+│   └── src/{main,test}/kotlin/app/unscroll/engine/
+│       ├── time/ friction/ plan/ zones/ bandit/ interventions/
+│       └── goals/ insights/ quests/ progress/
+├── app/                     # Android application module (package app.unscroll)
+│   └── src/main/
+│       ├── java/app/unscroll/
+│       │   ├── UnscrollApp.kt, AppContainer.kt      # manual DI
+│       │   ├── config/ sensing/ overlay/ notifications/ demo/
+│       │   ├── data/local/ data/remote/
+│       │   └── ui/{theme,nav,onboarding,today,quests,reflection,groups,feed,settings}/
+│       ├── assets/config/defaults.json
+│       └── assets/catalog/{prompts,suggestions,quests,categories,insights}.json
+└── supabase/
+    ├── migrations/NNNN_*.sql  # schema, RLS, triggers, RPCs
+    ├── seed.sql               # goal_templates, app_config
+    └── README.md              # how to apply (dashboard SQL editor or `supabase db push`)
+```
+
+## Default config (`assets/config/defaults.json`)
+```json
+{
+  "targets.defaultPackages": ["com.instagram.android", "com.zhiliaoapp.musically"],
+  "session.gapSeconds": 60,
+  "friction.opensHalfLifeMinutes": 180,
+  "friction.weights": { "session": 0.6, "opens": 0.25, "dangerZone": 0.15 },
+  "fade.startMinutes": 15, "fade.endMinutes": 30, "fade.maxAlpha": 0.55,
+  "haptic.intervalMinutes": 10,
+  "openPause.seconds": [3, 8],
+  "stoppingPoint.minutes": 25, "windDown.leadMinutes": 2,
+  "bandit.noveltyWindow": 3,
+  "plan.weeks": 8, "plan.observationDays": 7, "plan.rampStart": 0.2,
+  "group.maxMembers": 6, "goals.maxActivePerGroup": 2,
+  "recap.minMembers": 3,
+  "demo.timeScale": 60
+}
 ```
 
 ## Configuration & env vars
-List every variable here and in `.env.example`, never real values.
+They're read from the environment or from `local.properties` (git-ignored) at build time and turned
+into `BuildConfig` fields. Never commit real values.
 
 | Variable | Used by | Description |
 |---|---|---|
+| `SUPABASE_URL` | app (`data/remote`) | Project URL, `https://<ref>.supabase.co` |
+| `SUPABASE_ANON_KEY` | app (`data/remote`) | Public anon key (RLS protects the data) |
+
+## Permissions
+`PACKAGE_USAGE_STATS` (granted by the user in Settings), `SYSTEM_ALERT_WINDOW`,
+`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `VIBRATE`,
+`INTERNET`. `WRITE_SECURE_SETTINGS` is optional and needed only for true grayscale:
+`adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS`.
+`android:allowBackup="false"`.
 
 ## Running locally
-See `commands` in `.claude/harness.config.json`.
+- Needs JDK 17 and the Android SDK (Android Studio). Commands are in `.claude/harness.config.json`
+  (filled in by #1) and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
+  `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test
+  `:engine:test :app:testDebugUnitTest`, build `assembleDebug`, dev `installDebug`.
+- Run it: open the project in Android Studio and run `app` on a device or emulator (API 26+), or
+  use `node scripts/gradle.mjs installDebug`.
+- Supabase: create a project, apply `supabase/migrations/*` and then `supabase/seed.sql`, turn on
+  **Anonymous sign-ins**, and put the URL and key in `local.properties`.
+- Demo: grant usage access and overlay permission, optionally run the adb grant for grayscale, then
+  turn on demo mode in Settings.

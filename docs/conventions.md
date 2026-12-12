@@ -24,8 +24,52 @@
 
 ## Code
 
-> _Stack-specific rules are filled in by `/plan-project`: language, framework patterns, folder rules,
-> naming, error handling, state management, UI kit._
+### Stack-specific (Kotlin / Android / Supabase)
+- **Language:** Kotlin 2.x, JDK 17. The base package is `app.unscroll` (app) and `app.unscroll.engine`
+  (engine). Formatting is ktlint through Spotless. Run `format` before committing.
+- **Module rule:** `engine` has **no Android imports**. Anything that is logic (math, rules,
+  selection, evaluation) goes in `engine` with unit tests. `app` only adapts Android APIs and
+  renders.
+- **Time:** never call `System.currentTimeMillis()`, `Instant.now()` or `LocalDate.now()` directly.
+  Use the injected `Clock` (demo mode depends on this).
+- **Randomness:** only through an injected, seedable `Random`. Tests use a fixed seed.
+- **Config over constants:** every threshold, duration and limit comes from `AppConfig`, which is
+  backed by `assets/config/defaults.json`. Hard-coded magic numbers are review findings.
+- **Registries:** goal metrics, interventions, insight rules and feed renderers are registered in
+  one place per kind. Add new kinds there and don't scatter `when` branches across the code.
+- **Folders:** in `app` the code goes by feature (`sensing/`, `overlay/`, `ui/groups/` …). Each
+  screen gets `XScreen.kt` (stateless composable), `XViewModel.kt` and an optional `XUiState`.
+- **State:** ViewModels expose `StateFlow<UiState>`, use coroutines plus Flow, and do no work on the
+  main thread. Dependency injection is manual through `AppContainer` (no Hilt or Koin).
+- **UI kit:**
+  - Material 3 with our theme in `ui/theme/`. Warm, calm palette. **No red for warnings.**
+  - Touch targets ≥ 48 dp, TalkBack content descriptions, and support for the reduce-motion setting.
+  - Countdowns can always be skipped.
+- **Copy:**
+  - All user-facing text lives in `strings.xml`.
+  - Tone is neutral or warm: no guilt, no "wasted", no failure wording about people.
+  - Literal language without idioms.
+  - No medical claims ("treats", "ADHD therapy", "reduces symptoms").
+- **Privacy:**
+  - Package names, minutes and opens never go into remote calls, logs sent off the device or
+    analytics.
+  - The only things sent are `met` booleans and rounded `half_hours`.
+  - `Log` calls must not print package names in release builds.
+- **Errors:** catch at boundaries (Supabase calls, system services, permission checks) and show a
+  friendly message or a degraded mode (for example, no overlay permission means no cards but the app
+  keeps working). Never crash the foreground service. Catch and log instead.
+- **Supabase:**
+  - Schema changes are new numbered files in `supabase/migrations/`; never edit one that's merged.
+  - Every table has RLS turned on with explicit policies.
+  - Logic that must not be spoofed (feed, caps, progress) lives in SQL triggers or
+    `security definer` RPCs.
+
+### Testing
+- **Engine:** JUnit 4 + `kotlin.test`, fast and deterministic, with a fake `Clock` and a seeded
+  `Random`. Every acceptance criterion about logic gets a unit test here.
+- **App:** JVM unit tests for ViewModels and mappers (`kotlinx-coroutines-test`, Turbine). Code
+  that depends on overlays, services or permissions is checked manually; write the steps in the PR.
+- **SQL:** check it manually in the Supabase SQL editor; paste the queries you ran into the PR.
 
 General rules:
 - Prefer simple, explicit code over abstractions. It's a 10-hour project.

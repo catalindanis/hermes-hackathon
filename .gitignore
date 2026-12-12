@@ -30,3 +30,12 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# Android / Gradle
+.gradle/
+local.properties
+.kotlin/
+captures/
+*.apk
+*.aab
+.cxx/
