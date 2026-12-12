@@ -499,14 +499,21 @@ class FeedRepository {
      reported (the service may not have run) and is tried again on the next run.
   3. The week before the current one (Monday to Sunday): for each group not done for that week,
      `ForgivingProgress.weeklyGain` is sent with `submitWeeklyGain` (nothing when either week has too little data), then
-     `postWeeklyRecap`. The group is marked done after both succeeded.
-  The first server failure ends the run: what was sent stays sent and the rest is tried next time.
+     `postWeeklyRecap`. A group is done only once the recap call answers `true`; `false` (the week isn't over in the
+     server's UTC date yet, or fewer than `recap.minMembers` members sent a gain) is asked again on the next run, and the
+     gain, an upsert, goes with it.
+  A lost connection or sign-in ends the run: what was sent stays sent and the rest is tried next time. Another refusal
+  (`SyncReport.failedGoals`) skips that goal or group and the run goes on.
+  A day with no usage has no sessions and gets its `DailySummary` only when sensing rolls the day over (on a poll or
+  when the monitor starts), so such a day may be sent one run later than the others.
 - **What is remembered.** `Settings.submittedResults` (`goalId|epochDay`) and `Settings.submittedGains`
   (`groupId|epochDay of the week`) are written after the server accepted a result, so a day is sent once and an
   existing `show_name` is never rewritten. Entries of goals and groups that are gone are dropped on each run.
 - **Hide my name.** `SettingsStore.setHiddenNameDay(day)` stores the one day whose result is sent without a name. The
   switch for it comes with the group screens (#27).
-- **Demo.** Settings, Demo section: **Evaluate today now** runs the same code with `includeToday = true`. Today is
+- **Demo mode.** The worker does nothing and the evaluator remembers nothing while demo mode is on, because the demo
+  clock runs ahead of the real days and the real results must still go out afterwards.
+- **Demo action.** Settings, Demo section: **Evaluate today now** runs the same code with `includeToday = true`. Today is
   judged although it isn't over (no sessions yet counts as no time in the apps) and is not remembered, so the real result
   is still sent after midnight; the server keeps a day that was met. The line below the button shows how many results
   were sent, or the friendly error. Days the demo clock moved past the server's date are refused by the server.

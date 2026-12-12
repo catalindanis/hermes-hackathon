@@ -333,6 +333,55 @@ class GoalEvaluatorTest {
     }
 
     @Test
+    fun theRecapIsAskedForAgainUntilTheServerIsReady() = runTest {
+        remote.groups = listOf("group-1")
+        usage.days = twoWeeks()
+        remote.recapReady = false
+
+        evaluator.run()
+        evaluator.run()
+        remote.recapReady = true
+        evaluator.run()
+        evaluator.run()
+
+        // The gain is an upsert, so it goes again with each ask; once the recap exists, nothing more is sent.
+        assertEquals(3, remote.recaps.size)
+        assertEquals(3, remote.gains.size)
+    }
+
+    @Test
+    fun aRefusedGoalDoesNotStopTheOtherGoalsOrTheWeeklyGain() = runTest {
+        remote.goals = listOf(goal(id = "refused"), goal(id = "fine"))
+        remote.groups = listOf("group-1")
+        remote.refuseGoal = "refused"
+        usage.days = twoWeeks() + day(LocalDate.of(2026, 12, 14), 20)
+
+        val report = evaluator.run()
+
+        assertEquals(listOf("fine"), remote.daily.map { it.goalId })
+        assertEquals(1, report.failedGoals)
+        assertNull(report.error)
+        assertEquals(listOf(Gain("group-1", LAST_WEEK, 7)), remote.gains)
+    }
+
+    @Test
+    fun remembersNothingInDemoMode() = runTest {
+        settings.startDemo(Instant.EPOCH, LocalDate.of(2026, 12, 1))
+        remote.goals = listOf(goal())
+        remote.groups = listOf("group-1")
+        usage.days = twoWeeks() + day(LocalDate.of(2026, 12, 14), 20)
+
+        evaluator.run()
+        evaluator.run()
+
+        // Sent again each time (the server keeps a met day), but never marked as done.
+        assertEquals(2, remote.daily.size)
+        assertEquals(2, remote.recaps.size)
+        assertTrue(settings.settings.first().submittedResults.isEmpty())
+        assertTrue(settings.settings.first().submittedGains.isEmpty())
+    }
+
+    @Test
     fun nothingSentToTheServerNamesAnAppOrACount() = runTest {
         remote.goals = listOf(goal(params = maxMinutes(31)))
         remote.groups = listOf("group-1")
@@ -342,8 +391,14 @@ class GoalEvaluatorTest {
 
         evaluator.run()
 
-        // Every argument that was sent, as text. The only numbers are the rounded half-hours.
-        val sent = remote.everything.joinToString(" ")
-        assertTrue(INSTAGRAM !in sent && "29" !in sent && "31" !in sent && "53" !in sent, sent)
+        // Every argument that was sent: ids, a day, met, show_name, and the rounded half-hours.
+        assertEquals(
+            listOf(
+                "goal-1 2026-12-14 true true",
+                "group-1 2026-12-07 6",
+                "group-1 2026-12-07"
+            ),
+            remote.everything
+        )
     }
 }

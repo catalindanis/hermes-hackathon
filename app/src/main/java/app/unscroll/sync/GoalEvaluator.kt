@@ -20,14 +20,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * What one [GoalEvaluator.run] did. [error] is the first server failure, which ended the run: what was already sent
- * stays sent and the rest is tried again next time.
+ * What one [GoalEvaluator.run] did. [error] is the failure that ended the run (no connection, or not signed in): what
+ * was already sent stays sent and the rest is tried again next time.
  */
 data class SyncReport(
     val resultsSent: Int = 0,
     val gainsSent: Int = 0,
     /** Goals left out: their template is off, newer than this app, or their params could not be read. */
     val skippedGoals: Int = 0,
+    /** Goals or groups the server refused for another reason. The run went on with the others. */
+    val failedGoals: Int = 0,
     val error: RemoteError? = null
 )
 
@@ -54,7 +56,8 @@ class GoalEvaluator(
     /**
      * Sends every finished day of every active goal that was not sent yet, then the weekly gain if the last week is not
      * done. With [includeToday] (the demo action) today is evaluated as well, although it is not over: it is not
-     * remembered, so the real result still goes out after midnight.
+     * remembered, so the real result still goes out after midnight. In demo mode nothing is remembered: the demo
+     * clock is ahead of the real days, and the real results must still go out once demo mode is off.
      */
     suspend fun run(includeToday: Boolean = false): SyncReport = mutex.withLock {
         val state = settings.settings.first()
@@ -62,7 +65,11 @@ class GoalEvaluator(
         val daily = sendDailyResults(goals, state, includeToday)
         if (daily.error != null) return@withLock daily
         val weekly = sendWeeklyGains(state)
-        daily.copy(gainsSent = weekly.gainsSent, error = weekly.error)
+        daily.copy(
+            gainsSent = weekly.gainsSent,
+            failedGoals = daily.failedGoals + weekly.failedGoals,
+            error = weekly.error
+        )
     }
 
     private suspend fun sendDailyResults(goals: List<Goal>, state: Settings, includeToday: Boolean): SyncReport {
@@ -71,6 +78,7 @@ class GoalEvaluator(
         val sent = mutableSetOf<String>()
         var resultsSent = 0
         var skipped = 0
+        var failed = 0
         var error: RemoteError? = null
 
         try {
@@ -97,8 +105,10 @@ class GoalEvaluator(
                     val failure = remote.submitDailyResult(goal.id, day, met, showName = state.hiddenNameDay != day)
                         .exceptionOrNull()
                     if (failure != null) {
-                        error = failure.toRemoteError()
-                        break@goals
+                        val remoteError = failure.toRemoteError()
+                        // Another reason (a refused day, a goal that changed) would repeat: leave this goal, go on.
+                        if (remoteError.kind in STOPPING_KINDS) error = remoteError else failed++
+                        if (error != null) break@goals else continue@goals
                     }
                     resultsSent++
                     if (day != today) sent += resultKey(goal.id, day)
@@ -106,13 +116,15 @@ class GoalEvaluator(
             }
         } finally {
             val activeIds = goals.map { it.id }.toSet()
-            remember {
-                settings.updateSubmittedResults { old ->
-                    old.filter { it.substringBefore(KEY_SEPARATOR) in activeIds }.toSet() + sent
+            if (!state.demoMode) {
+                remember {
+                    settings.updateSubmittedResults { old ->
+                        old.filter { it.substringBefore(KEY_SEPARATOR) in activeIds }.toSet() + sent
+                    }
                 }
             }
         }
-        return SyncReport(resultsSent = resultsSent, skippedGoals = skipped, error = error)
+        return SyncReport(resultsSent = resultsSent, skippedGoals = skipped, failedGoals = failed, error = error)
     }
 
     private suspend fun sendWeeklyGains(state: Settings): SyncReport {
@@ -121,6 +133,7 @@ class GoalEvaluator(
         val pending = groupIds.filter { gainKey(it, weekStart) !in state.submittedGains }
         val done = mutableSetOf<String>()
         var gainsSent = 0
+        var failed = 0
         var error: RemoteError? = null
 
         try {
@@ -129,25 +142,32 @@ class GoalEvaluator(
                 // Null when either week has too little data: nothing is sent, but the recap can still be asked for.
                 val gain = progress.weeklyGain(days, state.targetPackages, weekStart)
                 for (groupId in pending) {
-                    // The recap is asked for only after the gain went in, and a failed call is tried again next run.
+                    // The recap is asked for only after the gain went in. The gain is an upsert, so sending it again on
+                    // the next run is fine; the group is done once the recap exists.
                     val failure = gain?.let { remote.submitWeeklyGain(groupId, weekStart, it).exceptionOrNull() }
-                        ?: remote.postWeeklyRecap(groupId, weekStart).exceptionOrNull()
-                    if (failure != null) {
-                        error = failure.toRemoteError()
-                        break
+                    val recap = if (failure == null) remote.postWeeklyRecap(groupId, weekStart) else null
+                    val problem = failure ?: recap?.exceptionOrNull()
+                    if (problem != null) {
+                        val remoteError = problem.toRemoteError()
+                        if (remoteError.kind in STOPPING_KINDS) error = remoteError else failed++
+                        if (error != null) break else continue
                     }
                     if (gain != null) gainsSent++
-                    done += gainKey(groupId, weekStart)
+                    // False: the server isn't ready (the week isn't over in its UTC date, or too few members sent a
+                    // gain). Ask again on the next run; any member's app can post it.
+                    if (recap?.getOrNull() == true) done += gainKey(groupId, weekStart)
                 }
             }
         } finally {
-            remember {
-                settings.updateSubmittedGains { old ->
-                    old.filter { it.substringBefore(KEY_SEPARATOR) in groupIds }.toSet() + done
+            if (!state.demoMode) {
+                remember {
+                    settings.updateSubmittedGains { old ->
+                        old.filter { it.substringBefore(KEY_SEPARATOR) in groupIds }.toSet() + done
+                    }
                 }
             }
         }
-        return SyncReport(gainsSent = gainsSent, error = error)
+        return SyncReport(gainsSent = gainsSent, failedGoals = failed, error = error)
     }
 
     /** Null when the goal can't be evaluated: its template is off or newer than this app. */
@@ -189,6 +209,9 @@ class GoalEvaluator(
 
     private companion object {
         const val KEY_SEPARATOR = '|'
+
+        /** Failures that end a run: nothing else would get through either. */
+        val STOPPING_KINDS = setOf(RemoteError.Kind.NETWORK, RemoteError.Kind.AUTH, RemoteError.Kind.OFFLINE)
         const val DAYS_PER_WEEK = 7L
 
         /** `improve_vs_last_week` reads the seven days before the day it judges. */

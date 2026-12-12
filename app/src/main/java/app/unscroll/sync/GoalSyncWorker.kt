@@ -9,6 +9,9 @@ import app.unscroll.data.remote.RemoteError
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 
+/** Only a lost connection is worth trying again soon: the other failures wait for the next midnight or start. */
+internal fun shouldRetry(error: RemoteError?): Boolean = error?.kind == RemoteError.Kind.NETWORK
+
 /**
  * Runs [GoalEvaluator] in the background. Only a lost connection asks WorkManager to try again: any other failure
  * waits for the next midnight or the next start, and nothing here may crash the app.
@@ -23,7 +26,7 @@ class GoalSyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val error = container.goalEvaluator.run().error
             // Only the error kind: a message or a cause could hold ids.
             if (error != null) Log.w(TAG, "Goal sync stopped: ${error.kind}")
-            if (error?.kind == RemoteError.Kind.NETWORK) Result.retry() else Result.success()
+            if (shouldRetry(error)) Result.retry() else Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

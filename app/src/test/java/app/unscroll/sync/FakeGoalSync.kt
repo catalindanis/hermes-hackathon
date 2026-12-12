@@ -21,6 +21,12 @@ class FakeGoalSyncRemote : GoalSyncRemote {
     var failGain = false
     var failRecap = false
 
+    /** The answer of the recap call: false until the server is ready (week over, enough members). */
+    var recapReady = true
+
+    /** Refuses this goal's results as the server would a goal that changed (a `SERVER` error). */
+    var refuseGoal: String? = null
+
     /** Makes every call take this long, so two runs can overlap. */
     var pauseMs = 0L
 
@@ -47,6 +53,7 @@ class FakeGoalSyncRemote : GoalSyncRemote {
         if (pauseMs > 0) delay(pauseMs)
         dailyCalls++
         if (dailyCalls == failDailyCall) return Result.failure(RemoteError(RemoteError.Kind.NETWORK))
+        if (goalId == refuseGoal) return Result.failure(RemoteError(RemoteError.Kind.SERVER))
         daily += Daily(goalId, day, met, showName)
         everything += "$goalId $day $met $showName"
         return Result.success(Unit)
@@ -63,7 +70,7 @@ class FakeGoalSyncRemote : GoalSyncRemote {
         if (failRecap) return Result.failure(RemoteError(RemoteError.Kind.NETWORK))
         recaps += groupId to weekStart
         everything += "$groupId $weekStart"
-        return Result.success(true)
+        return Result.success(recapReady)
     }
 }
 
