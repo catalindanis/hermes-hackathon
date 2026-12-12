@@ -390,7 +390,7 @@ data class GiftCode(val code: String, val kind: GiftKind, val days: Int, val red
 interface PlusRepository {
     val status: StateFlow<PlusStatus>                      // FREE offline, without Supabase, or before the first refresh
     suspend fun refresh(): Result<PlusStatus>
-    suspend fun demoSubscribe(planId: String): Result<PlusStatus>     // "monthly" | "yearly"
+    suspend fun demoSubscribe(planId: String): Result<PlusStatus>     // "plus" | "organisation"
     suspend fun createGift(kind: GiftKind): Result<GiftCode>          // the same code on a second call
     suspend fun redeemGift(code: String): Result<PlusStatus>
     suspend fun myGifts(): Result<List<GiftCode>>
@@ -510,7 +510,7 @@ gift_codes(code text pk, kind text check in ('week','month'), days int, created_
 | Feed | select `feed_events` + `reactions` | Realtime INSERT on `feed_events` filtered by `group_id`, and INSERT on `reactions` with no filter (it has no `group_id`; RLS limits it to your groups). Don't subscribe to reaction DELETEs: Realtime doesn't apply RLS to them. |
 | Encourage | insert `encouragements(group_id, to_user, template_key)` (`from_user` defaults to `auth.uid()`) | Realtime on `encouragements` filtered by `to_user = auth.uid()` → local notification |
 | `my_plus()` (planned) | RPC → `{plus_until, source} \| null` | The caller's own row. |
-| `demo_subscribe(plan_id)` (planned) | RPC → `plus_until` | **No payment.** `plan_id` is `monthly` or `yearly`. It sets `plus_until = greatest(now(), plus_until) + days`, with the days from `app_config` `plus.monthlyDays` / `plus.yearlyDays` (default 30 / 365), and `source = 'demo'`. Raises `invalid_plan`. |
+| `demo_subscribe(plan_id)` (planned) | RPC → `plus_until` | **No payment.** `plan_id` is `plus` or `organisation` (in the demo both give the caller Plus; organisation seats are not built). It sets `plus_until = greatest(now(), plus_until) + days`, with the days from `app_config` `plus.days` (default 30), and `source = 'demo'`. Raises `invalid_plan`. |
 | `create_gift_code(kind)` (planned) | RPC → `{code, kind, days}` | `kind` is `week` or `month`. One code per user and kind: a second call returns the same code. Same alphabet and length as invite codes. The days come from `app_config` `gift.weekDays` / `gift.monthDays` (default 7 / 30). The unlock is checked on the phone (ADR 0006). Raises `invalid_kind`. |
 | `redeem_gift_code(code)` (planned) | RPC → `plus_until` | Case-insensitive, whitespace ignored. Locks the row (`for update`), so a code works once. Extends `plus_until` from `greatest(now(), plus_until)` and sets `source = 'gift'`. Raises `invalid_code`, `own_code`, `already_redeemed`. |
 | `my_gift_codes()` (planned) | RPC → rows | The caller's codes with `redeemed` (true/false) but not who redeemed them. |
@@ -722,15 +722,15 @@ class FeedRepository {
   "demo.timeScale": 60
 }
 ```
-Planned keys (added by the first issue of the extension; prices are placeholders until the team sets them):
+Planned keys (added by the first issue of the extension; prices set by the team, per month: Plus €3.99, Organisation €2 per member):
 ```json
 {
   "mandarin.stageGoodDays": [0, 4, 10, 18, 28], "mandarin.stageMinWeek": [1, 2, 4, 6, 8],
   "gift.weekStage": 2, "gift.weekDays": 7, "gift.monthStage": 4, "gift.monthDays": 30,
-  "plus.monthlyPrice": "€?.??", "plus.yearlyPrice": "€?.??", "plus.monthlyDays": 30, "plus.yearlyDays": 365
+  "plus.price": "€3.99", "plus.orgPricePerMember": "€2.00", "plus.days": 30
 }
 ```
-The server reads `gift.*Days` and `plus.*Days` from `app_config` (with the same defaults), so seed them there too if
+The server reads `gift.*Days` and `plus.days` from `app_config` (with the same defaults), so seed them there too if
 you change them.
 
 ## Configuration & env vars

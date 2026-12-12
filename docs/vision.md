@@ -70,8 +70,8 @@ seeds 7 days of history, so every step shows within seconds.
   earliest. **It never shrinks**: the highest stage reached is kept, because there are no streaks to
   break. Today shows the progress ("2 more good days to the next stage") and a short animation when
   it grows (none with reduce motion).
-- **Plus, with no real payment:** a plans screen with prices from config (placeholders until the
-  team sets them) and a button that clearly says it's a demo. There are no card or payment fields.
+- **Plus, with no real payment:** a plans screen with Plus at €3.99 and Organisation at €2 per
+  member (per month, config values) and a button that clearly says it's a demo. There are no card or payment fields.
   *What Plus adds over Free is not decided yet* (its own issue); until then **no existing feature is
   locked behind Plus**.
 - **Gift for a friend:** reaching the mid stage (by default it needs week 4 and enough good days)
