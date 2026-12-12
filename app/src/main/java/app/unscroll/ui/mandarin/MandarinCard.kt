@@ -1,0 +1,103 @@
+package app.unscroll.ui.mandarin
+
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.unscroll.R
+import app.unscroll.engine.mandarin.MandarinState
+import app.unscroll.ui.components.CLEMI_RIPE_STAGE
+import app.unscroll.ui.components.Clemi
+import app.unscroll.ui.components.ClemiMood
+import app.unscroll.ui.components.PrimaryButton
+import app.unscroll.ui.components.SectionLabel
+import app.unscroll.ui.components.UnscrollCard
+import app.unscroll.ui.theme.UnscrollColors
+
+private const val GROW_MS = 900
+private const val START_SCALE = 0.75f
+
+/**
+ * Clemi's growth on Today. When the stage has grown, a short scale-and-leaf animation plays (none when animations
+ * are off) and then [onShown] is called.
+ */
+@Composable
+fun MandarinCard(
+    mandarin: MandarinState,
+    onHarvest: () -> Unit,
+    onOpenPlus: () -> Unit,
+    onShown: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val growth = remember { Animatable(1f) }
+    val shown by rememberUpdatedState(onShown)
+    LaunchedEffect(mandarin.stage, mandarin.grew) {
+        if (mandarin.grew && ValueAnimator.areAnimatorsEnabled()) {
+            growth.snapTo(0f)
+            growth.animateTo(1f, tween(GROW_MS, easing = FastOutSlowInEasing))
+        } else {
+            growth.snapTo(1f)
+        }
+        if (mandarin.grew) shown()
+    }
+
+    val number = mandarin.stage + 1
+    val count = CLEMI_RIPE_STAGE + 1
+    val next = nextStep(mandarin)
+    UnscrollCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Clemi(
+                ClemiMood.SMILE,
+                Modifier.scale(START_SCALE + (1f - START_SCALE) * growth.value),
+                size = 96.dp,
+                description = stringResource(R.string.mandarin_description, number, count, next),
+                stage = mandarin.stage,
+                leafGrowth = growth.value
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionLabel(stringResource(R.string.mandarin_title))
+                Text(
+                    stringResource(R.string.mandarin_stage, number, count),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Text(next, style = MaterialTheme.typography.bodyMedium, color = UnscrollColors.Body)
+            }
+        }
+        if (mandarin.ripe) {
+            PrimaryButton(stringResource(R.string.mandarin_harvest), onHarvest)
+            TextButton(onOpenPlus, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.mandarin_plus), color = UnscrollColors.Ink)
+            }
+        }
+    }
+}
+
+/** What holds the next stage back: good days or the plan week. */
+@Composable
+private fun nextStep(mandarin: MandarinState): String {
+    val days = mandarin.goodDaysToNext
+    val week = mandarin.nextStageWeek
+    return when {
+        days != null -> pluralStringResource(R.plurals.mandarin_days_to_next, days, days)
+        week != null -> stringResource(R.string.mandarin_next_week, week)
+        else -> stringResource(R.string.mandarin_ripe)
+    }
+}

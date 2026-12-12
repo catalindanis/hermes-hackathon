@@ -328,6 +328,19 @@
     <string name="today_learning_body">It is still learning how you use your chosen apps. More appears here as the days go by. This information stays on your phone.</string>
     <string name="today_load_failed">Today\'s numbers could not be read. Open this screen again to retry.</string>
 
+    <!-- The mandarin card on Today -->
+    <string name="mandarin_title">Clemi the mandarin</string>
+    <string name="mandarin_stage">Stage %1$d of %2$d</string>
+    <plurals name="mandarin_days_to_next">
+        <item quantity="one">%1$d more good day to the next stage</item>
+        <item quantity="other">%1$d more good days to the next stage</item>
+    </plurals>
+    <string name="mandarin_next_week">The next stage opens in week %1$d</string>
+    <string name="mandarin_ripe">Clemi is ripe.</string>
+    <string name="mandarin_description">Clemi the mandarin, stage %1$d of %2$d. %3$s</string>
+    <string name="mandarin_harvest">Harvest</string>
+    <string name="mandarin_plus">See Clemio Plus</string>
+
     <!-- Reflection screen. -->
     <string name="reflection_now">Now</string>
     <string name="reflection_phase_watching">Just watching. Nothing changes yet.</string>

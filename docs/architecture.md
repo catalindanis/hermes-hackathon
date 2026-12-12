@@ -61,7 +61,7 @@ flowchart LR
 | UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Clemi` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in, and `clemio://gift/{code}` opens the gift redeem screen (a placeholder for now, like `plus` and `gifts`). `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
-| Mandarin (planned) | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; `GiftRules` says which gifts that stage unlocks. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
+| Mandarin | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; `GiftRules` says which gifts that stage unlocks. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
 | Plus and gifts | `PlusRepository` (the "has Plus" contract, built in #77 over `0005_plus_gifts.sql`), and, planned, the plans screen with a demo-only button and creating, sharing and redeeming gift codes. No real payment. | `app/.../data/remote/`, `app/.../ui/plus/` (planned), `app/.../ui/gifts/` (planned) |
 
 **Brand.** The product is Clemio; the `applicationId`, packages and `unscroll.db` keep the working name, so installs
@@ -390,9 +390,9 @@ object GiftRules {
   month". Days without data don't count.
 - **It never shrinks:** `SettingsStore.mandarinMaxStage` (DataStore) holds the highest stage shown. The UI shows
   `max(stored, computed)` and, when `grew`, plays a short scale-and-leaf animation (none with reduce motion) and then
-  saves the new max. In demo mode, a week jump resets the demo's value; turning demo mode off restores the real one
+  saves the new max. A write worked out in the other mode (demo or real) is ignored. In demo mode, a week jump resets the demo's value; turning demo mode off restores the real one
   (like the install date).
-- The Today screen gets a mandarin card: the stage, "N more good days to the next stage" or "The next stage opens in
+- The Today screen has a mandarin card (`ui/mandarin/MandarinCard.kt`): the stage (shown as "Stage 1 of 5" to "Stage 5 of 5"), "N more good days to the next stage" or "The next stage opens in
   week N", and, when ripe, **Harvest** (opens Gifts) and a link to Plus.
 
 **"Has Plus" contract** (`data/remote/PlusRepository.kt`, `data/remote/model/Plus.kt`; built in #77). It's defined before

@@ -1,0 +1,45 @@
+package app.unscroll.ui.components
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+
+// Kept apart from Clemi.kt, whose Android paths can't be built in a JVM test.
+
+/** The stage of a ripe mandarin, which is also how Clemi looks everywhere else in the app. */
+const val CLEMI_RIPE_STAGE = 4
+
+private val Unripe = Color(0xFF7DBB4A)
+private val Body = Color(0xFFF5A524)
+
+/** The mouth of a growing Clemi, from sad to happy. [MOOD] leaves it to the [ClemiMood]. */
+internal enum class ClemiMouth { SAD, FLAT, SOFT_SMILE, MOOD }
+
+/** What changes with the growth stage. */
+internal data class ClemiLook(
+    val scale: Float,
+    val body: Color,
+    val mouth: ClemiMouth,
+    val secondLeaf: Boolean,
+    val shine: Boolean,
+    val cheeks: Boolean
+)
+
+internal fun clemiLook(stage: Int): ClemiLook {
+    val grown = stage.coerceIn(0, CLEMI_RIPE_STAGE)
+    val ripeness = grown.toFloat() / CLEMI_RIPE_STAGE
+    return ClemiLook(
+        scale = SMALLEST_SCALE + (1f - SMALLEST_SCALE) * ripeness,
+        body = lerp(Unripe, Body, ripeness),
+        mouth = when (grown) {
+            0 -> ClemiMouth.SAD
+            1 -> ClemiMouth.FLAT
+            2 -> ClemiMouth.SOFT_SMILE
+            else -> ClemiMouth.MOOD
+        },
+        secondLeaf = grown >= 1,
+        shine = grown >= 2,
+        cheeks = grown >= 3
+    )
+}
+
+private const val SMALLEST_SCALE = 0.6f
