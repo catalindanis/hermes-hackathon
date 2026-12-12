@@ -324,7 +324,10 @@ private fun RatingTile(
     }
 }
 
-/** Two amber blobs that grow and shrink slowly to pace a breath. Static when the person turned animations off. */
+/**
+ * Two blobs that grow and shrink slowly to pace a breath. Static when the person turned animations off. The inner one
+ * is mint so the amber Clemi stands out on it.
+ */
 @Composable
 private fun Breath(reduceMotion: Boolean, size: Dp) {
     val description = stringResource(R.string.card_pause_breath_description)
@@ -346,7 +349,7 @@ private fun Breath(reduceMotion: Boolean, size: Dp) {
     val shrink = size / BigBlob
     Box(Modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Blob(size, UnscrollColors.AmberPale, scale)
-        Blob(SmallBlob * shrink, UnscrollColors.Amber, scale)
+        Blob(SmallBlob * shrink, UnscrollColors.TealSoft, scale)
         Mugur(MugurMood.CALM, size = 96.dp * shrink)
     }
 }
