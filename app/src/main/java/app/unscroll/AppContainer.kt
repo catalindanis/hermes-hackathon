@@ -16,6 +16,7 @@ import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.demo.DemoController
 import app.unscroll.demo.DemoSeeder
 import app.unscroll.engine.catalog.CatalogParser
+import app.unscroll.engine.catalog.PromptCatalog
 import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
@@ -25,10 +26,14 @@ import app.unscroll.engine.insights.InsightCatalogParser
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
+import app.unscroll.overlay.CardController
+import app.unscroll.overlay.cards.RoomCardRecorder
+import app.unscroll.overlay.cards.SuggestionPicker
 import app.unscroll.sensing.AndroidUsageEventSource
 import app.unscroll.sensing.UsageEventSource
 import app.unscroll.sensing.UsageHistoryImporter
 import app.unscroll.sensing.UsageMonitor
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -88,11 +93,28 @@ class AppContainer(val context: Context) {
 
     val questCatalog: QuestCatalog by lazy { CatalogParser.quests(readCatalog("quests")) }
     val suggestionCatalog: SuggestionCatalog by lazy { CatalogParser.suggestions(readCatalog("suggestions")) }
+    val promptCatalog: PromptCatalog by lazy { CatalogParser.prompts(readCatalog("prompts")) }
 
     val insightCatalog: InsightCatalog by lazy { InsightCatalogParser.parse(readCatalog("insights")) }
 
     private fun readCatalog(name: String): String =
         context.assets.open("catalog/$name.json").bufferedReader().use { it.readText() }
+
+    /** The only randomness source; tests build their own with a fixed seed. */
+    val random: Random = Random.Default
+
+    /** Card interventions in overlay windows. Main thread only. #16 sets `onOutcome` and plugs in the bandit. */
+    val cardController: CardController by lazy {
+        CardController(
+            context = context,
+            prompts = promptCatalog,
+            suggestions = SuggestionPicker(suggestionCatalog, random),
+            config = config,
+            recorder = RoomCardRecorder(localRepository),
+            clock = clock,
+            variantPicker = { _, variants -> variants.random(random) }
+        )
+    }
 
     val demoController: DemoController by lazy {
         DemoController(demoClock, settingsStore, localRepository, DemoSeeder(localRepository, clock))

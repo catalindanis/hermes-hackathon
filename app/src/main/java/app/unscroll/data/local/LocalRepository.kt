@@ -86,6 +86,8 @@ class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock
     suspend fun rateInterventionShow(id: Long, rating: InterventionRating?) =
         db.interventionShows().setRating(id, rating?.name)
 
+    suspend fun markInterventionShowDismissed(id: Long) = db.interventionShows().setDismissed(id)
+
     suspend fun interventionShowsBetween(from: Instant, to: Instant): List<InterventionShow> =
         db.interventionShows().between(from.toEpochMilli(), to.toEpochMilli()).mapNotNull { it.toDomain() }
 
