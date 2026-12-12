@@ -320,6 +320,11 @@ evening before.
   non-focusable overlay window: the breath pause covers the screen, the wind-down chip sits at the top, the stopping
   point and soft landing at the bottom, so the app around them stays usable. One window per kind; a new one replaces
   it. Without the overlay permission it shows nothing and returns false.
+- Swipe to close (#73, `cards/SwipeToClose.kt`): the wind-down chip swipes off left, right or up
+  (`Modifier.swipeToClose`); the stopping point and soft landing drag down (`Modifier.dragDownToClose`, a nested-scroll
+  connection so the sheet's own scroll keeps working). Past 35% of the card or on a fling it leaves, otherwise it
+  springs back (`SwipeDismiss`). A swipe calls the same `CardActions.onClose` as the close button, so it is recorded
+  as `dismissed` and the soft landing still follows.
 - A `ComposeView` in a service window needs a lifecycle: `OverlayLifecycleOwner` gives it a `LifecycleOwner` and a
   `SavedStateRegistryOwner`. `CardViewModel` is a plain class (a service has no `ViewModelStoreOwner`).
 - Writes go through `CardRecorder` (`RoomCardRecorder` → `LocalRepository`): the `InterventionShow` when the card is
