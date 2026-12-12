@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Clemio">
+  <!-- body -->
+  <path fill="#F8A420" d="M512 332C560 312 642 316 700 368C744 409 768 474 768 546C768 692 660 780 512 780C364 780 256 692 256 546C256 474 280 409 324 368C382 316 464 312 512 332Z"/>
+  <!-- highlight -->
+  <ellipse cx="357" cy="432" rx="54" ry="31" transform="rotate(-42 357 432)" fill="#FFE0A7"/>
+  <!-- stem and leaves -->
+  <path fill="none" stroke="#318963" stroke-width="32" stroke-linecap="round" d="M512 340V276"/>
+  <path fill="#318963" d="M508 302C482 244 424 224 366 246C386 310 456 336 508 302Z"/>
+  <path fill="#318963" d="M516 300C534 240 590 214 650 228C640 294 574 326 516 300Z"/>
+  <!-- face -->
+  <g fill="none" stroke="#17181C" stroke-width="28" stroke-linecap="round">
+    <path d="M380 540Q422 584 464 540"/>
+    <path d="M560 540Q602 584 644 540"/>
+    <path d="M472 632Q512 664 552 632"/>
+  </g>
+</svg>
