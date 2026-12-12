@@ -458,6 +458,7 @@ class GoalRepository {
   suspend fun templates(): Result<List<GoalTemplate>>                 // active ones; params are catalog data
   suspend fun startGoal(groupId, templateId, params: Map<String, Int>? = null, durationDays: Int? = null, requiredDays: Int? = null): Result<Goal>
   suspend fun activeGoals(groupId: String? = null): Result<List<Goal>> // status active; use Goal.lastDay, metricType null = template off
+  suspend fun goalProgress(groupId): Result<Map<String, Int>>          // days counted per goal id, from the feed's progress events
   suspend fun submitDailyResult(goalId, day: LocalDate, met: Boolean, showName: Boolean): Result<Unit>
   suspend fun submitWeeklyGain(groupId, weekStart: LocalDate, halfHours: Int): Result<Unit>
   suspend fun groupWeeklyGain(groupId, weekStart: LocalDate): Result<Int?>   // null until the recap is posted
@@ -534,6 +535,17 @@ class FeedRepository {
   were sent, or the friendly error. Days the demo clock moved past the server's date are refused by the server.
 - **Privacy.** The evaluator's only outputs are the `GoalSyncRemote` calls: ids, a day, `met`, `show_name`, a week start
   and rounded half-hours. `GoalEvaluatorTest` checks that no package name or minute count reaches them.
+
+## Group screens
+`ui/groups/` reads and writes through `GroupsData`, a small interface over the group, goal and profile repositories
+(tests use a fake).
+
+- **Name.** The first create or join asks for the person's name and emoji, saved together in
+  `profiles.display_name` ("🦊 Ana"), and only when there is no name yet.
+- **Invite.** The group screen shares `unscroll://join/{code}` and the code itself. A link only fills in the code:
+  joining always takes a tap.
+- **Goals.** `GoalThreshold.kt` maps each metric type to what the screen says about it: a new metric type adds one
+  entry there and a string. Goal days are compared with the real clock, because their dates come from the server.
 
 ## Directory layout
 ```
