@@ -20,7 +20,7 @@ class RoutesTest {
     @Test
     fun bottomBarHasTheFourTabsInOrder() {
         assertEquals(
-            listOf(Routes.TODAY, Routes.QUESTS, Routes.GROUPS, Routes.SETTINGS),
+            listOf(Routes.TODAY, Routes.QUESTS, Routes.REFLECTION, Routes.GROUPS),
             TopLevelDestination.entries.map { it.route }
         )
     }

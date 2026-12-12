@@ -23,7 +23,7 @@ import app.unscroll.sensing.Permissions
 
 /** Connects [OnboardingScreen] to its ViewModel and to the Android permission screens. */
 @Composable
-fun OnboardingRoute(viewModel: OnboardingViewModel) {
+fun OnboardingRoute(viewModel: OnboardingViewModel, planWeeks: Int) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
@@ -39,7 +39,9 @@ fun OnboardingRoute(viewModel: OnboardingViewModel) {
 
     OnboardingScreen(
         uiState = uiState,
+        planWeeks = planWeeks,
         onNext = viewModel::next,
+        onBack = viewModel::back,
         onAllowUsageAccess = { context.openSettings(Permissions.usageAccessSettingsIntent()) },
         onAllowOverlay = { context.openSettings(Permissions.overlaySettingsIntent(context)) },
         onAllowNotifications = {
