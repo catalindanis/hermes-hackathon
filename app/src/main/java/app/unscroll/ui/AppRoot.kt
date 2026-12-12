@@ -73,7 +73,7 @@ fun AppRoot(container: AppContainer, newLink: Uri?, onNewLinkHandled: () -> Unit
                 }
             )
         )
-        AppState.READY -> UnscrollNavHost(newLink = newLink, onNewLinkHandled = onNewLinkHandled)
+        AppState.READY -> UnscrollNavHost(container, newLink = newLink, onNewLinkHandled = onNewLinkHandled)
     }
 }
 
