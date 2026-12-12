@@ -10,7 +10,9 @@ supabase/
 ├── migrations/NNNN_*.sql   # applied in order; never edit one that is merged, add a new file
 ├── seed.sql                # app_config values and goal templates (safe to re-run)
 ├── tests/rls_check.sql     # manual RLS check, cleans up after itself
-└── tests/group_rpcs_check.sql  # manual check of the group RPCs (#18), cleans up after itself
+├── tests/group_rpcs_check.sql  # manual check of the group RPCs (#18), cleans up after itself
+├── tests/goals_feed_check.sql  # manual check of goals, the feed trigger and weekly gains (#19)
+└── tests/goals_feed_scenario.sql  # 3 users x 7 days, prints the feed (#19)
 ```
 
 ## 1. Create the project
@@ -25,7 +27,7 @@ supabase/
 Either way works. Run the migrations in number order, then the seed.
 
 **Dashboard (no install):** open **SQL Editor → New query**, paste the contents of each file in
-`migrations/` in order (`0001_init.sql`, `0002_grants.sql`, `0003_group_rpcs.sql`, …), press **Run**, then do the same with `seed.sql`.
+`migrations/` in order (`0001_init.sql`, `0002_grants.sql`, `0003_group_rpcs.sql`, `0004_goals_feed.sql`, …), press **Run**, then do the same with `seed.sql`.
 
 **Supabase CLI:**
 
@@ -67,7 +69,17 @@ Paste all of [`tests/group_rpcs_check.sql`](tests/group_rpcs_check.sql) into the
 users create, join and leave groups, and the script lowers `group.maxMembers` to 3 and then raises it to 4 to show
 the cap follows `app_config`. Every row should say `PASS`. It puts the cap back and deletes its test data.
 
-## 7. Check the app's sign-in (one user, one profile)
+## 7. Check goals, the feed and weekly gains
+
+Paste all of [`tests/goals_feed_check.sql`](tests/goals_feed_check.sql) into the SQL editor and run it. Five test users
+start goals, submit daily results and weekly gains; every row should say `PASS`. It adds a temporary
+`each_member_n_days` template and deletes it with the rest of its test data.
+
+To see the feed the phones get, run [`tests/goals_feed_scenario.sql`](tests/goals_feed_scenario.sql): Ana, Bogdan
+and Cristi keep "No phone after 11 PM" for a week (two misses and one hidden name) and post a weekly recap. The
+result is the group's feed in order, ending in `group_progress 5/5`, `goal_completed` and `weekly_recap 4.5`.
+
+## 8. Check the app's sign-in (one user, one profile)
 
 Put `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `local.properties` (or as environment variables) and run:
 
@@ -111,6 +123,21 @@ with "permission denied" before RLS runs.
 All three raise `not_authenticated` without a signed-in user. Creating and joining write a `member_joined` feed
 event; joining a group you're already in returns its id and writes nothing. When the last member leaves, the group
 is deleted and its code stops working.
+
+**Goals, feed and weekly gains** (`0004_goals_feed.sql`), executable by `authenticated` only, members of the group only:
+
+| RPC | Returns | Errors (message, SQLSTATE `P0001`) |
+|---|---|---|
+| `start_goal(group_id, template_id, params?, duration?, required?)` | the `group_goals` row; writes `goal_started` | `not_member`, `invalid_template`, `invalid_params` (only numeric template keys, whole numbers 1..1440), `invalid_duration` (not 1..56), `invalid_required`, `too_many_goals` (active goals ≥ `app_config.goals.maxActivePerGroup`; expired goals are ended first) |
+| `submit_weekly_gain(group_id, week_start, half_hours)` | nothing (upserts your row) | `not_member`, `invalid_week` (not a Monday), `invalid_half_hours` (not 0..336) |
+| `group_weekly_gain(group_id, week_start)` | the half-hours frozen in the week's `weekly_recap`, or null until it's posted | `not_member`, `invalid_week` |
+| `post_weekly_recap(group_id, week_start)` | true once the week's `weekly_recap` exists; false while the week isn't over or fewer than `recap.minMembers` submitted | `not_member`, `invalid_week` |
+
+Before every `daily_results` write, `daily_results_guard` raises `invalid_day` for a day after tomorrow or an update
+that moves a row, and keeps a met day met. After it, the trigger `daily_results_feed` runs. When `met` turns true it writes
+`goal_met` (no actor if `show_name` is false), then recounts the goal's days by `success_rule`: a new counted day
+writes `group_progress`, and reaching `required_days` marks the goal `succeeded` and writes `goal_completed`. A miss
+writes nothing. `config_int`, `goal_days_done` and the trigger functions are not executable by clients.
 
 ## Adding things
 
