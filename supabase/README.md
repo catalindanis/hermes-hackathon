@@ -1,6 +1,6 @@
 # Supabase backend
 
-Schema, row level security, triggers and RPCs for Unscroll's groups. The data model and privacy rules
+Schema, row level security, triggers and RPCs for Clemio's groups. The data model and privacy rules
 are in [docs/architecture.md](../docs/architecture.md#remote-supabase-postgres); the reasons are in
 ADR [0003](../docs/decisions/0003-supabase-backend-no-fcm.md) and
 [0004](../docs/decisions/0004-privacy-by-design-on-device-deterministic-models.md).

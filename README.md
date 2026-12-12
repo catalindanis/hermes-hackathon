@@ -1,6 +1,6 @@
 # Hermes Hackathon
 
-**Unscroll**: an Android app that helps you use social media on purpose, gradually and without blocking. Gentle friction grows over an 8-week plan, and small friend groups share goals without chat. See [docs/vision.md](docs/vision.md).
+**Clemio**: an Android app that helps you use social media on purpose, gradually and without blocking. Gentle friction grows over an 8-week plan, and small friend groups share goals without chat. See [docs/vision.md](docs/vision.md).
 
 ## Build the app
 Needs JDK 17 and the Android SDK (platform 35; install it from Android Studio). Point Gradle at the SDK with

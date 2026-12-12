@@ -1,6 +1,6 @@
 # Architecture
 
-Unscroll is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine` module that holds
+Clemio is an Android app (Kotlin, Jetpack Compose) with a pure-Kotlin `engine` module that holds
 all the decision logic, and a Supabase backend that stores only group data. Usage data is processed
 **only on the device**.
 
@@ -678,12 +678,12 @@ not read by the build. Never commit real values.
 - Windows: if Gradle fails with `Unable to establish loopback connection`, your temp path has a space or an
   8.3 short name. Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/Users/Public/gradle-tmp` (any folder
   path without spaces).
-- Sensing: install the debug build and open **Unscroll Debug**. Grant the three permissions, tap
+- Sensing: install the debug build and open **Clemio Debug**. Grant the three permissions, tap
   Start monitor, then open a target app and watch `adb logcat -s UsageMonitor`. After `adb reboot` the
   notification comes back by itself once the phone is unlocked. On an emulator you can grant
   them faster with `adb shell appops set app.unscroll GET_USAGE_STATS allow`, the same for
   `SYSTEM_ALERT_WINDOW`, and `adb shell pm grant app.unscroll android.permission.POST_NOTIFICATIONS`.
-- Overlay layers (#14): in **Unscroll Debug**, under Overlay layers, each tint button raises the tint by 0.2
+- Overlay layers (#14): in **Clemio Debug**, under Overlay layers, each tint button raises the tint by 0.2
   up to 0.8 and then turns it off. The time bar button fills a quarter at a time, and Haptic pulse vibrates
   once. Check that touches pass through to the screen below. For grayscale, run
   `adb shell pm grant app.unscroll android.permission.WRITE_SECURE_SETTINGS` and reopen the screen. The row
