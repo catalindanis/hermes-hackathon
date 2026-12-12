@@ -34,6 +34,29 @@ class GoalRepositoryTest {
     private fun errorKind(result: Result<*>): RemoteError.Kind = (result.exceptionOrNull() as RemoteError).kind
 
     @Test
+    fun goalProgressTakesTheHighestCountOfEachGoalFromTheFeed() = runTest {
+        val remote = Remote {
+            json(
+                """[{"payload":{"goalId":"$goalId","templateId":"instagram_max_1h","daysDone":3,"daysNeeded":5}},
+                    {"payload":{"goalId":"$goalId","daysDone":1}},
+                    {"payload":{"goalId":"other","daysDone":2}},
+                    {"payload":{"templateId":"no_goal_id"}}]"""
+            )
+        }
+
+        val progress = repository(remote).goalProgress(groupId).getOrThrow()
+
+        assertEquals(mapOf(goalId to 3, "other" to 2), progress)
+        val call = remote.backend.restCalls().single()
+        assertEquals("/rest/v1/feed_events", call.path)
+        assertTrue(call.query.contains("group_id=eq.$groupId"), "query=${call.query}")
+        assertTrue(
+            call.query.contains("group_progress") && call.query.contains("goal_completed"),
+            "query=${call.query}"
+        )
+    }
+
+    @Test
     fun templatesReadsTheActiveOnesInIdOrder() = runTest {
         val remote = Remote {
             json(

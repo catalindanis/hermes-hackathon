@@ -3,6 +3,7 @@ package app.unscroll.data.remote
 import app.unscroll.data.remote.dto.DailyResultDto
 import app.unscroll.data.remote.dto.GoalTemplateDto
 import app.unscroll.data.remote.dto.GroupGoalDto
+import app.unscroll.data.remote.dto.ProgressEventDto
 import app.unscroll.data.remote.dto.StartGoalArgs
 import app.unscroll.data.remote.dto.SubmitWeeklyGainArgs
 import app.unscroll.data.remote.dto.TemplateMetricDto
@@ -82,6 +83,24 @@ class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
     }
 
     /**
+     * The days each goal of [groupId] has counted so far, by goal id. `daily_results` are private, so this reads the
+     * progress events of the feed. A goal without one yet is not in the map.
+     */
+    suspend fun goalProgress(groupId: String): Result<Map<String, Int>> = remote.run { client, _ ->
+        client.postgrest.from("feed_events")
+            .select(Columns.list("payload")) {
+                filter {
+                    eq("group_id", groupId)
+                    isIn("type", listOf("group_progress", "goal_completed"))
+                }
+                order("id", Order.DESCENDING)
+                limit(PROGRESS_EVENTS)
+            }
+            .decodeList<ProgressEventDto>()
+            .toProgress()
+    }
+
+    /**
      * Saves whether [day] met the goal. Sending the same day again is fine, and a day that was met stays met on the
      * server. [showName] false makes the feed say "Someone in the group". Days outside the goal's window are refused.
      */
@@ -108,5 +127,10 @@ class GoalRepository(provider: SupabaseProvider, auth: AuthRepository) {
     /** Posts the week's recap once enough members submitted. True when the recap exists, false while it can't yet. */
     suspend fun postWeeklyRecap(groupId: String, weekStart: LocalDate): Result<Boolean> = remote.run { client, _ ->
         client.postgrest.rpc("post_weekly_recap", WeekArgs(groupId, weekStart)).decodeAs<Boolean>()
+    }
+
+    private companion object {
+        /** Far more progress events than the active goals of a group can write. */
+        const val PROGRESS_EVENTS = 200L
     }
 }
