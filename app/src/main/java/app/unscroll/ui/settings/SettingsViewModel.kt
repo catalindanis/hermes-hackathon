@@ -1,10 +1,12 @@
 package app.unscroll.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.config.ConfigOverrides
+import app.unscroll.sync.SyncReport
 import app.unscroll.ui.onboarding.TargetChoice
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -53,6 +55,17 @@ enum class Timing(val key: String, private val limits: IntRange) {
 
 data class TimingValue(val timing: Timing, val minutes: Int, val canDecrease: Boolean, val canIncrease: Boolean)
 
+/** What the last "Evaluate today now" did. */
+sealed interface Evaluation {
+    /** [results] goal results were sent. */
+    data class Sent(val results: Int) : Evaluation
+
+    data object NothingToSend : Evaluation
+
+    /** The server could not be reached or refused. [messageRes] is the friendly text of the error. */
+    data class Failed(@StringRes val messageRes: Int) : Evaluation
+}
+
 data class SettingsUiState(
     val isLoading: Boolean = true,
     val targets: List<TargetChoice> = emptyList(),
@@ -64,7 +77,9 @@ data class SettingsUiState(
     val demoMode: Boolean = false,
     val busy: Boolean = false,
     /** A demo action did not work. */
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** The outcome of the last "Evaluate today now", or null before it was used. */
+    val evaluation: Evaluation? = null
 )
 
 class SettingsViewModel(
@@ -72,13 +87,16 @@ class SettingsViewModel(
     private val baseConfig: AppConfig,
     private val enableDemo: suspend () -> Unit,
     private val disableDemo: suspend () -> Unit,
+    /** Sends today's goal results now (#21), as the daily job would after midnight. */
+    private val evaluateToday: suspend () -> SyncReport,
     private val logFailure: (Exception) -> Unit = {}
 ) : ViewModel() {
     private data class Local(
         val versionTaps: Int = 0,
         val busy: Boolean = false,
         val failed: Boolean = false,
-        val saveFailed: Boolean = false
+        val saveFailed: Boolean = false,
+        val evaluation: Evaluation? = null
     )
 
     private val local = MutableStateFlow(Local())
@@ -103,7 +121,8 @@ class SettingsViewModel(
                 showDemo = saved.demoMode || screen.versionTaps >= TAPS_TO_SHOW_DEMO,
                 demoMode = saved.demoMode,
                 busy = screen.busy,
-                failed = screen.failed
+                failed = screen.failed,
+                evaluation = screen.evaluation
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -125,6 +144,18 @@ class SettingsViewModel(
     fun onEnableDemo() = runDemoAction(enableDemo)
 
     fun onDisableDemo() = runDemoAction(disableDemo)
+
+    /** Evaluates the group goals for today and sends the answers now, so the demo doesn't wait for midnight. */
+    fun onEvaluateToday() = runDemoAction {
+        local.update { it.copy(evaluation = null) }
+        val report = evaluateToday()
+        val evaluation = when {
+            report.error != null -> Evaluation.Failed(report.error.messageRes)
+            report.resultsSent > 0 -> Evaluation.Sent(report.resultsSent)
+            else -> Evaluation.NothingToSend
+        }
+        local.update { it.copy(evaluation = evaluation) }
+    }
 
     private fun save(write: suspend () -> Unit) {
         local.update { it.copy(saveFailed = false) }
