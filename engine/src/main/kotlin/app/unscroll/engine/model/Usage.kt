@@ -19,3 +19,6 @@ data class DayUsage(
     /** Periods with the screen interactive or any app in the foreground. */
     val activeIntervals: List<Pair<Instant, Instant>>
 )
+
+/** Minutes of the day spent in [packages] together. */
+fun DayUsage.minutesIn(packages: Set<String>): Int = appMinutes.filterKeys { it in packages }.values.sum()
