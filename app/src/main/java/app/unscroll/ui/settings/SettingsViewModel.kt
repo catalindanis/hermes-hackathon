@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.unscroll.data.local.SettingsStore
+import app.unscroll.data.remote.RemoteError
+import app.unscroll.data.remote.model.Group
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.config.ConfigOverrides
 import app.unscroll.sync.SyncReport
@@ -66,6 +68,14 @@ sealed interface Evaluation {
     data class Failed(@StringRes val messageRes: Int) : Evaluation
 }
 
+/** What the last "Set up Night Owls" did. */
+sealed interface DemoGroup {
+    /** The group is on the server: a second phone joins with [inviteCode]. */
+    data class Ready(val inviteCode: String) : DemoGroup
+
+    data class Failed(@StringRes val messageRes: Int) : DemoGroup
+}
+
 data class SettingsUiState(
     val isLoading: Boolean = true,
     val targets: List<TargetChoice> = emptyList(),
@@ -79,7 +89,9 @@ data class SettingsUiState(
     /** A demo action did not work. */
     val failed: Boolean = false,
     /** The outcome of the last "Evaluate today now", or null before it was used. */
-    val evaluation: Evaluation? = null
+    val evaluation: Evaluation? = null,
+    /** The outcome of the last "Set up Night Owls", or null before it was used. */
+    val demoGroup: DemoGroup? = null
 )
 
 class SettingsViewModel(
@@ -89,6 +101,8 @@ class SettingsViewModel(
     private val disableDemo: suspend () -> Unit,
     /** Sends today's goal results now (#21), as the daily job would after midnight. */
     private val evaluateToday: suspend () -> SyncReport,
+    /** Creates or finds the demo's group and goal. A failure carries a [RemoteError]. */
+    private val setUpDemoGroup: suspend () -> Result<Group>,
     private val logFailure: (Exception) -> Unit = {}
 ) : ViewModel() {
     private data class Local(
@@ -96,7 +110,8 @@ class SettingsViewModel(
         val busy: Boolean = false,
         val failed: Boolean = false,
         val saveFailed: Boolean = false,
-        val evaluation: Evaluation? = null
+        val evaluation: Evaluation? = null,
+        val demoGroup: DemoGroup? = null
     )
 
     private val local = MutableStateFlow(Local())
@@ -122,7 +137,8 @@ class SettingsViewModel(
                 demoMode = saved.demoMode,
                 busy = screen.busy,
                 failed = screen.failed,
-                evaluation = screen.evaluation
+                evaluation = screen.evaluation,
+                demoGroup = screen.demoGroup
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -155,6 +171,16 @@ class SettingsViewModel(
             else -> Evaluation.NothingToSend
         }
         local.update { it.copy(evaluation = evaluation) }
+    }
+
+    fun onSetUpDemoGroup() = runDemoAction {
+        local.update { it.copy(demoGroup = null) }
+        val result = setUpDemoGroup()
+        val demoGroup = result.fold(
+            onSuccess = { DemoGroup.Ready(it.inviteCode) },
+            onFailure = { DemoGroup.Failed((it as? RemoteError ?: RemoteError(RemoteError.Kind.SERVER)).messageRes) }
+        )
+        local.update { it.copy(demoGroup = demoGroup) }
     }
 
     private fun save(write: suspend () -> Unit) {

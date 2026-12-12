@@ -57,7 +57,7 @@ flowchart LR
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `unscroll://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Mugur` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the group start screen with the code filled in. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
-| Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history (the group seed comes with #31). Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
+| Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 
 **Brand.** The product is Clemio; the `applicationId`, packages, the `unscroll://` scheme and `unscroll.db` keep
@@ -670,8 +670,10 @@ not read by the build. Never commit real values.
   AGP downloads platform 35 by itself if it's missing. Set
   `ANDROID_HOME`, or `sdk.dir=<path>` in `local.properties`.
 - Toolchain: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21 (KSP 2.0.21-1.0.28), Compose BOM 2024.10.01, Room 2.6.1,
-  DataStore 1.1.1, WorkManager 2.9.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (Android engine):
-  3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
+  DataStore 1.1.1, WorkManager 2.9.1; minSdk 26, compileSdk and targetSdk 35. supabase-kt 3.0.2 with Ktor 3.0.1 (OkHttp engine,
+  because Realtime needs WebSockets). Auth lifecycle callbacks are off, so the session stays loaded in the background
+  for the monitor service; `AuthRepository.ensureSignedIn` refreshes an expired token.
+    3.0.3 and later are built with Kotlin 2.1, so bump Kotlin first if you upgrade it. App unit tests that need
   Android (Room) run on Robolectric 4.14.1. The first run downloads its Android jar.
 - Commands are in `.claude/harness.config.json` and all go through `node scripts/gradle.mjs <tasks>`: format `spotlessApply`, lint
   `spotlessCheck lintDebug`, typecheck `:engine:compileKotlin :app:compileDebugKotlin`, test

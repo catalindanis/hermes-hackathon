@@ -145,7 +145,8 @@ fun UnscrollNavHost(
                     onVersionTap = viewModel::onVersionTap,
                     onEnableDemo = viewModel::onEnableDemo,
                     onDisableDemo = viewModel::onDisableDemo,
-                    onEvaluateToday = viewModel::onEvaluateToday
+                    onEvaluateToday = viewModel::onEvaluateToday,
+                    onSetUpDemoGroup = viewModel::onSetUpDemoGroup
                 )
             }
             composable(Routes.REFLECTION) {
@@ -320,6 +321,7 @@ private fun settingsViewModelFactory(container: AppContainer) = viewModelFactory
             enableDemo = { container.appScope.async { container.demoController.enable() }.await() },
             disableDemo = { container.appScope.async { container.demoController.disable() }.await() },
             evaluateToday = { container.appScope.async { container.goalEvaluator.run(includeToday = true) }.await() },
+            setUpDemoGroup = { container.appScope.async { container.demoGroupSeeder.seed() }.await() },
             // Only the error type: a message could hold package names.
             logFailure = { Log.w("Settings", "Demo mode failed: ${it.javaClass.simpleName}") }
         )

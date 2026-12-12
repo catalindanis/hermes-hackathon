@@ -165,6 +165,8 @@ class UsageMonitorService : Service() {
         screenOn = true
         debugLog("screen on: polling resumed")
         startPolling()
+        // The access token may have expired while the phone slept; friend notifications need a valid one.
+        scope.launch { guarded("Session refresh failed") { container.authRepository.ensureSignedIn() } }
     }
 
     private fun startPolling() {

@@ -9,6 +9,7 @@ ADR [0003](../docs/decisions/0003-supabase-backend-no-fcm.md) and
 supabase/
 ├── migrations/NNNN_*.sql   # applied in order; never edit one that is merged, add a new file
 ├── seed.sql                # app_config values and goal templates (safe to re-run)
+├── demo_reset.sql          # before a demo: "Night Owls" back to day 5 of 7 with 4 good days (#31)
 ├── tests/rls_check.sql     # manual RLS check, cleans up after itself
 ├── tests/group_rpcs_check.sql  # manual check of the group RPCs (#18), cleans up after itself
 ├── tests/goals_feed_check.sql  # manual check of goals, the feed trigger and weekly gains (#19)
@@ -91,6 +92,14 @@ Put `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `local.properties` (or as environm
 
 If nothing appears, check Logcat for `AppContainer`: it logs only the error kind (for example `AUTH` when anonymous
 sign-ins are off, `NETWORK` without internet). Without a URL or key the app logs that it runs offline.
+
+## Before a demo
+
+The app's **Set up Night Owls** button (Settings → Demo) creates the group and its curfew goal, but a phone can't
+send past days. Once every phone has joined, paste [`demo_reset.sql`](demo_reset.sql) into the SQL editor, set the
+invite code at the top and run it: the goal is then at day 5 of 7 with 4 of 5 good days. Run it again before each
+rehearsal. It deletes and recreates that group's curfew goal, its results and its feed lines, and refuses a group with
+another name.
 
 ## What clients can do (v1)
 
