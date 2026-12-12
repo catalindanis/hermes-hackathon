@@ -1,0 +1,87 @@
+package app.unscroll.ui
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.unscroll.AppContainer
+import app.unscroll.engine.config.AppConfig
+import app.unscroll.sensing.Permissions
+import app.unscroll.sensing.UsageMonitorService
+import app.unscroll.ui.nav.UnscrollNavHost
+import app.unscroll.ui.onboarding.OnboardingRoute
+import app.unscroll.ui.onboarding.OnboardingViewModel
+import app.unscroll.ui.onboarding.PermissionState
+
+/**
+ * Shows onboarding until it is done, then the app. Onboarding sits above the navigation graph, so an invite
+ * link that opened the app is handled once the graph exists.
+ */
+@Composable
+fun AppRoot(container: AppContainer, newLink: Uri?, onNewLinkHandled: () -> Unit) {
+    val context = container.context
+    val appViewModel: AppViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                AppViewModel(
+                    settings = container.settingsStore.settings,
+                    hasUsageAccess = { Permissions.hasUsageAccess(context) },
+                    startMonitor = { startMonitor(context) }
+                )
+            }
+        }
+    )
+    val state by appViewModel.state.collectAsState()
+
+    // Keyed on the state, so it also runs when onboarding finishes while the app is already in front.
+    LifecycleResumeEffect(state) {
+        appViewModel.onAppInFront()
+        onPauseOrDispose {}
+    }
+
+    when (state) {
+        AppState.LOADING -> Surface(Modifier.fillMaxSize()) {}
+        AppState.ONBOARDING -> OnboardingRoute(
+            viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        OnboardingViewModel(
+                            // Matches assets/config/defaults.json until the loaded config is wired (#30).
+                            defaultTargets = AppConfig().targets.defaultPackages,
+                            settings = container.settingsStore,
+                            clock = container.clock,
+                            readPermissions = {
+                                PermissionState(
+                                    usageAccess = Permissions.hasUsageAccess(context),
+                                    overlay = Permissions.canDrawOverlays(context),
+                                    notifications = Permissions.hasPostNotifications(context)
+                                )
+                            },
+                            savedState = createSavedStateHandle()
+                        )
+                    }
+                }
+            )
+        )
+        AppState.READY -> UnscrollNavHost(newLink = newLink, onNewLinkHandled = onNewLinkHandled)
+    }
+}
+
+private fun startMonitor(context: Context) {
+    try {
+        UsageMonitorService.start(context)
+    } catch (e: RuntimeException) {
+        // Android can refuse to start a foreground service; the next time in front tries again.
+        Log.w("AppRoot", "Could not start the monitor", e)
+    }
+}

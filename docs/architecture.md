@@ -10,8 +10,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > sensing spike (#3: a first `UsageMonitorService`, a test tint in `OverlayManager` and a debug-only
 > `DebugActivity`), the Supabase schema (#4), the Supabase client with anonymous sign-in and the profile
 > repository (#5), the variant selector and content catalogs (#10), the goal metrics, forgiving progress and
-> quest rules (#12), and the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
-> `AppContainer`) exist.
+> quest rules (#12), the local data layer (#7: Room, `LocalRepository`, `SettingsStore`, wired in
+> `AppContainer`) and onboarding (#23) exist.
 > Everything else here is the planned design.
 
 ## Overview
@@ -49,7 +49,7 @@ flowchart LR
 | Local data | Room: opens, sessions, intervention shows and ratings, bandit arms, suggestion completions, quest progress, daily summaries. DataStore holds settings. | `app/.../data/local/` |
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. | `app/.../data/remote/` |
 | Notifications | Realtime subscription inside the service. Reactions and encouragements become local notifications. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen | `app/.../ui/` |
+| UI | Compose + Material 3, Navigation Compose, ViewModels with `StateFlow`. Routes are in `ui/nav/Routes.kt`; `unscroll://join/{code}` opens the join screen. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (speeds up time, e.g. 1 real s = 1 min) and `DemoSeeder` (7 days of history, a group, feed). Turn it on by tapping the version label in Settings 5 times. | `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 

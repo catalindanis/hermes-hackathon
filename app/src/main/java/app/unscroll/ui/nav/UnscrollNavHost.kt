@@ -21,7 +21,6 @@ import app.unscroll.ui.groups.GroupDetailScreen
 import app.unscroll.ui.groups.GroupsScreen
 import app.unscroll.ui.groups.GroupsViewModel
 import app.unscroll.ui.groups.JoinGroupScreen
-import app.unscroll.ui.onboarding.OnboardingScreen
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
 import app.unscroll.ui.reflection.ReflectionScreen
@@ -67,7 +66,6 @@ fun UnscrollNavHost(
                 val uiState by viewModel.uiState.collectAsState()
                 SettingsScreen(uiState)
             }
-            composable(Routes.ONBOARDING) { OnboardingScreen() }
             composable(Routes.REFLECTION) { ReflectionScreen() }
             composable(Routes.GROUP) { entry ->
                 GroupDetailScreen(groupId = entry.arguments?.getString(Routes.ARG_ID).orEmpty())

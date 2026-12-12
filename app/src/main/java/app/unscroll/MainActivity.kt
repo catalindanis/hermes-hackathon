@@ -8,7 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.unscroll.ui.nav.UnscrollNavHost
+import app.unscroll.ui.AppRoot
 import app.unscroll.ui.theme.UnscrollTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,9 +19,10 @@ class MainActivity : ComponentActivity() {
         // Registered here, not in Compose: a recreated activity gets the new intent before it composes.
         addOnNewIntentListener { intent -> intent.data?.let { newLink = it } }
         enableEdgeToEdge()
+        val container = (application as UnscrollApp).container
         setContent {
             UnscrollTheme {
-                UnscrollNavHost(newLink = newLink, onNewLinkHandled = { newLink = null })
+                AppRoot(container, newLink = newLink, onNewLinkHandled = { newLink = null })
             }
         }
     }
