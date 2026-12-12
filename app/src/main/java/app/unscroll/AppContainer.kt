@@ -2,7 +2,9 @@ package app.unscroll
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
@@ -24,7 +26,10 @@ class AppContainer(val context: Context) {
     /** Work that outlives a screen (sign-in, sync). Failures in one job don't cancel the others. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** The only time source. Demo mode (#17) swaps it. */
+    /**
+     * The only time source. Repositories capture it when they are created, so demo mode (#17) must swap it
+     * through a delegating clock rather than by replacing this value.
+     */
     val clock: Clock = SystemClock()
 
     val database: UnscrollDatabase by lazy { UnscrollDatabase.create(context) }
@@ -34,7 +39,9 @@ class AppContainer(val context: Context) {
     val settingsStore: SettingsStore by lazy {
         // Kotlin defaults match assets/config/defaults.json until the loaded config is wired (#30).
         SettingsStore(
-            PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") },
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+            ) { context.preferencesDataStoreFile("settings") },
             defaultTargets = AppConfig().targets.defaultPackages.toSet()
         )
     }

@@ -23,6 +23,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 // Rows whose intervention id no longer exists in the enum map to null and are skipped by the repository.
+// An unknown open outcome reads as IGNORED, so the open itself still counts.
 
 private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
     name?.let { value -> enumValues<T>().firstOrNull { it.name == value } }

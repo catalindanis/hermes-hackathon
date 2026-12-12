@@ -16,6 +16,7 @@ import app.unscroll.engine.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
@@ -51,9 +52,14 @@ class LocalRepository(private val db: UnscrollDatabase, private val clock: Clock
         return DayUsages.forDate(date, sessionsBetween(from, to), clock.zone, clock.now())
     }
 
+    /**
+     * Re-emits when a session is written, not as time passes: combine it with a ticker for the live minutes of a
+     * running session.
+     */
     fun observeDayUsage(date: LocalDate): Flow<DayUsage> {
         val (from, to) = dayRange(date)
         return observeSessionsBetween(from, to).map { DayUsages.forDate(date, it, clock.zone, clock.now()) }
+            .distinctUntilChanged()
     }
 
     suspend fun recordInterventionShow(show: InterventionShow): Long = db.interventionShows().insert(show.toEntity())

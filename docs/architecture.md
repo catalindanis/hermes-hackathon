@@ -257,7 +257,9 @@ overrides of config values.
   ones included.
 - `DayUsage` for a date comes from the day's sessions through the engine's `DayUsages.forDate`: sessions are cut
   at local midnight, a running session counts up to now, minutes are rounded down, and the active intervals are the
-  cut sessions. `DailySummary` is stored separately for open counts.
+  cut sessions. `DailySummary` is stored separately for open counts. A session left running (null end) after
+  the process died counts up to now on every day since, so sensing (#13) must close orphaned sessions on start.
+  `observeDayUsage` re-emits on session writes only.
 - `SettingsStore` (Preferences DataStore) exposes `settings: Flow<Settings>`. Target packages fall back to
   `targets.defaultPackages`. Config overrides are stored as a JSON object in the `ConfigOverrides.merge` format.
 - The schema is version 1 with `fallbackToDestructiveMigration()`: a schema change wipes local history until real
