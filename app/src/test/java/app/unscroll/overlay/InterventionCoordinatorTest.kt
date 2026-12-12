@@ -89,6 +89,17 @@ class InterventionCoordinatorTest {
     }
 
     @Test
+    fun cuesThatDidNotReachTheScreenAreNotLogged() = runTest {
+        val coordinator = coordinator()
+        surface.hidden = setOf(InterventionId.TINT_FADE)
+        coordinator.onEvent(SensingEvent.Opened(context(0.0), OPEN_ID))
+        coordinator.onEvent(SensingEvent.Tick(context(20.0)))
+        runCurrent()
+
+        assertEquals(listOf(InterventionId.TIME_BAR, InterventionId.HAPTIC_PULSE), recorder.shows)
+    }
+
+    @Test
     fun cardsFromTicksAreShown() = runTest {
         val coordinator = coordinator()
         coordinator.onEvent(SensingEvent.Opened(context(0.0), OPEN_ID))
@@ -137,8 +148,12 @@ class InterventionCoordinatorTest {
         val kept = mutableListOf<Set<InterventionId>>()
         var clears = 0
 
-        override fun renderAmbient(decisions: List<InterventionDecision>) {
+        /** Ids left off the screen, as without a permission. */
+        var hidden = emptySet<InterventionId>()
+
+        override fun renderAmbient(decisions: List<InterventionDecision>): Set<InterventionId> {
             ambient += decisions
+            return decisions.map { it.id }.toSet() - hidden
         }
 
         override fun clearAmbient() {

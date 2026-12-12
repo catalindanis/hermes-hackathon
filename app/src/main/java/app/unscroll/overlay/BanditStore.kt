@@ -9,9 +9,13 @@ import app.unscroll.engine.time.Clock
 import app.unscroll.overlay.cards.CardOutcome
 import java.time.Instant
 import kotlin.math.roundToInt
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Keeps the [selector]'s learning in Room: restored on start, saved after each reward. Everything stays on the device. */
 class BanditStore(private val repository: LocalRepository, val selector: VariantSelector, private val clock: Clock) {
+    private val saving = Mutex()
+
     /** Loads the arms and rebuilds the recently shown variants from `InterventionShow`. Call before the first pick. */
     suspend fun restore() {
         val arms = repository.allBanditArms().map { it.toEngine() }
@@ -22,11 +26,12 @@ class BanditStore(private val repository: LocalRepository, val selector: Variant
     }
 
     /** A rating or "I don't need this now": the selector learns and the changed arm is saved. */
-    suspend fun reward(outcome: CardOutcome) {
+    suspend fun reward(outcome: CardOutcome) = saving.withLock {
+        // Locked, so two rewards for one arm are saved in the order they were counted.
         selector.reward(outcome.interventionId, outcome.variantId, outcome.helped)
         val arm = selector.export().arms
             .firstOrNull { it.interventionId == outcome.interventionId && it.variantId == outcome.variantId }
-            ?: return
+            ?: return@withLock
         repository.saveBanditArms(listOf(arm.toStored()))
     }
 

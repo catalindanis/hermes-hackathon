@@ -14,8 +14,11 @@ import kotlinx.coroutines.launch
 
 /** Where the coordinator puts decisions. Main thread only. */
 interface InterventionSurface {
-    /** One tick's ambient decisions: a layer stays on only while it is in the list. */
-    fun renderAmbient(decisions: List<InterventionDecision>)
+    /**
+     * One tick's ambient decisions: a layer stays on only while it is in the list. Returns the ids that reached the
+     * screen (no overlay permission or no grayscale permission leaves some out).
+     */
+    fun renderAmbient(decisions: List<InterventionDecision>): Set<InterventionId>
 
     fun clearAmbient()
 
@@ -27,7 +30,16 @@ interface InterventionSurface {
 /** The overlay windows of `AppContainer`. */
 class AndroidInterventionSurface(private val overlay: OverlayManager, private val cards: CardController) :
     InterventionSurface {
-    override fun renderAmbient(decisions: List<InterventionDecision>) = overlay.render(decisions)
+    override fun renderAmbient(decisions: List<InterventionDecision>): Set<InterventionId> {
+        overlay.render(decisions)
+        return decisions.map { it.id }.filterTo(HashSet()) { id ->
+            when (id) {
+                InterventionId.HAPTIC_PULSE -> true
+                InterventionId.SYSTEM_GRAYSCALE -> overlay.canUseGrayscale
+                else -> overlay.isShowing
+            }
+        }
+    }
 
     override fun clearAmbient() = overlay.clear()
 
@@ -85,8 +97,8 @@ class InterventionCoordinator(
     private fun route(decisions: List<InterventionDecision>, ticking: Boolean) {
         val (cards, ambient) = decisions.partition { it.id in CardMapper.cardInterventions }
         if (ticking) {
-            surface.renderAmbient(ambient)
-            logAmbient(ambient)
+            val shown = surface.renderAmbient(ambient)
+            logAmbient(ambient.filter { it.id in shown })
         }
         cards.forEach { surface.showCard(it, openId) }
     }
