@@ -2,10 +2,20 @@ package app.unscroll
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import app.unscroll.data.local.DataStoreSettingsStore
+import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.remote.AuthRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
+import app.unscroll.engine.config.AppConfig
+import app.unscroll.engine.config.AppConfigParser
+import app.unscroll.engine.time.Clock
+import app.unscroll.engine.time.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +25,20 @@ import kotlinx.coroutines.launch
 class AppContainer(val context: Context) {
     /** Work that outlives a screen (sign-in, sync). Failures in one job don't cancel the others. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val clock: Clock = SystemClock()
+
+    /** The shipped defaults. Remote overrides come with #30. */
+    val config: AppConfig by lazy {
+        AppConfigParser.parse(context.assets.open("config/defaults.json").bufferedReader().use { it.readText() })
+    }
+
+    val settings: SettingsStore = DataStoreSettingsStore(
+        PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            produceFile = { context.preferencesDataStoreFile("settings") }
+        )
+    )
 
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)
