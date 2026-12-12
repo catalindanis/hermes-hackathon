@@ -137,4 +137,27 @@
     <string name="quests_done_today_description">Done today: %1$s</string>
     <string name="quests_hobby_step_named">Take one small step in your hobby: %1$s</string>
     <string name="quests_save_failed">That was not saved. Please try again.</string>
+
+    <!-- Today screen. -->
+    <string name="today_plan_week">Week %1$d of %2$d</string>
+    <string name="today_plan_done">Week %1$d. Step one is done.</string>
+    <string name="today_no_opens">No opens yet today</string>
+    <plurals name="today_opens">
+        <item quantity="one">%1$d of %2$d open was on purpose today</item>
+        <item quantity="other">%1$d of %2$d opens were on purpose today</item>
+    </plurals>
+    <string name="today_time_minutes">%1$d min in your chosen apps today</string>
+    <string name="today_time_hours">%1$d h %2$d min in your chosen apps today</string>
+    <plurals name="today_good_days">
+        <item quantity="one">%1$d good day this month</item>
+        <item quantity="other">%1$d good days this month</item>
+    </plurals>
+    <string name="today_good_days_none">Your good days this month will appear here.</string>
+    <string name="today_trend_less">Less time than last week</string>
+    <string name="today_trend_same">About the same time as last week</string>
+    <string name="today_trend_more">More time than last week</string>
+    <string name="today_trend_none">The weekly trend appears after a few more days.</string>
+    <string name="today_learning_title">Unscroll is learning</string>
+    <string name="today_learning_body">It is still learning how you use your chosen apps. More appears here as the days go by. This information stays on your phone.</string>
+    <string name="today_load_failed">Today\'s numbers could not be read. Open this screen again to retry.</string>
 </resources>
