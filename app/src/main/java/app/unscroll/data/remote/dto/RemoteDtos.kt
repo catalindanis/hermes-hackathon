@@ -111,6 +111,14 @@ internal data class FeedEventDto(
     val reactions: List<ReactionRowDto> = emptyList()
 )
 
+/** Who made a feed event, to tell whether a reaction is on the signed-in user's own event. */
+@Serializable
+internal data class FeedEventOwnerDto(
+    val id: Long,
+    @SerialName("group_id") val groupId: String,
+    @SerialName("actor_id") val actorId: String? = null
+)
+
 // --- Outgoing -------------------------------------------------------------------------------------------------------
 
 /** Upserted into `daily_results`: whether the day met the goal, never how long anything was used. */

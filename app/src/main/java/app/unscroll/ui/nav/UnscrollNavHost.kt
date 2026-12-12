@@ -107,7 +107,10 @@ fun UnscrollNavHost(
                 }
                 ReflectionScreen(uiState, onTry = viewModel::tryExperiment)
             }
-            composable(Routes.GROUP) { entry ->
+            composable(
+                route = Routes.GROUP,
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.GROUP_DEEP_LINK })
+            ) { entry ->
                 GroupDetailScreen(groupId = entry.arguments?.getString(Routes.ARG_ID).orEmpty())
             }
             composable(

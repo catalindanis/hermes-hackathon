@@ -14,6 +14,7 @@ import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.data.remote.AppConfigRepository
 import app.unscroll.data.remote.AuthRepository
 import app.unscroll.data.remote.FeedRepository
+import app.unscroll.data.remote.FriendsRepository
 import app.unscroll.data.remote.GoalRepository
 import app.unscroll.data.remote.GroupRepository
 import app.unscroll.data.remote.ProfileRepository
@@ -33,6 +34,8 @@ import app.unscroll.engine.interventions.InterventionPolicy
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.DemoClock
 import app.unscroll.engine.time.SystemClock
+import app.unscroll.notifications.AndroidFriendsNotifier
+import app.unscroll.notifications.FriendsListener
 import app.unscroll.overlay.AndroidInterventionSurface
 import app.unscroll.overlay.BanditStore
 import app.unscroll.overlay.CardController
@@ -46,6 +49,7 @@ import app.unscroll.sensing.UsageHistoryImporter
 import app.unscroll.sensing.UsageMonitor
 import java.io.File
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -194,6 +198,19 @@ class AppContainer(val context: Context) {
     val groupRepository = GroupRepository(supabase, authRepository)
     val goalRepository = GoalRepository(supabase, authRepository)
     val feedRepository = FeedRepository(supabase, authRepository)
+    private val friendsRepository = FriendsRepository(supabase, authRepository, groupRepository)
+
+    /** Encouragements and reactions to local notifications. `UsageMonitorService` runs it while it is alive. */
+    val friendsListener: FriendsListener by lazy {
+        FriendsListener(
+            isConfigured = { supabase.isConfigured },
+            notices = friendsRepository::notices,
+            notifier = AndroidFriendsNotifier(context),
+            reconnectDelay = config.friends.reconnectDelaySeconds.seconds,
+            // The type only: a message could hold a URL with the user id.
+            logFailure = { message, e -> Log.w(TAG, "$message: ${e::class.java.simpleName}") }
+        )
+    }
 
     /** Continues demo time if demo mode was on when the process ended. */
     fun restoreDemo() {
