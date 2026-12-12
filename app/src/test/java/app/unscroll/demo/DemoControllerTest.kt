@@ -1,11 +1,15 @@
 package app.unscroll.demo
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.unscroll.access.AccessGate
 import app.unscroll.data.local.InMemoryDataStore
 import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.local.db.UnscrollDatabase
+import app.unscroll.engine.access.AccessReason
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.insights.Experiment
 import app.unscroll.engine.insights.InsightCatalog
@@ -266,6 +270,31 @@ class DemoControllerTest {
         assertEquals(realInstall, saved.installDate)
         assertTrue(sessions().isEmpty())
         assertTrue(opens().isEmpty())
+    }
+
+    @Test
+    fun theAccessGateNeverReadsANewInstallDateWithTheOldClock() = runTest {
+        val seen = mutableListOf<AccessReason>()
+        val memory = InMemoryDataStore()
+        lateinit var gate: AccessGate
+        // Reads the gate right after every write, as a collector on another thread can.
+        val watched = object : DataStore<Preferences> by memory {
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                memory.updateData(transform).also { seen += gate.state.first().reason }
+        }
+        val store = SettingsStore(watched, config.targets.defaultPackages.toSet())
+        gate = AccessGate(store, clock, real, config.access)
+        val demo = DemoController(clock, store, repo, DemoSeeder(repo, clock))
+        store.setInstallDate(realInstall)
+
+        demo.jumpToWeek(4)
+        // 12 real hours are 30 demo days.
+        real.advance(Duration.ofHours(12))
+        demo.jumpToWeek(4)
+        real.advance(Duration.ofHours(12))
+        demo.disable()
+
+        assertEquals(List(4) { AccessReason.FREE }, seen)
     }
 
     @Test

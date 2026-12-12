@@ -380,8 +380,8 @@ object MandarinGrowth { fun state(goodDays: Int, planWeek: Int, storedMaxStage: 
 - **It never shrinks:** `SettingsStore.mandarinMaxStage` keeps the highest stage shown (demo mode has its own value,
   reset by every demo start and restored by `stopDemo`).
 - The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N", and an
-  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
-  removed.
+  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftRules`, `GiftConfig` and `gift.*` are
+  removed. `GiftKind` goes in #100.
 
 **Access rule** (built in #98; `engine/access/`, pure):
 ```kotlin
