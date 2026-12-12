@@ -13,6 +13,9 @@ import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.data.remote.AppConfigRepository
 import app.unscroll.data.remote.AuthRepository
+import app.unscroll.data.remote.FeedRepository
+import app.unscroll.data.remote.GoalRepository
+import app.unscroll.data.remote.GroupRepository
 import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
@@ -149,6 +152,9 @@ class AppContainer(val context: Context) {
     val authRepository = AuthRepository(supabase)
     val profileRepository = ProfileRepository(supabase, authRepository)
     private val appConfigRepository = AppConfigRepository(supabase, authRepository)
+    val groupRepository = GroupRepository(supabase, authRepository)
+    val goalRepository = GoalRepository(supabase, authRepository)
+    val feedRepository = FeedRepository(supabase, authRepository)
 
     /** Continues demo time if demo mode was on when the process ended. */
     fun restoreDemo() {
