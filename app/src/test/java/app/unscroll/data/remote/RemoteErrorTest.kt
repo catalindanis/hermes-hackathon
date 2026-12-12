@@ -29,11 +29,12 @@ class RemoteErrorTest {
             AuthRestException("anonymous_provider_disabled", "off", 422).toRemoteError().kind
         )
         assertEquals(RemoteError.Kind.AUTH, RestException("denied", "no", 401, "GET /x").toRemoteError().kind)
-        assertEquals(RemoteError.Kind.AUTH, RestException("denied", "no", 403, "GET /x").toRemoteError().kind)
     }
 
     @Test
     fun otherRestFailuresMapToServer() {
+        // An RLS refusal is not a sign-in problem.
+        assertEquals(RemoteError.Kind.SERVER, RestException("denied", "no", 403, "GET /x").toRemoteError().kind)
         assertEquals(RemoteError.Kind.SERVER, RestException("boom", null, 500, "GET /x").toRemoteError().kind)
         assertEquals(RemoteError.Kind.SERVER, RestException("bad", null, 400, "GET /x").toRemoteError().kind)
     }

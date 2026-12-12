@@ -15,8 +15,10 @@ class ProfileRepository(private val provider: SupabaseProvider, private val auth
     /** Trims [name] and saves it as the caller's display name (1 to [MAX_NAME_LENGTH] characters). */
     suspend fun setDisplayName(name: String): Result<Unit> {
         val trimmed = name.trim()
-        if (trimmed.isEmpty() || trimmed.length > MAX_NAME_LENGTH) {
-            return Result.failure(RemoteError(RemoteError.Kind.INVALID_INPUT))
+        // Postgres char_length counts code points, so an emoji counts as one character here too.
+        val length = trimmed.codePointCount(0, trimmed.length)
+        if (length == 0 || length > MAX_NAME_LENGTH) {
+            return Result.failure(RemoteError(RemoteError.Kind.INVALID_INPUT, messageArgs = listOf(MAX_NAME_LENGTH)))
         }
         return withUser { userId ->
             table().upsert(ProfileRow(userId, trimmed))

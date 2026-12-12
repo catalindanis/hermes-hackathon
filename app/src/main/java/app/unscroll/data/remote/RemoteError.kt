@@ -10,14 +10,20 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
-/** A failure at the Supabase boundary, with a friendly message for the UI. Never carries user data. */
-class RemoteError(val kind: Kind, cause: Throwable? = null) : Exception(kind.name, cause) {
+/**
+ * A failure at the Supabase boundary, with a friendly message for the UI: show it with
+ * `stringResource(error.messageRes, *error.messageArgs.toTypedArray())`. Never carries user data.
+ */
+class RemoteError(val kind: Kind, cause: Throwable? = null, val messageArgs: List<Any> = emptyList()) :
+    Exception(kind.name, cause) {
     enum class Kind(@StringRes val messageRes: Int) {
         /** No Supabase URL/key in this build: groups are unavailable, the rest of the app works. */
         OFFLINE(R.string.error_remote_offline),
         NETWORK(R.string.error_remote_network),
         AUTH(R.string.error_remote_auth),
         SERVER(R.string.error_remote_server),
+
+        /** A display name that is empty or too long. Args: the maximum length. */
         INVALID_INPUT(R.string.error_remote_invalid_input),
         UNKNOWN(R.string.error_remote_unknown)
     }
@@ -27,14 +33,14 @@ class RemoteError(val kind: Kind, cause: Throwable? = null) : Exception(kind.nam
 }
 
 private const val HTTP_UNAUTHORIZED = 401
-private const val HTTP_FORBIDDEN = 403
 
 /** Maps an exception thrown by supabase-kt, Ktor or the network stack to a [RemoteError]. */
 fun Throwable.toRemoteError(): RemoteError = when (this) {
     is RemoteError -> this
     is AuthRestException -> RemoteError(RemoteError.Kind.AUTH, this)
+    // A 403 from PostgREST is an RLS refusal, not a sign-in problem, so it stays SERVER.
     is RestException ->
-        if (statusCode == HTTP_UNAUTHORIZED || statusCode == HTTP_FORBIDDEN) {
+        if (statusCode == HTTP_UNAUTHORIZED) {
             RemoteError(RemoteError.Kind.AUTH, this)
         } else {
             RemoteError(RemoteError.Kind.SERVER, this)

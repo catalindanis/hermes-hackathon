@@ -91,8 +91,11 @@ class ProfileRepositoryTest {
         for (name in listOf("", "   ", "x".repeat(ProfileRepository.MAX_NAME_LENGTH + 1))) {
             val error = repository.setDisplayName(name).exceptionOrNull() as RemoteError
             assertEquals(RemoteError.Kind.INVALID_INPUT, error.kind)
+            assertEquals(listOf<Any>(ProfileRepository.MAX_NAME_LENGTH), error.messageArgs)
         }
         assertTrue(backend.requests.isEmpty())
+        // Emoji count as one character each, like Postgres char_length.
+        assertEquals(Result.success(Unit), repository.setDisplayName("🌿".repeat(ProfileRepository.MAX_NAME_LENGTH)))
         assertEquals(Result.success(Unit), repository.setDisplayName("x".repeat(ProfileRepository.MAX_NAME_LENGTH)))
     }
 

@@ -63,7 +63,6 @@ class MockSupabase(
             sessionManager = this@MockSupabase.sessionManager
             codeVerifierCache = MemoryCodeVerifierCache()
             enableLifecycleCallbacks = false // needs Android's ProcessLifecycleOwner
-            alwaysAutoRefresh = false
         }
     )
 

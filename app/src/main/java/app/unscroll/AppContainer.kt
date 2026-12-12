@@ -28,8 +28,12 @@ class AppContainer(val context: Context) {
         }
         appScope.launch {
             profileRepository.ensureProfile().onFailure { error ->
-                // Only the error kind: no ids or user data in logs.
-                Log.w(TAG, "Session start failed: ${(error as? RemoteError)?.kind}")
+                // Only the error kind, never the throwable: its cause can hold URLs with the user id.
+                if (supabase.buildFailed) {
+                    Log.w(TAG, "Supabase client could not be built: check SUPABASE_URL")
+                } else {
+                    Log.w(TAG, "Session start failed: ${(error as? RemoteError)?.kind}")
+                }
             }
         }
     }

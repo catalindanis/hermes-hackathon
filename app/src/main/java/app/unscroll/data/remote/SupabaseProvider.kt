@@ -23,10 +23,17 @@ class SupabaseProvider(
     private val configureAuth: AuthConfig.() -> Unit = {},
     private val configureClient: SupabaseClientBuilder.() -> Unit = {}
 ) {
-    /** Built on first use, off the main thread in practice (the session starts on the app's IO scope). */
+    /**
+     * Built on first use: usually by `AppContainer.startSession()` on the IO scope. Building is cheap and safe on the
+     * main thread too (supabase-kt registers its lifecycle observer on Main itself).
+     */
     val client: SupabaseClient? by lazy { build() }
 
     val isConfigured: Boolean get() = url.isNotBlank() && anonKey.isNotBlank()
+
+    /** True when a URL and key were set but the client could not be built (for example, a malformed URL). */
+    var buildFailed: Boolean = false
+        private set
 
     private fun build(): SupabaseClient? {
         if (!isConfigured) return null
@@ -40,6 +47,7 @@ class SupabaseProvider(
             }
         } catch (e: Exception) {
             // A malformed URL fails here. Stay offline rather than crash on launch.
+            buildFailed = true
             null
         }
     }
