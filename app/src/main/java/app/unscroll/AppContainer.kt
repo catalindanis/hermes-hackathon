@@ -14,11 +14,16 @@ import app.unscroll.data.remote.ProfileRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.SupabaseProvider
 import app.unscroll.engine.catalog.CatalogParser
+import app.unscroll.engine.catalog.PromptCatalog
 import app.unscroll.engine.catalog.QuestCatalog
 import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.SystemClock
+import app.unscroll.overlay.CardController
+import app.unscroll.overlay.cards.RoomCardRecorder
+import app.unscroll.overlay.cards.SuggestionPicker
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,9 +56,29 @@ class AppContainer(val context: Context) {
 
     val questCatalog: QuestCatalog by lazy { CatalogParser.quests(readCatalog("quests")) }
     val suggestionCatalog: SuggestionCatalog by lazy { CatalogParser.suggestions(readCatalog("suggestions")) }
+    val promptCatalog: PromptCatalog by lazy { CatalogParser.prompts(readCatalog("prompts")) }
 
     private fun readCatalog(name: String): String =
         context.assets.open("catalog/$name.json").bufferedReader().use { it.readText() }
+
+    /** The only randomness source; tests build their own with a fixed seed. */
+    val random: Random = Random.Default
+
+    // Kotlin defaults match assets/config/defaults.json until the loaded config is wired (#30).
+    val config: AppConfig = AppConfig()
+
+    /** Card interventions in overlay windows. Main thread only. #16 sets `onOutcome` and plugs in the bandit. */
+    val cardController: CardController by lazy {
+        CardController(
+            context = context,
+            prompts = promptCatalog,
+            suggestions = SuggestionPicker(suggestionCatalog, random),
+            config = config,
+            recorder = RoomCardRecorder(localRepository),
+            clock = clock,
+            variantPicker = { _, variants -> variants.random(random) }
+        )
+    }
 
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)

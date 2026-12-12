@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,10 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
+import app.unscroll.UnscrollApp
+import app.unscroll.engine.interventions.InterventionDecision
+import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.sensing.Permissions
 import app.unscroll.sensing.UsageMonitorService
 
-/** Debug-only screen for the sensing spike (#3): grant permissions and start or stop the monitor. */
+/** Debug-only screen: grant permissions, start or stop the monitor (#3) and show each card (#15). */
 class DebugActivity : ComponentActivity() {
     private data class PermissionState(val usage: Boolean, val overlay: Boolean, val notifications: Boolean)
 
@@ -53,7 +58,7 @@ class DebugActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.safeDrawingPadding().padding(16.dp),
+                        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(stringResource(R.string.debug_title), style = MaterialTheme.typography.headlineSmall)
@@ -73,6 +78,11 @@ class DebugActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(stringResource(R.string.debug_stop_service)) }
                         Text(stringResource(R.string.debug_hint), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.debug_cards_title), style = MaterialTheme.typography.titleMedium)
+                        CardButton(R.string.debug_card_pause) { showCard(InterventionId.OPEN_PAUSE) }
+                        CardButton(R.string.debug_card_wind_down) { showCard(InterventionId.WIND_DOWN) }
+                        CardButton(R.string.debug_card_stopping_point) { showCard(InterventionId.STOPPING_POINT) }
+                        CardButton(R.string.debug_card_soft_landing) { showCard(InterventionId.SOFT_LANDING) }
                     }
                 }
             }
@@ -107,6 +117,14 @@ class DebugActivity : ComponentActivity() {
         }
     }
 
+    /** Shows a card with the first wording of its catalog, as a policy decision (#11) would. */
+    private fun showCard(id: InterventionId) {
+        val container = (application as UnscrollApp).container
+        val variant = container.promptCatalog.variantIds(id).firstOrNull() ?: return
+        val target = container.config.targets.defaultPackages.firstOrNull()
+        container.cardController.show(InterventionDecision(id, variant, emptyMap()), target)
+    }
+
     private fun refresh() {
         state = PermissionState(
             usage = Permissions.hasUsageAccess(this),
@@ -114,6 +132,11 @@ class DebugActivity : ComponentActivity() {
             notifications = Permissions.hasPostNotifications(this)
         )
     }
+}
+
+@Composable
+private fun CardButton(label: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
 }
 
 @Composable
