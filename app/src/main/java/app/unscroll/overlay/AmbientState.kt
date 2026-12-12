@@ -41,7 +41,10 @@ data class AmbientState(
                         state.copy(tint = if (alpha > 0f) Tint(TintVariant.of(decision.variantId), alpha) else null)
                     }
                     InterventionId.TIME_BAR ->
-                        state.copy(timeBarProgress = decision.params["progress"]?.toFloat()?.coerceIn(0f, 1f) ?: 0f)
+                        state.copy(
+                            timeBarProgress = decision.params["progress"]?.toFloat()
+                                ?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f) ?: 0f
+                        )
                     InterventionId.SYSTEM_GRAYSCALE -> state.copy(grayscale = true)
                     InterventionId.HAPTIC_PULSE -> state.copy(pulse = true)
                     // Cards are rendered by #15.

@@ -17,6 +17,9 @@ import app.unscroll.engine.interventions.InterventionDecision
  *
  * Pass every tick's decisions to [render]: a layer stays on only while its decision is in the list. Call [clear] when
  * the person leaves the target app or the service stops. Call from the main thread.
+ *
+ * Use the one instance in `AppContainer`: two touch-through windows of one app add up past the 0.8 opacity limit
+ * and block touches, and two instances would undo each other's grayscale.
  */
 class OverlayManager(
     private val context: Context,
@@ -59,6 +62,8 @@ class OverlayManager(
         if (state.grayscale) grayscale.enable() else grayscale.restore()
 
         if (state.tint == null && state.timeBarProgress == null) {
+            tint.update(null)
+            timeBar.update(null)
             detach()
             return
         }

@@ -260,6 +260,8 @@ evening before.
   sets `fitInsetsTypes(0)` and the short-edges cutout mode.
 - **One window, fixed alpha:** the ambient window stays at alpha 0.8 and each layer sets its own view alpha
   (the tint's is `alpha / 0.8`), so the tint's visible strength equals the decision's `alpha`, capped at 0.8.
+  Opacities of one app's overlay windows add up, so there is a single `OverlayManager` per process
+  (`AppContainer.overlay`), shared by the service and the Debug screen.
 - **Android 14+:** `startForeground` passes `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`, and the manifest declares
   `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`. A service that isn't exported can only be started from the app, so
   `adb shell am start-foreground-service` fails. Use the Debug screen.

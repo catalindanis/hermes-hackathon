@@ -53,6 +53,10 @@ class AmbientStateTest {
             AmbientState.from(listOf(d(InterventionId.TIME_BAR, "default", "progress" to 3.0))).timeBarProgress
         )
         assertEquals(0f, AmbientState.from(listOf(d(InterventionId.TIME_BAR))).timeBarProgress)
+        assertEquals(
+            0f,
+            AmbientState.from(listOf(d(InterventionId.TIME_BAR, "default", "progress" to Double.NaN))).timeBarProgress
+        )
     }
 
     @Test

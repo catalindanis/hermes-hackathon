@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.unscroll.R
+import app.unscroll.UnscrollApp
 import app.unscroll.engine.interventions.InterventionDecision
 import app.unscroll.engine.interventions.InterventionId
 import app.unscroll.overlay.OverlayManager
@@ -64,7 +65,7 @@ class DebugActivity : ComponentActivity() {
         PermissionState(usage = false, overlay = false, notifications = false, grayscale = false)
     )
     private var layers by mutableStateOf(Layers())
-    private val overlay by lazy { OverlayManager(this) }
+    private val overlay: OverlayManager get() = (application as UnscrollApp).container.overlay
 
     private var askedForNotifications = false
 
@@ -105,9 +106,16 @@ class DebugActivity : ComponentActivity() {
         }
     }
 
-    override fun onDestroy() {
-        overlay.clear()
-        super.onDestroy()
+    /**
+     * Leaving the screen (Back or Home) turns the debug layers off and restores the display colours. Only when this
+     * screen turned layers on: the overlay is shared, so clearing it otherwise would remove the monitor's tint.
+     */
+    override fun onStop() {
+        if (layers != Layers()) {
+            layers = Layers()
+            overlay.clear()
+        }
+        super.onStop()
     }
 
     @Composable

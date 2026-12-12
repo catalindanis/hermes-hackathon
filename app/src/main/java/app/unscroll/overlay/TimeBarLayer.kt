@@ -16,6 +16,7 @@ class TimeBarLayer(context: Context) : View(context) {
     private val trackPaint = Paint().apply { color = context.getColor(R.color.overlay_time_bar_track) }
     private val fillPaint = Paint().apply { color = context.getColor(R.color.overlay_time_bar_fill) }
     private var progress = 0f
+    private var target: Float? = null
     private var animator: ValueAnimator? = null
 
     init {
@@ -25,6 +26,8 @@ class TimeBarLayer(context: Context) : View(context) {
 
     /** [target] is the fill fraction, 0..1, or null to hide the bar. */
     fun update(target: Float?) {
+        if (target == this.target && visibility == VISIBLE) return
+        this.target = target
         if (target == null) {
             animator?.cancel()
             progress = 0f
@@ -33,7 +36,6 @@ class TimeBarLayer(context: Context) : View(context) {
         }
         val wasHidden = visibility != VISIBLE
         visibility = VISIBLE
-        if (target == progress) return
         animator?.cancel()
         if (wasHidden || !ValueAnimator.areAnimatorsEnabled()) {
             progress = target

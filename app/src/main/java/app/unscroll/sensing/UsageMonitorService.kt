@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
+import app.unscroll.UnscrollApp
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.interventions.InterventionDecision
 import app.unscroll.engine.interventions.InterventionId
@@ -72,7 +73,7 @@ class UsageMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        overlay = OverlayManager(this)
+        overlay = (application as UnscrollApp).container.overlay
         usageStats = getSystemService(UsageStatsManager::class.java)
         screenOn = getSystemService(PowerManager::class.java).isInteractive
         val filter = IntentFilter().apply {

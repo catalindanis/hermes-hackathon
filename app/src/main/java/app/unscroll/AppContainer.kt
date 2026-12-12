@@ -19,6 +19,7 @@ import app.unscroll.engine.catalog.SuggestionCatalog
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.time.Clock
 import app.unscroll.engine.time.SystemClock
+import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +55,9 @@ class AppContainer(val context: Context) {
 
     private fun readCatalog(name: String): String =
         context.assets.open("catalog/$name.json").bufferedReader().use { it.readText() }
+
+    /** The only overlay of the process: create and use it on the main thread. */
+    val overlay: OverlayManager by lazy { OverlayManager(context) }
 
     val supabase = SupabaseProvider()
     val authRepository = AuthRepository(supabase)
