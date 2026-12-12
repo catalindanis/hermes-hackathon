@@ -378,8 +378,8 @@ object MandarinGrowth { fun state(goodDays: Int, planWeek: Int, storedMaxStage: 
   at 0 and week 1, or `ConfigOverrides` keeps both.
 - **It never shrinks:** `SettingsStore.mandarinMaxStage` keeps the highest stage shown (demo mode has its own value,
   reset by every demo start and restored by `stopDemo`).
-- The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N"; when ripe it
-  offers **Invite a friend** (the invite screen), not a harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
+- The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N", and an
+  **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
   removed.
 
 **Access rule** (`engine/access/`, pure):
@@ -438,7 +438,8 @@ counted. A failure retries on the next run.
 - `plus` (Plus screen): three plans with their period (Plus €3.99/month, €29.99/year with "save 37%", Organisation
   €2 per user per year), one **"Start Plus (demo, no payment)"** button per plan, the current status or the free days
   left, and a way to the invite screen. No card, billing or payment fields.
-- `invite` (replaces `gifts`): your code, **Share** through the `ACTION_SEND` sheet with `clemio://invite/{code}`, and
+- `invite` (replaces `gifts`), open from day 1 and reachable from the mandarin card, the Plus screen and the paywall:
+  your code, **Share** through the `ACTION_SEND` sheet with `clemio://invite/{code}`, and
   "N friends joined, M qualified, +X days earned". Never who.
 - Onboarding gets an optional "Have an invite code?" field; that's the only place to enter a code. The link
   `clemio://invite/{code}` (replaces `gift/{code}`) fills it in during onboarding; opened after onboarding, it shows a

@@ -18,7 +18,7 @@ raw usage stays on the phone (ADR 0004).
 - **One access rule, in the engine:** `Access.state(...)` is allowed while
   `days since install < access.freeDays + bonusDays`, or while Plus is active. The app applies it at the app root, in the
   monitor service, the boot receiver, the goal sync worker and the friend notifications (they run in the service).
-- **Referrals:** each account has one referral code. A friend can enter a code **only during onboarding**, once, and not
+- **Referrals:** each account has one referral code, which the person can share at any time from day 1. A friend can enter a code **only during onboarding**, once, and not
   their own. When the friend's mandarin is ripe (plan week 4 and 20 good days, the same rule as the mandarin), the
   friend's app reports it once and the inviter earns `referral.bonusDays` (7). One week per qualifying friend, no limit.
   The friend gets nothing extra.

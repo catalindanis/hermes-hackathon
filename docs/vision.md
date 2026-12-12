@@ -71,7 +71,8 @@ seeds 7 days of history, so every step shows within seconds.
 - **Plus, with no real payment:** Plus at €3.99 a month or €29.99 a year (save 37%), Organisation at €2 per user a
   year (in the demo it gives only you Plus). Config values. The button says it's a demo; there are no card or payment
   fields.
-- **Referrals:** share your code. A friend enters it in onboarding (only there, once, never your own). When the
+- **Referrals:** share your code any time, from day 1 (Today's mandarin card, the Plus screen, the paywall). A friend
+  enters it in onboarding (only there, once, never your own). When the
   friend's mandarin is ripe, you get 1 free week. One week per qualifying friend, no limit. The friend gets nothing
   extra.
 - **Clemi the mandarin** is only visual: five stages from small, green and sad to big, ripe, orange and happy. It grows
