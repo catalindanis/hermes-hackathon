@@ -65,6 +65,40 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun theGoalSyncStateStartsEmpty() = runTest {
+        val settings = store().settings.first()
+
+        assertNull(settings.hiddenNameDay)
+        assertEquals(emptySet(), settings.submittedResults)
+        assertEquals(emptySet(), settings.submittedGains)
+    }
+
+    @Test
+    fun savesTheHiddenNameDayAndClearsIt() = runTest {
+        val store = store()
+
+        store.setHiddenNameDay(LocalDate.of(2026, 12, 15))
+        assertEquals(LocalDate.of(2026, 12, 15), store.settings.first().hiddenNameDay)
+
+        store.setHiddenNameDay(null)
+        assertNull(store.settings.first().hiddenNameDay)
+    }
+
+    @Test
+    fun updatesTheSubmittedResultsAndGainsFromTheirCurrentValue() = runTest {
+        val store = store()
+
+        store.updateSubmittedResults { it + "goal-1|20000" }
+        store.updateSubmittedResults { it + "goal-1|20001" }
+        store.updateSubmittedGains { it + "group-1|20000" }
+        store.updateSubmittedGains { it - "group-1|20000" + "group-2|20007" }
+
+        val settings = store.settings.first()
+        assertEquals(setOf("goal-1|20000", "goal-1|20001"), settings.submittedResults)
+        assertEquals(setOf("group-2|20007"), settings.submittedGains)
+    }
+
+    @Test
     fun ensureInstallDateKeepsTheFirstOne() = runTest {
         val store = store()
 
