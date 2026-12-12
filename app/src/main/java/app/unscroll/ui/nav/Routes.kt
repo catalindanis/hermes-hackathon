@@ -6,7 +6,6 @@ object Routes {
     const val QUESTS = "quests"
     const val GROUPS = "groups"
     const val SETTINGS = "settings"
-    const val ONBOARDING = "onboarding"
     const val REFLECTION = "reflection"
 
     const val ARG_ID = "id"
