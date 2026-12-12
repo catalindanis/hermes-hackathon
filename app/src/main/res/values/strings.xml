@@ -14,4 +14,14 @@
     <string name="join_title">Join a group</string>
     <string name="join_body">Invite code: %1$s</string>
     <string name="placeholder_body">This screen is coming soon.</string>
+
+    <!-- Weekly experiments. The keys are listed in assets/catalog/insights.json. -->
+    <string name="experiment_water_first">Drink a glass of water before you open a feed app.</string>
+    <string name="experiment_morning_distance">After you wake up, leave your phone across the room for 20 minutes.</string>
+    <string name="experiment_move_before_peak">Before your longest scrolling hour, take a short walk or stretch.</string>
+    <string name="experiment_charge_away">During your longest scrolling hour, charge your phone in another room.</string>
+    <string name="experiment_message_a_friend">On your busiest day, send a friend a message before you open a feed app.</string>
+    <string name="experiment_plan_an_activity">Plan one small activity for your busiest day.</string>
+    <string name="experiment_hobby_time">You have some extra time. Use 10 minutes of it for your hobby.</string>
+    <string name="experiment_note_what_helped">Write down one thing that helped you this week.</string>
 </resources>

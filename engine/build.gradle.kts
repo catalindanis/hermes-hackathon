@@ -20,4 +20,7 @@ dependencies {
 tasks.test {
     // AppConfigParserTest compares its copy with the app asset, so a change there must rerun the tests.
     inputs.file(rootProject.file("app/src/main/assets/config/defaults.json"))
+    // InsightCatalogParserTest reads the shipped catalog and checks its string keys.
+    inputs.file(rootProject.file("app/src/main/assets/catalog/insights.json"))
+    inputs.file(rootProject.file("app/src/main/res/values/strings.xml"))
 }
