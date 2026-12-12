@@ -22,6 +22,7 @@ object Routes {
     /** The deep-link scheme. Must match the intent filter in AndroidManifest.xml. */
     const val SCHEME = "clemio"
 
+    /** Matched by the join intent filter in AndroidManifest.xml. */
     const val JOIN_DEEP_LINK = "$SCHEME://$JOIN"
 
     /** Opened by friend notifications through an explicit intent, so it needs no intent filter. */
