@@ -1,16 +1,13 @@
 package app.unscroll.ui.nav
 
-import android.content.Intent
-import androidx.activity.ComponentActivity
+import android.net.Uri
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.util.Consumer
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -34,7 +31,11 @@ import app.unscroll.ui.today.TodayScreen
 import app.unscroll.ui.today.TodayViewModel
 
 @Composable
-fun UnscrollNavHost(navController: NavHostController = rememberNavController()) {
+fun UnscrollNavHost(
+    newLink: Uri?,
+    onNewLinkHandled: () -> Unit,
+    navController: NavHostController = rememberNavController()
+) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -78,9 +79,18 @@ fun UnscrollNavHost(navController: NavHostController = rememberNavController()) 
                 JoinGroupScreen(inviteCode = entry.arguments?.getString(Routes.ARG_CODE).orEmpty())
             }
         }
-    }
 
-    NewIntentDeepLinks(navController)
+        // NavHost handles the link that launched the activity; this handles links that arrive later.
+        // It stays after NavHost, which is what sets the graph.
+        LaunchedEffect(newLink) {
+            if (newLink != null) {
+                if (navController.graph.hasDeepLink(newLink)) {
+                    navController.navigate(newLink, navOptions { launchSingleTop = true })
+                }
+                onNewLinkHandled()
+            }
+        }
+    }
 }
 
 private fun NavHostController.openTab(destination: TopLevelDestination) {
@@ -88,22 +98,5 @@ private fun NavHostController.openTab(destination: TopLevelDestination) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
-    }
-}
-
-/** NavHost handles the link that launched the activity; this handles links that arrive while it runs. */
-@Composable
-private fun NewIntentDeepLinks(navController: NavHostController) {
-    val activity = LocalContext.current as? ComponentActivity ?: return
-    DisposableEffect(activity, navController) {
-        val listener =
-            Consumer<Intent> { intent ->
-                val link = intent.data
-                if (link != null && navController.graph.hasDeepLink(link)) {
-                    navController.navigate(link, navOptions { launchSingleTop = true })
-                }
-            }
-        activity.addOnNewIntentListener(listener)
-        onDispose { activity.removeOnNewIntentListener(listener) }
     }
 }
