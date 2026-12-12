@@ -29,4 +29,46 @@
     <string name="monitor_channel_name">Usage awareness</string>
     <string name="monitor_notification_title">Unscroll is on</string>
     <string name="monitor_notification_text">Your usage stays on this phone.</string>
+
+    <!-- Intervention prompts. The keys are listed in assets/catalog/prompts.json. -->
+    <string name="prompt_pause_still_want">Still want to open it?</string>
+    <string name="prompt_pause_looking_for">What are you looking for right now?</string>
+    <string name="prompt_pause_one_breath">Take one breath. Then you choose.</string>
+    <string name="prompt_pause_how_feel">How do you feel right now? You can open it, or wait a little.</string>
+    <string name="prompt_pause_right_time">Is now a good time for this?</string>
+    <string name="prompt_wind_down_two_minutes">Wind down in 2 minutes.</string>
+    <string name="prompt_wind_down_last_one">In 2 minutes there is a good place to stop. Pick one last thing to watch.</string>
+    <string name="prompt_wind_down_soon">A good stopping point is coming soon.</string>
+    <string name="prompt_wind_down_finish">You can start to finish what you are looking at.</string>
+    <string name="prompt_wind_down_stretch">Almost at a stopping point. Relax your shoulders.</string>
+    <string name="prompt_stop_good_point">This is a good stopping point.</string>
+    <string name="prompt_stop_natural_break">Here is a natural break. Stop here if you like.</string>
+    <string name="prompt_stop_your_time">You have been here for a while. Do you want to stop now?</string>
+    <string name="prompt_stop_look_up">Look up from the screen for a moment. Is this enough for now?</string>
+    <string name="prompt_stop_enough">You can stop here. The feed will still be there later.</string>
+    <string name="prompt_landing_next_thing">Here\'s your next thing: %1$s</string>
+    <string name="prompt_landing_how_about">How about this now: %1$s</string>
+    <string name="prompt_landing_one_small">One small thing to try: %1$s</string>
+    <string name="prompt_landing_ready_for">When you are ready: %1$s</string>
+    <string name="prompt_landing_nice_pause">Enjoy your break. An idea for it: %1$s</string>
+
+    <!-- Suggestions. The keys are listed in assets/catalog/suggestions.json. -->
+    <string name="suggestion_stretch">Stretch for a minute</string>
+    <string name="suggestion_stretch_next">a short stretch</string>
+    <string name="suggestion_water">Drink a glass of water</string>
+    <string name="suggestion_water_next">a glass of water</string>
+    <string name="suggestion_text_friend">Send a message to a friend</string>
+    <string name="suggestion_text_friend_next">a message to a friend</string>
+    <string name="suggestion_walk">Take a short walk</string>
+    <string name="suggestion_walk_next">a short walk</string>
+    <string name="suggestion_book_page">Read one page of a book</string>
+    <string name="suggestion_book_page_next">one page of a book</string>
+    <string name="suggestion_hobby_step">Take one small step in your hobby</string>
+    <string name="suggestion_hobby_step_next">one small step in your hobby</string>
+
+    <!-- Weekly quests. The keys are listed in assets/catalog/quests.json. -->
+    <string name="quest_move_a_little">Move a little</string>
+    <string name="quest_stay_hydrated">Water breaks</string>
+    <string name="quest_reach_out">Say hi to a friend</string>
+    <string name="quest_time_for_you">Time for you</string>
 </resources>
