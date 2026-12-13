@@ -64,6 +64,8 @@ fun OnboardingRoute(viewModel: OnboardingViewModel, planWeeks: Int) {
         },
         onTargetChange = viewModel::setTargetSelected,
         onHobbyClick = viewModel::chooseHobby,
+        onInviteCodeChange = viewModel::onInviteCodeChange,
+        onApplyInvite = viewModel::applyInviteCode,
         onDone = viewModel::finish
     )
 }

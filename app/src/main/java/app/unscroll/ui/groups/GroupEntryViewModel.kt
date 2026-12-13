@@ -134,8 +134,11 @@ class GroupEntryViewModel(mode: EntryMode, private val data: GroupsData, initial
     }
 }
 
-/** Upper case without separators. A pasted invite link is reduced to its code. */
-private fun cleanCode(input: String): String = input.trim()
+/**
+ * Upper case without separators. A pasted invite link is reduced to its code. Group codes and referral codes share the
+ * alphabet and length, so the onboarding invite field uses it too.
+ */
+internal fun cleanCode(input: String): String = input.trim()
     .substringAfterLast('/')
     .filter { it.isLetterOrDigit() }
     .uppercase()
