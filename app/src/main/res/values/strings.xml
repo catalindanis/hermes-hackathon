@@ -340,6 +340,13 @@
     <string name="mandarin_description">Clemi the mandarin, stage %1$d of %2$d. %3$s</string>
     <string name="mandarin_invite">Invite a friend</string>
     <string name="mandarin_plus">See Clemio Plus</string>
+    <string name="mandarin_share">Share my ripe Clemi</string>
+
+    <!-- The picture shared from the ripe mandarin card. It never shows numbers, apps or minutes. -->
+    <string name="ripe_card_title">My mandarin is ripe</string>
+    <string name="ripe_card_brand">Clemio</string>
+    <string name="ripe_card_chooser">Share card</string>
+    <string name="ripe_card_failed">The card could not be made. Try again.</string>
 
     <!-- Reflection screen. -->
     <string name="reflection_now">Now</string>
