@@ -57,6 +57,7 @@ class UsageMonitorService : Service() {
     /** Completes once the monitor has started. A locked gate leaves it open, so nothing is polled. */
     private val started = CompletableDeferred<Unit>()
     private var pollJob: Job? = null
+    private var gateJob: Job? = null
 
     @Volatile private var screenOn = true
     private val window by lazy { EventWindow(config.poll.queryOverlapMs.toLong()) }
@@ -82,8 +83,11 @@ class UsageMonitorService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
 
-        scope.launch {
+    private fun watchGate() {
+        if (gateJob != null) return
+        gateJob = scope.launch {
             guarded("Access gate failed") {
                 runUntilLocked(
                     container.accessGate.state,
@@ -111,6 +115,8 @@ class UsageMonitorService : Service() {
                 }
             }
             subscribed.await()
+            // The paywall's demo controls open the gate before the sample history is written.
+            guarded("Demo wait failed") { container.demoController.awaitIdle() }
             guarded("Start failed") { monitor.start() }
             started.complete(Unit)
         }
@@ -130,6 +136,7 @@ class UsageMonitorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        watchGate()
         if (screenOn) startPolling()
         return START_STICKY
     }
