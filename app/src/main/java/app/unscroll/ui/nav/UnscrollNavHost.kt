@@ -49,7 +49,8 @@ import app.unscroll.ui.groups.groupDetailViewModelFactory
 import app.unscroll.ui.groups.groupEntryViewModelFactory
 import app.unscroll.ui.groups.groupsViewModelFactory
 import app.unscroll.ui.invite.InviteRoute
-import app.unscroll.ui.plus.PlusScreen
+import app.unscroll.ui.plus.PlusRoute
+import app.unscroll.ui.plus.PlusViewModel
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
 import app.unscroll.ui.quests.questsViewModelFactory
@@ -62,6 +63,8 @@ import app.unscroll.ui.theme.UnscrollColors
 import app.unscroll.ui.today.TodayScreen
 import app.unscroll.ui.today.TodayViewModel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun UnscrollNavHost(
@@ -201,7 +204,11 @@ fun UnscrollNavHost(
                 )
             }
             composable(Routes.PLUS) {
-                PlusScreen(onBack = { navController.popBackStack() })
+                PlusRoute(
+                    container,
+                    onBack = { navController.popBackStack() },
+                    onOpenInvite = { navController.navigate(Routes.INVITE, navOptions { launchSingleTop = true }) }
+                )
             }
             composable(Routes.INVITE) {
                 InviteRoute(container, onBack = { navController.popBackStack() })
@@ -339,6 +346,19 @@ private fun NavHostController.replaceWithGroup(groupId: String) {
     popBackStack()
     // Single top: a link to the group already on screen must not stack it twice.
     navigate(Routes.group(groupId), navOptions { launchSingleTop = true })
+}
+
+// The Plus end date is real time, so it is shown in the wall clock's zone.
+internal fun plusViewModelFactory(container: AppContainer) = viewModelFactory {
+    initializer {
+        PlusViewModel(
+            repository = container.plusRepository,
+            access = container.accessGate.state,
+            plusUntil = container.settingsStore.settings.map { it.plusUntil }.distinctUntilChanged(),
+            config = container.config.plus,
+            zone = container.wallClock.zone
+        )
+    }
 }
 
 // The work runs in the app scope, so leaving the screen doesn't stop a half-written seed.

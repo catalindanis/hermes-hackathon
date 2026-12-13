@@ -48,7 +48,13 @@ fun PaywallRoute(container: AppContainer) {
     Scaffold(containerColor = UnscrollColors.Cream) { padding ->
         val content = Modifier.padding(padding)
         when (page) {
-            PaywallPage.PLUS -> PlusScreen(onBack = home, modifier = content)
+            PaywallPage.PLUS -> PlusRoute(
+                container,
+                onBack = home,
+                onOpenInvite = { page = PaywallPage.INVITE },
+                modifier = content,
+                key = "paywall"
+            )
             PaywallPage.INVITE -> InviteRoute(container, onBack = home, modifier = content)
             PaywallPage.HOME -> PaywallHome(
                 container,
