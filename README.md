@@ -16,7 +16,7 @@ node .claude/scripts/check.mjs           # all pre-PR checks
 
 ## Demo
 Two devices on the internet: the presenter's phone and a friend (a second phone or an emulator). The grow and
-invite steps (10 to 17) need a third install, **New friend** (another emulator): it must not be in Night Owls.
+invite steps (10 to 18) need a third install, **New friend** (another emulator): it must not be in Night Owls.
 
 ### Before you go on stage
 1. Build both installs from **one computer** with `SUPABASE_URL` and `SUPABASE_ANON_KEY` set:
@@ -58,9 +58,9 @@ the old one stays behind, so wipe both and start a new group instead.
 | 15 | Phone | Back to **Today**, **Invite a friend** | 1 friend qualified, +7 days. Never who. |
 | 16 | Phone | **Today → Settings → Week 5**, back to **Today** | Day 29, still open: that is the week earned. |
 | 17 | New friend | **Today → Settings → Week 5** | Without it, the free weeks are over: the paywall. |
+| 18 | New friend | **See Clemio Plus**, **Start Plus (demo, no payment)** under **Plus yearly** | €3.99 a month, €29.99 a year, €2 per user for organisations. No payment in the demo, and the app opens again. |
 
-Step 16 works only after step 15, which saves the earned week on the phone. The **Start Plus (demo, no payment)**
-tap after step 17 is added with the Plus screen (#79).
+Step 16 works only after step 15, which saves the earned week on the phone.
 
 In steps 7 and 8, tap **Load sample data again** right before **Evaluate today now**: the demo clock runs 60 times
 faster, so a few minutes later it is already another day and the server refuses the result.
@@ -71,8 +71,9 @@ To show one cue on its own, open **Clemio Debug** (the second launcher icon) and
 ### If Supabase is unreachable
 Say so, and show what runs on the phone alone:
 - Steps 1 to 5 and 10 to 12: the pause, the cues, the insights and Clemi growing need no server.
-- The paywall: **Week 5** on an install that has no earned week and no Plus.
-- Skip the group (6 to 9), the invite code and +7 days (13 to 15) and **Start Plus**. Show the screenshots or the
+- The paywall and the three plans: **Week 5** on an install that has no earned week and no Plus, then
+  **See Clemio Plus**. **Start Plus** only shows that the server can't be reached.
+- Skip the group (6 to 9) and the invite code and +7 days (13 to 15). Show the screenshots or the
   recording taken in the last rehearsal instead, so take them.
 
 ### If the phone fails: emulator only
