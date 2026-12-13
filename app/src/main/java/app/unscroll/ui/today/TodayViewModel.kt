@@ -12,7 +12,6 @@ import app.unscroll.data.local.Settings
 import app.unscroll.data.local.UsageHistory
 import app.unscroll.data.local.recordedDays
 import app.unscroll.engine.config.AppConfig
-import app.unscroll.engine.mandarin.MandarinGrowth
 import app.unscroll.engine.mandarin.MandarinState
 import app.unscroll.engine.model.DayUsage
 import app.unscroll.engine.model.OpenEvent
@@ -22,6 +21,7 @@ import app.unscroll.engine.plan.PlanSchedule
 import app.unscroll.engine.progress.ForgivingProgress
 import app.unscroll.engine.progress.TrendDirection
 import app.unscroll.engine.time.Clock
+import app.unscroll.mandarin.currentMandarin
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -100,7 +101,9 @@ class TodayViewModel(
     private val config: AppConfig,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val saveMandarinStage: suspend (stage: Int, demoMode: Boolean) -> Unit = { _, _ -> },
-    private val onReadError: (Throwable) -> Unit = {}
+    private val onReadError: (Throwable) -> Unit = {},
+    /** Called whenever a ripe mandarin is shown. It decides itself whether there is anything to send. */
+    private val onRipe: () -> Unit = {}
 ) : ViewModel() {
     private val refreshes = MutableStateFlow(0)
     private val progress = ForgivingProgress(config.progress, clock)
@@ -139,7 +142,7 @@ class TodayViewModel(
                 history.dailySummaries(from, today)
             ) { sessions, opens, summaries ->
                 stateOf(settings, today, recordedDays(from, today, sessions, summaries, clock), opens)
-            }
+            }.onEach { if (it.mandarin?.ripe == true) onRipe() }
         )
     }
         // Caught here, so that the next refresh reads again.
@@ -174,12 +177,7 @@ class TodayViewModel(
             isLearning = observing || (days.isEmpty() && targetOpens.isEmpty()),
             goodDays = progress.goodDaysThisMonth(days, targets),
             trend = progress.weeklyTrend(days, targets)?.direction,
-            mandarin = MandarinGrowth.state(
-                goodDays = progress.goodDays(days, targets, installDate, today).count { it.value },
-                planWeek = week,
-                storedMaxStage = settings.mandarinMaxStage,
-                c = config.mandarin
-            ),
+            mandarin = currentMandarin(settings, today, days, config, progress),
             mandarinStages = config.mandarin.stageGoodDays.size,
             demoMode = settings.demoMode
         )
@@ -215,6 +213,7 @@ class TodayViewModel(
                     clock = container.clock,
                     config = container.config,
                     saveMandarinStage = container.settingsStore::raiseMandarinMaxStage,
+                    onRipe = container::reportReferral,
                     // The type only: a message could name apps.
                     onReadError = { Log.w("TodayViewModel", "Could not read: ${it.javaClass.simpleName}") }
                 )

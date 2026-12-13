@@ -53,6 +53,8 @@ class TodayViewModelTest {
 
     private val readErrors = mutableListOf<Throwable>()
 
+    private var ripeCalls = 0
+
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -86,10 +88,21 @@ class TodayViewModelTest {
                     settings.value = settings.value.copy(mandarinMaxStage = stage)
                 }
             },
-            onReadError = { readErrors += it }
+            onReadError = { readErrors += it },
+            onRipe = { ripeCalls++ }
         )
         backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.uiState.collect {} }
         return viewModel
+    }
+
+    @Test
+    fun tellsAboutARipeMandarinOnly() = runTest {
+        viewModel()
+        assertEquals(0, ripeCalls)
+
+        settings.value = settings.value.copy(mandarinMaxStage = AppConfig().mandarin.stageGoodDays.lastIndex)
+
+        assertEquals(1, ripeCalls)
     }
 
     @Test

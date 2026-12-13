@@ -10,6 +10,7 @@ import app.unscroll.access.AccessGate
 import app.unscroll.config.ConfigLoader
 import app.unscroll.config.RemoteConfigCache
 import app.unscroll.data.local.LocalRepository
+import app.unscroll.data.local.LocalUsageHistory
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.data.remote.AppConfigRepository
@@ -58,6 +59,7 @@ import app.unscroll.sensing.UsageMonitor
 import app.unscroll.sync.GoalEvaluator
 import app.unscroll.sync.GoalSyncScheduler
 import app.unscroll.sync.LocalGoalUsageSource
+import app.unscroll.sync.ReferralReporter
 import app.unscroll.sync.RepositoryGoalSyncRemote
 import app.unscroll.ui.groups.RemoteGroupsData
 import java.io.File
@@ -218,6 +220,24 @@ class AppContainer(val context: Context) {
     /** "Has Plus" (ADR 0006). Real time, not the demo clock: the server's end date is real time. */
     val plusRepository: PlusRepository = SupabasePlusRepository(supabase, authRepository, wallClock, settingsStore)
 
+    /** Reports an invited person's ripe mandarin, also while the gate is locked (ADR 0007). */
+    val referralReporter: ReferralReporter by lazy {
+        ReferralReporter(
+            plus = plusRepository,
+            history = LocalUsageHistory(localRepository),
+            settings = settingsStore.settings,
+            clock = clock,
+            config = config,
+            awaitDemo = { demoController.restore() },
+            log = { Log.w("Referral", it) }
+        )
+    }
+
+    /** Sends the referral report in the app's scope, so leaving a screen doesn't cancel it. */
+    fun reportReferral() {
+        appScope.launch { referralReporter.report() }
+    }
+
     /** The demo's server side: the "Night Owls" group and its goal. */
     val demoGroupSeeder: DemoGroupSeeder by lazy {
         DemoGroupSeeder(RemoteGroupsData(groupRepository, goalRepository, profileRepository), wallClock)
@@ -281,6 +301,7 @@ class AppContainer(val context: Context) {
             return
         }
         appScope.launch { configLoader.refresh(appConfigRepository::fetch) }
+        reportReferral()
         appScope.launch {
             profileRepository.ensureProfile().onFailure { error ->
                 // Only the error kind, never the throwable: its cause can hold URLs with the user id.
