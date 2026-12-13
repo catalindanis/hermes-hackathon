@@ -38,10 +38,11 @@ seeds 7 days of history, so every step shows within seconds.
    tap **Encourage**, and the notification arrives live on the second device.
 6. **Grow, invite, pay:** on Today, Clemi the mandarin is small, green and a bit sad at week 1. In the demo
    controls, jump to week 3: it has grown. Jump to week 4: it's big, orange and happy (ripe). Open **Invite a friend**
-   and share your code. On the second device, a new install enters that code in onboarding; jump it to week 4 and its
-   ripe mandarin earns the first device a free week ("1 friend qualified, +1 week"). Jump the first device to week 5:
-   without that week it would show the paywall, with Plus at €3.99 a month or €29.99 a year, Organisation at €2 per user
-   a year and a **"Start Plus (demo, no payment)"** button. That's the business model.
+   and share your code. A new install (a third one, outside the group) enters that code in onboarding; jump it to
+   week 4 and its ripe mandarin earns the first device a free week ("1 friend qualified, +7 days earned"). Jump the
+   first device to week 5: still open, thanks to that week. Jump the new install to week 5: the paywall, with Plus at
+   €3.99 a month or €29.99 a year, Organisation at €2 per user a year and a **"Start Plus (demo, no payment)"**
+   button. That's the business model. The exact taps are in the [README](../README.md#demo).
 
 ## MVP scope (must-have, milestone M2)
 - Usage sensing with no AccessibilityService: a foreground service and `UsageStatsManager`.

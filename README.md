@@ -15,7 +15,8 @@ node .claude/scripts/check.mjs           # all pre-PR checks
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` are optional at build time: env vars or `local.properties`.
 
 ## Demo
-Two devices on the internet: the presenter's phone and a friend (a second phone or an emulator).
+Two devices on the internet: the presenter's phone and a friend (a second phone or an emulator). The grow and
+invite steps (10 to 17) need a third install, **New friend** (another emulator): it must not be in Night Owls.
 
 ### Before you go on stage
 1. Build both installs from **one computer** with `SUPABASE_URL` and `SUPABASE_ANON_KEY` set:
@@ -28,7 +29,10 @@ Two devices on the internet: the presenter's phone and a friend (a second phone 
 3. **Friend:** go through onboarding, then **Group**, type a name, enter the code, **Join**. Turn on demo mode
    the same way.
 4. In the Supabase SQL editor, put the invite code into [supabase/demo_reset.sql](supabase/demo_reset.sql) and
-   run it. The curfew goal is now on day 5 of 7 with 4 of 5 good days. Run it again before every rehearsal.
+   run it. The curfew goal is now on day 5 of 7 with 4 of 5 good days, and the demo users have no invites or
+   Plus. Run it again before every rehearsal, then close and open the app on the phone so it drops its old copy.
+5. **New friend:** wipe the app (`adb -s <serial> shell pm clear app.unscroll`), then go through onboarding up to
+   the last step, the one with **Have an invite code?**, and stop there.
 
 The goal needs **every** member on the same day. A device that was wiped or reinstalled joins as a new person and
 the old one stays behind, so wipe both and start a new group instead.
@@ -46,11 +50,30 @@ the old one stays behind, so wipe both and start a new group instead.
 | 8 | Phone | **Today → Settings → Load sample data again → Evaluate today now**, then **Group** | The whole group made it. |
 | 9 | Friend | **Group**, tap 👏 or **Encourage** on one of your lines | No chat, only a cheer. The phone gets a notification. |
 
+| 10 | Phone | **Today → Settings → Week 1**, back to **Today** | Clemi is small, green and a bit sad. |
+| 11 | Phone | **Today → Settings → Week 3**, back to **Today** | Good days make it grow. |
+| 12 | Phone | **Today → Settings → Week 4**, back to **Today**, **Invite a friend** | It's ripe. Anyone can share a code, from day 1. |
+| 13 | New friend | Type the phone's code, **Apply**, **Go to Today** | A friend starts with that code. |
+| 14 | New friend | **Today → Settings**, tap **Version** 5 times, **Turn on demo mode**, **Week 4**, back to **Today** | Four weeks later their mandarin is ripe. |
+| 15 | Phone | Back to **Today**, **Invite a friend** | 1 friend qualified, +7 days. Never who. |
+| 16 | Phone | **Today → Settings → Week 5**, back to **Today** | Day 29, still open: that is the week earned. |
+| 17 | New friend | **Today → Settings → Week 5** | Without it, the free weeks are over: the paywall. |
+
+Step 16 works only after step 15, which saves the earned week on the phone. The **Start Plus (demo, no payment)**
+tap after step 17 is added with the Plus screen (#79).
+
 In steps 7 and 8, tap **Load sample data again** right before **Evaluate today now**: the demo clock runs 60 times
 faster, so a few minutes later it is already another day and the server refuses the result.
 
 To show one cue on its own, open **Clemio Debug** (the second launcher icon) and tap **Show breath pause**,
 **Show wind-down chip**, **Show stopping point** or **Show soft landing**.
+
+### If Supabase is unreachable
+Say so, and show what runs on the phone alone:
+- Steps 1 to 5 and 10 to 12: the pause, the cues, the insights and Clemi growing need no server.
+- The paywall: **Week 5** on an install that has no earned week and no Plus.
+- Skip the group (6 to 9), the invite code and +7 days (13 to 15) and **Start Plus**. Show the screenshots or the
+  recording taken in the last rehearsal instead, so take them.
 
 ### If the phone fails: emulator only
 Use an Android 14 (API 34) emulator and the same steps as for the phone above.
