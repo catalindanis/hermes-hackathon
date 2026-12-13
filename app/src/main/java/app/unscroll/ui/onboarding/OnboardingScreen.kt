@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -59,7 +61,9 @@ import app.unscroll.ui.components.StatusText
 import app.unscroll.ui.components.SwitchRow
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.UnscrollIcons
+import app.unscroll.ui.components.UnscrollTextField
 import app.unscroll.ui.components.dotTexture
+import app.unscroll.ui.invite.inviteMessageRes
 import app.unscroll.ui.theme.UnscrollColors
 
 @Composable
@@ -73,6 +77,8 @@ fun OnboardingScreen(
     onAllowNotifications: () -> Unit,
     onTargetChange: (String, Boolean) -> Unit,
     onHobbyClick: (Hobby) -> Unit,
+    onInviteCodeChange: (String) -> Unit,
+    onApplyInvite: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -100,7 +106,7 @@ fun OnboardingScreen(
                     )
                     OnboardingStep.APPS -> AppsStep(uiState, onTargetChange, onNext)
                     OnboardingStep.HOBBY -> HobbyStep(uiState.hobby, onHobbyClick, onNext)
-                    OnboardingStep.DONE -> DoneStep(uiState, planWeeks, onDone)
+                    OnboardingStep.DONE -> DoneStep(uiState, planWeeks, onInviteCodeChange, onApplyInvite, onDone)
                 }
             }
         }
@@ -349,7 +355,13 @@ private fun ColumnScope.HobbyStep(hobby: Hobby?, onHobbyClick: (Hobby) -> Unit, 
 }
 
 @Composable
-private fun ColumnScope.DoneStep(uiState: OnboardingUiState, planWeeks: Int, onDone: () -> Unit) {
+private fun ColumnScope.DoneStep(
+    uiState: OnboardingUiState,
+    planWeeks: Int,
+    onInviteCodeChange: (String) -> Unit,
+    onApplyInvite: () -> Unit,
+    onDone: () -> Unit
+) {
     Clemi(ClemiMood.CALM, size = 112.dp)
     StepTitle(stringResource(R.string.onboarding_done_title, planWeeks), stringResource(R.string.onboarding_done_body))
     UnscrollCard(spacing = 14.dp) {
@@ -369,9 +381,54 @@ private fun ColumnScope.DoneStep(uiState: OnboardingUiState, planWeeks: Int, onD
             R.string.onboarding_done_any_time_body
         )
     }
+    InviteCodeCard(uiState.invite, onInviteCodeChange, onApplyInvite)
     if (uiState.saveFailed) StatusText(stringResource(R.string.onboarding_save_failed))
     Spacer(Modifier.weight(1f))
     PrimaryButton(stringResource(R.string.onboarding_done_go), onDone, busy = uiState.isSaving)
+}
+
+/** The optional invite code. A refusal is only a message here: the person can always go on. */
+@Composable
+private fun InviteCodeCard(invite: InviteCodeState, onCodeChange: (String) -> Unit, onApply: () -> Unit) {
+    UnscrollCard(outlined = true, spacing = 12.dp) {
+        Text(stringResource(R.string.onboarding_invite_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.onboarding_invite_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = UnscrollColors.Body
+        )
+        // Once the server has an inviter there is nothing left to type.
+        if (!invite.applied) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                UnscrollTextField(
+                    value = invite.code,
+                    onValueChange = onCodeChange,
+                    label = stringResource(R.string.onboarding_invite_label),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                PrimaryButton(
+                    stringResource(R.string.onboarding_invite_apply),
+                    onApply,
+                    enabled = invite.canApply,
+                    busy = invite.applying,
+                    height = 52.dp,
+                    modifier = Modifier.width(96.dp).padding(top = 6.dp)
+                )
+            }
+        }
+        val error = invite.error
+        when {
+            error != null -> StatusText(stringResource(error.inviteMessageRes))
+            invite.applied -> StatusText(
+                stringResource(R.string.onboarding_invite_done),
+                color = UnscrollColors.TealText
+            )
+        }
+    }
 }
 
 @Composable

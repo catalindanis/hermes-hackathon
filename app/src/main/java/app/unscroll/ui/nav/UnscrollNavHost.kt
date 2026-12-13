@@ -48,7 +48,7 @@ import app.unscroll.ui.groups.GroupsViewModel
 import app.unscroll.ui.groups.groupDetailViewModelFactory
 import app.unscroll.ui.groups.groupEntryViewModelFactory
 import app.unscroll.ui.groups.groupsViewModelFactory
-import app.unscroll.ui.invite.InviteScreen
+import app.unscroll.ui.invite.InviteRoute
 import app.unscroll.ui.plus.PlusScreen
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
@@ -204,14 +204,14 @@ fun UnscrollNavHost(
                 PlusScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.INVITE) {
-                InviteScreen(onBack = { navController.popBackStack() })
+                InviteRoute(container, onBack = { navController.popBackStack() })
             }
             composable(
                 route = Routes.INVITE_CODE,
                 deepLinks = listOf(navDeepLink { uriPattern = Routes.INVITE_DEEP_LINK })
             ) {
                 // The app is past onboarding here, the only place a code can be used (ADR 0007).
-                InviteScreen(onBack = { navController.popBackStack() }, openedFromLink = true)
+                InviteRoute(container, onBack = { navController.popBackStack() }, openedFromLink = true)
             }
         }
 

@@ -55,4 +55,11 @@ object Routes {
 
     /** The referral link people share from the invite screen. */
     fun inviteLink(code: String) = "$SCHEME://${invite(code)}"
+
+    /** The code in a referral link (`clemio://invite/<code>`), or null for any other link or an empty code. */
+    fun inviteCodeOf(link: String): String? {
+        val prefix = "$SCHEME://$INVITE/"
+        if (!link.startsWith(prefix, ignoreCase = true)) return null
+        return link.substring(prefix.length).substringBefore('?').substringBefore('#').trim('/').ifBlank { null }
+    }
 }

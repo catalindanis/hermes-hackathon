@@ -1,6 +1,7 @@
 package app.unscroll.ui.nav
 
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.Test
 
 class RoutesTest {
@@ -32,6 +33,21 @@ class RoutesTest {
     fun referralLinksUseTheClemioScheme() {
         assertEquals("clemio://invite/{code}", Routes.INVITE_DEEP_LINK)
         assertEquals("clemio://invite/ABC234", Routes.inviteLink("ABC234"))
+    }
+
+    @Test
+    fun theCodeOfAReferralLinkIsReadBack() {
+        assertEquals("ABC234", Routes.inviteCodeOf(Routes.inviteLink("ABC234")))
+        assertEquals("abc234", Routes.inviteCodeOf("CLEMIO://invite/abc234/?utm=x#top"))
+    }
+
+    @Test
+    fun otherLinksAndEmptyCodesAreNotReferralCodes() {
+        assertNull(Routes.inviteCodeOf(Routes.joinLink("ABC234")))
+        assertNull(Routes.inviteCodeOf("clemio://invite/"))
+        assertNull(Routes.inviteCodeOf("clemio://invite"))
+        assertNull(Routes.inviteCodeOf("https://example.com/invite/ABC234"))
+        assertNull(Routes.inviteCodeOf("unscroll://invite/ABC234"))
     }
 
     @Test
