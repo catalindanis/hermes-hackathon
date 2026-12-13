@@ -88,19 +88,25 @@ fun SettingsScreen(
             if (uiState.showDemo) {
                 DemoCard(uiState, onEnableDemo, onDisableDemo, onJumpToWeek, onEvaluateToday, onSetUpDemoGroup)
             }
-            Text(
-                stringResource(R.string.settings_version, versionName),
-                style = MaterialTheme.typography.bodySmall,
-                color = UnscrollColors.Label,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onVersionTap)
-                    .heightIn(min = 48.dp)
-                    .wrapContentHeight()
-            )
+            VersionLabel(versionName, onVersionTap)
         }
     }
+}
+
+/** The version line. Tapping it five times shows the demo controls. */
+@Composable
+internal fun VersionLabel(versionName: String, onTap: () -> Unit) {
+    Text(
+        stringResource(R.string.settings_version, versionName),
+        style = MaterialTheme.typography.bodySmall,
+        color = UnscrollColors.Label,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onTap)
+            .heightIn(min = 48.dp)
+            .wrapContentHeight()
+    )
 }
 
 @Composable
@@ -138,7 +144,7 @@ private fun PrivacyCard() {
 }
 
 @Composable
-private fun DemoCard(
+internal fun DemoCard(
     uiState: SettingsUiState,
     onEnable: () -> Unit,
     onDisable: () -> Unit,

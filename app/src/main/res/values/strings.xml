@@ -395,4 +395,10 @@
     <string name="invite_title">Invite a friend</string>
     <string name="placeholder_coming_soon">Coming soon.</string>
     <string name="invite_link_after_onboarding">Invite codes are entered when you start. This one can\'t be used on this phone now, but you can still invite your own friends.</string>
+
+    <!-- The paywall (ADR 0007). Warm: what Plus keeps going, never what was lost. -->
+    <string name="paywall_title">Keep Clemio going</string>
+    <string name="paywall_body">Your free weeks are complete. With Clemio Plus the pauses, your quests, your groups and Clemi carry on with you. Inviting a friend can also earn you free time.</string>
+    <string name="paywall_plus">See Clemio Plus</string>
+    <string name="paywall_invite">Invite a friend</string>
 </resources>
