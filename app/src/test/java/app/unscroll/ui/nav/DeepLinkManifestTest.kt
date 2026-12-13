@@ -16,13 +16,18 @@ class DeepLinkManifestTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun inviteLinksOpenTheApp() {
+    fun groupJoinLinksOpenTheApp() {
         assertEquals(MainActivity::class.java.name, activityFor(Routes.joinLink("ABC234")))
     }
 
     @Test
-    fun giftLinksOpenTheApp() {
-        assertEquals(MainActivity::class.java.name, activityFor(Routes.giftLink("ABC234")))
+    fun referralLinksOpenTheApp() {
+        assertEquals(MainActivity::class.java.name, activityFor(Routes.inviteLink("ABC234")))
+    }
+
+    @Test
+    fun giftLinksNoLongerOpenTheApp() {
+        assertEquals(null, activityFor("clemio://gift/ABC234"))
     }
 
     private fun activityFor(link: String): String? {

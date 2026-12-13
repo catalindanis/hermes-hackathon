@@ -58,7 +58,7 @@ fun TodayScreen(
     uiState: TodayUiState,
     onOpenReflection: () -> Unit,
     onOpenSettings: () -> Unit,
-    onHarvest: () -> Unit,
+    onOpenInvite: () -> Unit,
     onOpenPlus: () -> Unit,
     onMandarinShown: () -> Unit,
     modifier: Modifier = Modifier
@@ -79,7 +79,9 @@ fun TodayScreen(
             StatusText(stringResource(R.string.today_load_failed))
         } else {
             WeekStrip(uiState.week)
-            uiState.mandarin?.let { MandarinCard(it, uiState.mandarinStages, onHarvest, onOpenPlus, onMandarinShown) }
+            uiState.mandarin?.let {
+                MandarinCard(it, uiState.mandarinStages, onOpenInvite, onOpenPlus, onMandarinShown)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PlanCard(uiState, Modifier.weight(1f))
                 TrendCard(uiState, Modifier.weight(1f))

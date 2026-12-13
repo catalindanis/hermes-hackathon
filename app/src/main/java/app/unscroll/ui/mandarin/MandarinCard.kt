@@ -28,7 +28,6 @@ import app.unscroll.R
 import app.unscroll.engine.mandarin.MandarinState
 import app.unscroll.ui.components.Clemi
 import app.unscroll.ui.components.ClemiMood
-import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.clemiArtStage
@@ -45,7 +44,7 @@ private const val START_SCALE = 0.75f
 fun MandarinCard(
     mandarin: MandarinState,
     stages: Int,
-    onHarvest: () -> Unit,
+    onOpenInvite: () -> Unit,
     onOpenPlus: () -> Unit,
     onShown: () -> Unit,
     modifier: Modifier = Modifier
@@ -89,8 +88,11 @@ fun MandarinCard(
                 Text(next, style = MaterialTheme.typography.bodyMedium, color = UnscrollColors.Body)
             }
         }
+        // Inviting is open at every stage, from day 1 (ADR 0007). There is no harvest.
+        TextButton(onOpenInvite, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.mandarin_invite), color = UnscrollColors.Ink)
+        }
         if (mandarin.ripe) {
-            PrimaryButton(stringResource(R.string.mandarin_harvest), onHarvest)
             TextButton(onOpenPlus, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.mandarin_plus), color = UnscrollColors.Ink)
             }
