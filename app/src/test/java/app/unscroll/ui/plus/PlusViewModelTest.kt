@@ -39,7 +39,7 @@ class PlusViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(config: PlusConfig = PlusConfig()) =
+    private fun viewModel(config: PlusConfig = PlusConfig(), repository: FakePlusRepository = this.repository) =
         PlusViewModel(repository, access, repository.status.map { it.until }, config, zone)
 
     @Test
@@ -70,18 +70,22 @@ class PlusViewModelTest {
         viewModel.onSubscribe(PlusPlan.ORGANISATION)
         assertEquals(Instant.parse("2029-01-11T10:00:00Z"), repository.status.value.until)
 
+        assertEquals(listOf(PlusPlan.MONTHLY, PlusPlan.YEARLY, PlusPlan.ORGANISATION), repository.subscribedPlans)
         assertNull(viewModel.uiState.value.subscribing)
         assertNull(viewModel.uiState.value.error)
     }
 
     @Test
     fun withPlusItShowsTheEndDateInTheLocalZone() = runTest {
-        val viewModel = viewModel()
+        // 23:30 UTC is already the next day in Bucharest.
+        val lateRepository = FakePlusRepository(FakeClock(Instant.parse("2026-12-13T23:30:00Z"), zone))
+        val viewModel = viewModel(repository = lateRepository)
 
         viewModel.onSubscribe(PlusPlan.MONTHLY)
         access.value = AccessState(allowed = true, reason = AccessReason.PLUS, freeDaysLeft = 12)
 
-        assertEquals(AccessLine.PlusUntil(LocalDate.of(2027, 1, 12)), viewModel.uiState.value.access)
+        assertEquals(Instant.parse("2027-01-12T23:30:00Z"), lateRepository.status.value.until)
+        assertEquals(AccessLine.PlusUntil(LocalDate.of(2027, 1, 13)), viewModel.uiState.value.access)
     }
 
     @Test
@@ -101,6 +105,7 @@ class PlusViewModelTest {
         repository.offline = true
 
         val viewModel = viewModel()
+        viewModel.refresh()
         assertTrue(viewModel.uiState.value.offline, "the refresh on open failed")
 
         viewModel.onSubscribe(PlusPlan.YEARLY)
@@ -117,11 +122,24 @@ class PlusViewModelTest {
     fun aSubscriptionThatWorksClearsTheOfflineMessage() = runTest {
         repository.offline = true
         val viewModel = viewModel()
+        viewModel.refresh()
         repository.offline = false
 
         viewModel.onSubscribe(PlusPlan.MONTHLY)
 
         assertFalse(viewModel.uiState.value.offline)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun aRefreshThatWorksAgainClearsTheOfflineMessage() = runTest {
+        repository.offline = true
+        val viewModel = viewModel()
+        viewModel.refresh()
+        repository.offline = false
+
+        viewModel.refresh()
+
         assertNull(viewModel.uiState.value.error)
     }
 

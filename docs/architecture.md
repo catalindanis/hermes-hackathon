@@ -452,7 +452,7 @@ counted. A failure retries on the next run.
   **"Start Plus (demo, no payment)"** button per plan (`demoSubscribe(plan)`, one at a time), a line that no payment is
   taken, "You have Plus until <date>" (cached `plusUntil`, wall-clock zone) or "N free days left" (`AccessGate`, bonus
   included), and an **Invite a friend** link. No card, billing or payment fields. "Save N%" is worked out from the two
-  prices (`savePercent`: first number in each string, rounded down, hidden when there is none or no saving). The screen
+  prices (engine `plus/savePercent`: first number in each string, rounded down, hidden when there is none or no saving). The screen
   refreshes on open; offline or on a network error it shows a Plus-specific line and the buttons stay usable. The
   paywall shows the same screen (`PlusRoute(key = "paywall")`), with its invite link going to the paywall's invite page.
 - `invite` (replaces `gifts`, built in #80), open from day 1 and reachable from the mandarin card, the Plus screen and the

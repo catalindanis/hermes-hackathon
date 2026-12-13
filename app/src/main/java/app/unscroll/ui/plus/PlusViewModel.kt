@@ -9,9 +9,11 @@ import app.unscroll.data.remote.toRemoteError
 import app.unscroll.engine.access.AccessReason
 import app.unscroll.engine.access.AccessState
 import app.unscroll.engine.config.PlusConfig
+import app.unscroll.engine.plus.savePercent
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,23 +62,32 @@ class PlusViewModel(
     private val state = MutableStateFlow(PlusUiState(offers = offersOf(config)))
     val uiState: StateFlow<PlusUiState> = state.asStateFlow()
 
+    private var refreshing: Job? = null
+
     init {
         viewModelScope.launch {
             combine(access, plusUntil, ::lineOf).collect { line -> state.update { it.copy(access = line) } }
         }
-        refresh()
     }
 
-    /** Reads the server's Plus and bonus days into the cache; the gate and so the access line follow. */
+    /**
+     * Reads the server's Plus and bonus days into the cache; the gate and so the access line follow. The screen calls it
+     * each time it is shown. Skipped while a subscription runs, which writes a newer end date itself.
+     */
     fun refresh() {
-        viewModelScope.launch {
-            repository.refresh().onFailure { error -> state.update { it.copy(error = error.toRemoteError()) } }
+        if (state.value.subscribing != null) return
+        refreshing?.cancel()
+        refreshing = viewModelScope.launch {
+            val error = repository.refresh().exceptionOrNull()?.toRemoteError()
+            state.update { it.copy(error = error) }
         }
     }
 
     /** Demo only: starts [plan] without any payment. One at a time. */
     fun onSubscribe(plan: PlusPlan) {
         if (state.value.subscribing != null) return
+        // A refresh still in flight read the end date from before this subscription: it must not land after it.
+        refreshing?.cancel()
         state.update { it.copy(subscribing = plan, error = null) }
         viewModelScope.launch {
             val result = repository.demoSubscribe(plan)

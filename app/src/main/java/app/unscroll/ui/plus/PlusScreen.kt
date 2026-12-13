@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.unscroll.AppContainer
 import app.unscroll.R
@@ -45,6 +46,11 @@ fun PlusRoute(
 ) {
     val viewModel: PlusViewModel = viewModel(key = key, factory = plusViewModelFactory(container))
     val uiState by viewModel.uiState.collectAsState()
+    // Each time it is shown: on the paywall the view model outlives the page.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
     PlusScreen(uiState, viewModel::onSubscribe, onBack, onOpenInvite, modifier)
 }
 

@@ -50,6 +50,9 @@ class FakePlusRepository(
 ) : PlusRepository {
     var offline = false
 
+    /** Every plan [demoSubscribe] was called with, in order, also the calls that failed. */
+    val subscribedPlans = mutableListOf<PlusPlan>()
+
     private val cache = settings?.let(::PlusCache)
     private val current = MutableStateFlow(PlusStatus.FREE)
 
@@ -62,7 +65,7 @@ class FakePlusRepository(
 
     override suspend fun demoSubscribe(plan: PlusPlan): Result<PlusStatus> = call {
         extend(if (plan == PlusPlan.MONTHLY) server.planDays else server.yearlyDays)
-    }.onSuccess {
+    }.also { subscribedPlans += plan }.onSuccess {
         current.value = it
         cache?.save(it)
     }
