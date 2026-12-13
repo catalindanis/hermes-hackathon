@@ -59,7 +59,7 @@ internal fun ripeCardText(context: Context): RipeCardText =
 internal fun ripeCardAuthority(context: Context): String = "${context.packageName}.fileprovider"
 
 /**
- * Draws the card without a screen: Clemi ripe and smiling, "My mandarin is ripe" and the app's name. The density is
+ * Draws the card without a screen: Clemi ripe and smiling, "My clementine is ripe" and the app's name. The density is
  * fixed, so the picture looks the same whatever the phone's font size is.
  */
 internal fun renderRipeCard(text: RipeCardText, measurer: TextMeasurer, density: Density): ImageBitmap {

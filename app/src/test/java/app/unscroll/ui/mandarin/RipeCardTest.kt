@@ -22,7 +22,7 @@ class RipeCardTest {
 
     @Test
     fun theCardSaysTheMandarinIsRipe() {
-        assertEquals(RipeCardText(title = "My mandarin is ripe", brand = "Clemio"), ripeCardText(app))
+        assertEquals(RipeCardText(title = "My clementine is ripe", brand = "Clemio"), ripeCardText(app))
     }
 
     @Test

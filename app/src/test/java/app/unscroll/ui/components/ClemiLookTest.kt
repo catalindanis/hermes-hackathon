@@ -35,4 +35,12 @@ class ClemiLookTest {
         assertTrue(looks.zipWithNext().all { (a, b) -> a.scale < b.scale && a.body != b.body })
         assertEquals(ClemiMouth.SAD, looks.first().mouth)
     }
+
+    @Test
+    fun itIsSadForTheFirstTwoStages() {
+        assertEquals(
+            listOf(ClemiMouth.SAD, ClemiMouth.SAD, ClemiMouth.FLAT, ClemiMouth.SOFT_SMILE, ClemiMouth.MOOD),
+            (0..CLEMI_RIPE_STAGE).map { clemiLook(it).mouth }
+        )
+    }
 }
