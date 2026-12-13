@@ -20,8 +20,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card), the Plus and referral contract
 > (#77, #100: `0005_plus_gifts.sql`, `0006_referrals.sql`, `PlusRepository` and its fake) and the access rule with
 > `AccessGate` and the phone's Plus and referral cache (#98), applied at every entry point with a first paywall (#83),
-> and the invite screen with the onboarding invite-code field (#80) exist. Everything else here is the planned design,
-> including the Plus screen and referrals
+> the invite screen with the onboarding invite-code field (#80) and the qualification report (#102) exist. Everything
+> else here is the planned design, including the Plus screen and referrals
 > (ADR 0007): see "Free period, Plus and referrals (planned)". The gift codes of 0005 are gone (0006).
 
 ## Overview
@@ -440,10 +440,10 @@ interface PlusRepository {
   on `already_invited`, the server already has an inviter), `reportQualified` `qualificationReported`. A failed call
   writes nothing. `FakePlusRepository` does the same when given a `SettingsStore`.
 
-**Qualification report** (`sync/`): `ReferralReporter` works out the mandarin like the Today screen (good days since
+**Qualification report** (`sync/`, built in #102): `ReferralReporter` works out the mandarin like the Today screen (good days since
 install, plan week, stored max stage). When it's ripe, an invite code was used and nothing was reported yet, it calls
 `reportQualified()` and saves `qualificationReported`. It runs on app start, from `GoalSyncWorker` and when Today shows
-a ripe mandarin. It runs **even while the gate is locked**, so a friend who becomes ripe on their last free day is still
+a ripe mandarin. It and Today share `mandarin/CurrentMandarin.kt`, and it also reports in demo mode. It runs **even while the gate is locked**, so a friend who becomes ripe on their last free day is still
 counted. A failure retries on the next run.
 
 **Screens and routes:**
