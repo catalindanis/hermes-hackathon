@@ -22,10 +22,11 @@ import app.unscroll.ui.nav.UnscrollNavHost
 import app.unscroll.ui.onboarding.OnboardingRoute
 import app.unscroll.ui.onboarding.OnboardingViewModel
 import app.unscroll.ui.onboarding.PermissionState
+import app.unscroll.ui.plus.PaywallRoute
 import app.unscroll.ui.theme.UnscrollColors
 
 /**
- * Shows onboarding until it is done, then the app. Onboarding sits above the navigation graph, so an invite
+ * Shows onboarding until it is done, then the app, or only the paywall while the access gate is locked. Onboarding sits above the navigation graph, so an invite
  * link that opened the app is handled once the graph exists.
  */
 @Composable
@@ -36,6 +37,8 @@ fun AppRoot(container: AppContainer, newLink: Uri?, onNewLinkHandled: () -> Unit
             initializer {
                 AppViewModel(
                     settings = container.settingsStore.settings,
+                    access = container.accessGate.state,
+                    refreshPlus = { container.plusRepository.refresh() },
                     hasUsageAccess = { Permissions.hasUsageAccess(context) },
                     startMonitor = { startMonitor(context) }
                 )
@@ -75,6 +78,8 @@ fun AppRoot(container: AppContainer, newLink: Uri?, onNewLinkHandled: () -> Unit
             planWeeks = container.config.plan.weeks
         )
         AppState.READY -> UnscrollNavHost(container, newLink = newLink, onNewLinkHandled = onNewLinkHandled)
+        // Links wait here: the app handles them once it is open again.
+        AppState.LOCKED -> PaywallRoute(container)
     }
 }
 

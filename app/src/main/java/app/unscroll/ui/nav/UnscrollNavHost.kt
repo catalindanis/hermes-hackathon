@@ -342,7 +342,7 @@ private fun NavHostController.replaceWithGroup(groupId: String) {
 }
 
 // The work runs in the app scope, so leaving the screen doesn't stop a half-written seed.
-private fun settingsViewModelFactory(container: AppContainer) = viewModelFactory {
+internal fun settingsViewModelFactory(container: AppContainer) = viewModelFactory {
     initializer {
         SettingsViewModel(
             settings = container.settingsStore,

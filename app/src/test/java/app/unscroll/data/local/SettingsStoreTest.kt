@@ -103,6 +103,31 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun aLockedPeriodBecomesUnmonitoredDaysUntilDemoReplacesTheHistory() = runTest {
+        val store = store()
+        val install = LocalDate.of(2026, 11, 1)
+        store.setInstallDate(install)
+
+        store.markLocked(LocalDate.of(2026, 11, 29), LocalDate.of(2026, 10, 1)) // worked out for another install date
+        assertNull(store.settings.first().lockedSince)
+
+        store.markLocked(LocalDate.of(2026, 11, 29), install)
+        store.markLocked(LocalDate.of(2026, 12, 5), install)
+        assertEquals(LocalDate.of(2026, 11, 29), store.settings.first().lockedSince)
+
+        store.endLockedPeriod(LocalDate.of(2026, 12, 6))
+        store.endLockedPeriod(LocalDate.of(2026, 12, 9))
+        assertNull(store.settings.first().lockedSince)
+        assertEquals(
+            listOf(LocalDate.of(2026, 11, 29)..LocalDate.of(2026, 12, 6)),
+            store.settings.first().unmonitored
+        )
+
+        store.startDemo(Instant.ofEpochMilli(1_000), LocalDate.of(2026, 10, 1))
+        assertEquals(emptyList(), store.settings.first().unmonitored)
+    }
+
+    @Test
     fun theGoalSyncStateStartsEmpty() = runTest {
         val settings = store().settings.first()
 

@@ -61,6 +61,16 @@ class AccessGateTest {
     }
 
     @Test
+    fun remembersTheFirstLockedDayEvenWhenNoticedLater() = runTest {
+        settings.setInstallDate(install)
+        clock.advance(Duration.ofDays(8))
+
+        collect()
+
+        assertEquals(install.plusDays(28), settings.settings.first().lockedSince)
+    }
+
+    @Test
     fun aSettingsChangeIsSeenWithoutWaiting() = runTest {
         settings.setInstallDate(install)
         clock.advance(Duration.ofDays(1))

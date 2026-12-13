@@ -19,8 +19,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
 > `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card), the Plus and referral contract
 > (#77, #100: `0005_plus_gifts.sql`, `0006_referrals.sql`, `PlusRepository` and its fake) and the access rule with
-> `AccessGate` and the phone's Plus and referral cache (#98, not used by anything yet) exist.
-> Everything else here is the planned design, including the paywall, Plus and referrals
+> `AccessGate` and the phone's Plus and referral cache (#98), applied at every entry point with a first paywall (#83),
+> exist. Everything else here is the planned design, including the Plus and invite screens and referrals
 > (ADR 0007): see "Free period, Plus and referrals (planned)". The gift codes of 0005 are gone (0006).
 
 ## Overview
@@ -282,6 +282,8 @@ evening before.
   (the newest resume of the last day). The import waits until onboarding is done (install date set), so it
   uses the chosen targets even when a reboot starts the service mid-onboarding. Monitor calls finish even when the poll is cancelled
   (`NonCancellable`), so Room and the in-memory state agree.
+- **Locked days** (ADR 0007): `AccessGate` saves the first locked day, and the next monitor start turns the locked
+  period into `Settings.unmonitored`. Those days get no `DailySummary`, so they are "no data", never good days.
 - **Day rollover** is checked on every poll. It writes a `DailySummary` (`DailySummaries.build`) for each finished
   day after the newest saved one (or from the install date or oldest session, whichever is first), and reloads danger zones and today's opens.
 - **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is
@@ -404,7 +406,7 @@ data class ReferralConfig(val bonusDays: Int = 7)        // referral.bonusDays (
 **Access gate** (`app/.../access/AccessGate.kt`): `state: Flow<AccessState>` from `SettingsStore` (install date and the
 cached `plusUntil` and `bonusDays`) and the clock, re-checked every minute and whenever settings change. Before
 onboarding stores an install date the app is allowed. Demo mode leaves the Plus and referral cache as it is. The gate
-is in `AppContainer.accessGate`; #83 applies it at:
+is in `AppContainer.accessGate`. It is applied (#83) through the small functions in `access/EntryGates.kt` at:
 - `AppRoot`: `READY` and allowed shows the app; `READY` and locked shows only the **paywall** (`ui/plus/`): the Plus
   screen, the invite screen and, in demo mode or after the 5 version taps, the demo controls.
 - `UsageMonitorService`: when the gate locks it clears the overlay (`OverlayManager.clear()`, also any card) and stops

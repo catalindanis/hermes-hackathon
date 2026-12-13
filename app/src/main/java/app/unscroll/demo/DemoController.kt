@@ -72,6 +72,9 @@ class DemoController(
         if (startedAt == null) clock.stop() else clock.start(startedAt)
     }
 
+    /** Returns once no demo change is running, so the history is whole. */
+    suspend fun awaitIdle() = mutex.withLock {}
+
     /** Continues demo time after the process was restarted. Call once at app start. */
     suspend fun restore() {
         mutex.withLock {

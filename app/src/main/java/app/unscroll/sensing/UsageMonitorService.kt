@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import app.unscroll.BuildConfig
 import app.unscroll.R
 import app.unscroll.UnscrollApp
+import app.unscroll.access.runUntilLocked
 import app.unscroll.overlay.OverlayManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -38,7 +39,9 @@ import kotlinx.coroutines.withContext
  * Foreground service (type `specialUse`) that polls `UsageStatsManager.queryEvents` and feeds [UsageMonitor], which
  * records opens and sessions and publishes `SensingEvent`s, which `InterventionCoordinator` turns into policy
  * decisions on screen. Polling stops while the screen is off and slows down when no target is open. It also runs the
- * `FriendsListener` for friend notifications. Every failure is caught and logged: the service never crashes.
+ * `FriendsListener` for friend notifications. All of it happens only while `AccessGate` allows it: when the gate locks,
+ * the overlay is cleared and the service stops (ADR 0007). Every failure is caught and logged: the service never
+ * crashes.
  */
 class UsageMonitorService : Service() {
     private val container by lazy { (application as UnscrollApp).container }
@@ -50,8 +53,11 @@ class UsageMonitorService : Service() {
     )
 
     private lateinit var overlay: OverlayManager
-    private var startJob: Job? = null
+
+    /** Completes once the monitor has started. A locked gate leaves it open, so nothing is polled. */
+    private val started = CompletableDeferred<Unit>()
     private var pollJob: Job? = null
+    private var gateJob: Job? = null
 
     @Volatile private var screenOn = true
     private val window by lazy { EventWindow(config.poll.queryOverlapMs.toLong()) }
@@ -77,8 +83,23 @@ class UsageMonitorService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
 
-        startJob = scope.launch {
+    private fun watchGate() {
+        if (gateJob != null) return
+        gateJob = scope.launch {
+            guarded("Access gate failed") {
+                runUntilLocked(
+                    container.accessGate.state,
+                    run = ::startMonitoring,
+                    lock = { withContext(Dispatchers.Main) { lockDown() } }
+                )
+            }
+        }
+    }
+
+    private fun startMonitoring() {
+        scope.launch {
             // Before the first pick, so the bandit continues where it was.
             guarded("Bandit restore failed") { container.banditStore.restore() }
             // Subscribed before start, which can already report a target app in front.
@@ -94,10 +115,13 @@ class UsageMonitorService : Service() {
                 }
             }
             subscribed.await()
+            // The paywall's demo controls open the gate before the sample history is written.
+            guarded("Demo wait failed") { container.demoController.awaitIdle() }
             guarded("Start failed") { monitor.start() }
+            started.complete(Unit)
         }
         scope.launch {
-            startJob?.join()
+            started.await()
             container.settingsStore.settings.collect { guarded("Settings update failed") { monitor.onSettings(it) } }
         }
         // Friend notifications (ADR 0003: Realtime in this service, no FCM). It retries by itself and never throws.
@@ -112,6 +136,7 @@ class UsageMonitorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        watchGate()
         if (screenOn) startPolling()
         return START_STICKY
     }
@@ -125,6 +150,14 @@ class UsageMonitorService : Service() {
         runCatching { overlay.clear() }
         runCatching { container.cardController.hideAll() }
         super.onDestroy()
+    }
+
+    /** The free days are used up and there is no Plus: nothing stays on screen. */
+    private fun lockDown() {
+        pollJob?.cancel()
+        runCatching { overlay.clear() }
+        runCatching { container.cardController.hideAll() }
+        stopSelf()
     }
 
     private fun startInForeground() {
@@ -175,7 +208,7 @@ class UsageMonitorService : Service() {
         pollJob =
             scope.launch {
                 previous?.cancelAndJoin()
-                startJob?.join()
+                started.await()
                 while (isActive) {
                     guarded("Poll failed") { pollOnce() }
                     val wait = PollSchedule.nextDelayMs(

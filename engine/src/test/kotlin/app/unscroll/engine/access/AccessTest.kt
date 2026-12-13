@@ -58,6 +58,15 @@ class AccessTest {
     }
 
     @Test
+    fun theLockStartsAfterTheFreeDaysOrWhenPlusEnded() {
+        val config = AccessConfig()
+        assertEquals(install.plusDays(28), Access.firstLockedDay(install, 0, null, config))
+        assertEquals(install.plusDays(35), Access.firstLockedDay(install, 7, null, config))
+        assertEquals(install.plusDays(28), Access.firstLockedDay(install, 0, install.plusDays(3), config))
+        assertEquals(install.plusDays(60), Access.firstLockedDay(install, 0, install.plusDays(60), config))
+    }
+
+    @Test
     fun theFreeDaysComeFromTheConfig() {
         assertEquals(locked, state(day = 7, config = AccessConfig(freeDays = 7)))
     }
