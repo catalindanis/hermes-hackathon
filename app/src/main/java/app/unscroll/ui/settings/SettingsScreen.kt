@@ -38,7 +38,7 @@ import app.unscroll.ui.components.UnscrollIcons
 import app.unscroll.ui.onboarding.appName
 import app.unscroll.ui.theme.UnscrollColors
 
-private val DEMO_WEEKS = listOf(1, 4, 8)
+private val DEMO_WEEKS = listOf(1, 3, 4, 5)
 
 @Composable
 fun SettingsScreen(
@@ -226,6 +226,8 @@ private fun WeekJump(onJumpToWeek: (Int) -> Unit, enabled: Boolean) {
                 enabled = enabled,
                 onDark = true,
                 height = 48.dp,
+                // Four buttons share the row: the default padding would wrap "Week 1" on a phone.
+                contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.weight(1f)
             )
         }

@@ -59,7 +59,7 @@ flowchart LR
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `clemio://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
 | UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Clemi` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in, and `clemio://invite/{code}` opens the invite screen (a placeholder for now, like `plus`, #80); codes are entered only during onboarding, so after it the link only says so (ADR 0007). The mandarin card links to `invite` at every stage. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
-| Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the 7 days of history. `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
+| Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the history (7 days, or the weeks before a week jump). `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
 | Mandarin | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; ripe is also what qualifies an invited friend. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. Only visual: no harvest. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
 | Access, Plus and referrals (partly planned) | `Access` (engine) decides whether the app may work: the 28 free days, bonus days or Plus. `AccessGate` (app) reads it from the cached Plus end date and bonus days. `PlusRepository` (#77, moving to referrals over `0006_referrals.sql`), the paywall, the Plus screen and the invite screen. No real payment. | `engine/.../access/`, `app/.../access/`, `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/invite/` |
@@ -454,11 +454,14 @@ counted. A failure retries on the next run.
   `clemio://invite/{code}` (replaces `gift/{code}`) fills it in during onboarding; opened after onboarding, it shows a
   short "invite codes are entered when you start" message.
 
-**Demo week jump** (#81, changed). The buttons become **Week 1 / 3 / 4 / 5**. `jumpToWeek(n)` sets the demo install
+**Demo week jump** (#81, changed in #101). The buttons are **Week 1 / 3 / 4 / 5**. `jumpToWeek(n)` sets the demo install
 date to `today - 7 × (n - 1)` and seeds the `n - 1` weeks before today **and the week before install**, so the first days
 can be judged. Week 4 shows a ripe mandarin (at least 20 of 21 days good) and week 5 shows the paywall unless Plus or
-bonus weeks are cached. The last 7 days keep the evening danger zone and the 18:00 insight. "Load sample data again"
-still gives week 3.
+bonus weeks are cached. The last 7 days keep the evening danger zone and the 18:00 insight. Each older week is flat:
+every day has the same total, 125 minutes for the week before the last one and 5 more per week further back, so every
+day since install is below the average of the 7 before it. With the default config: week 1 → stage 0, week 3 → stage 3 (14 good
+days), week 4 → ripe (21), week 5 → `LOCKED`. After a jump the reflection's second insight is the drop since last
+week (47 minutes a day) instead of the most opened day. "Load sample data again" still gives week 3 with 7 days.
 
 ## Data model
 
@@ -855,9 +858,11 @@ see ADR 0002).
   `SUPABASE_URL` runs with no notifications and no crash.
 - Demo: grant usage access and overlay permission, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
-  the phone and sets the plan to week 3 (the **Week 1 / 4 / 8** buttons jump to another week; planned: Week 1 / 3 / 4 / 5). One demo day is 24 real minutes, so tap **Load sample data again**
-  right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
-  two demo days.
+  the phone and sets the plan to week 3. The **Week 1 / 3 / 4 / 5** buttons jump to another week, with that many weeks
+  of history: week 1 shows a small mandarin, week 3 a grown one, week 4 a ripe one and week 5 is locked (the paywall,
+  #83), unless Plus or bonus weeks are cached. One demo day is 24 real minutes, so tap **Load sample data again** (or a
+  week button) right before presenting: the plan reaches the next week after about 3 hours (after **Week 4** that is
+  the locked week 5), and the seeded danger zone lasts only two demo days.
 - Goal sync check (#21): with Supabase configured and a group goal running, turn on demo mode, tap **Evaluate today now**
   in the Demo section and read "Goal results sent: N". The `daily_results` row for today (`met`, `show_name`) is in
   Supabase and the feed shows the goal event. After `adb shell am force-stop app.unscroll` and a start, a run for missed

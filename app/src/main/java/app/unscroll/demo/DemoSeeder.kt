@@ -9,14 +9,17 @@ import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.model.Session
 import app.unscroll.engine.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
 /**
  * Writes believable weeks: the full days before today. The data is fixed, so every demo looks the same.
- * The last seven days are always the same. Older weeks repeat them with extra minutes during the day, more the
- * further back, so time goes down and most days are good ones. Evenings are heaviest, with the longest sessions
+ * The last seven days are always the same. Older weeks repeat them with extra minutes during the day, so that every
+ * day of an older week has the same total, [OLDER_WEEK_MINUTES] and [OLDER_WEEK_STEP] more per week further back.
+ * Time goes down, so every day after the oldest seeded week is below the average of the seven before it: a good
+ * day. The oldest week has no older one to be judged against; a week jump puts it before install. Evenings are heaviest, with the longest sessions
  * after 18:00 on today's and tomorrow's weekday, so the evening is a danger zone on the day of seeding and the next
  * one. A demo day is short, so reseed right before
  * presenting.
@@ -41,15 +44,18 @@ class DemoSeeder(
         for (daysAgo in 1..weeks * DAYS.size) {
             // DAYS runs from 7 days ago to yesterday, and an older day copies the one with the same weekday.
             val day = DAYS[DAYS.lastIndex - (daysAgo - 1) % DAYS.size]
-            val olderBy = (daysAgo - DAYS.size).coerceAtLeast(0)
+            val weeksBack = (daysAgo - 1) / DAYS.size
             val date = today.minusDays(daysAgo.toLong())
-            val sessions = sessionsOf(day, date, main, other) + extraSessions(olderBy, date, main)
+            val base = sessionsOf(day, date, main, other)
+            val extra = if (weeksBack == 0) 0 else olderWeekMinutes(weeksBack) - minutesOf(base)
+            check(extra >= 0) { "OLDER_WEEK_MINUTES must be above every day of the last week" }
+            val sessions = base + extraSessions(extra, date, main)
             val opens = sessions.map { (session, outcome) -> OpenEvent(session.pkg, session.start, outcome) } +
                 day.dismissedAt.map { OpenEvent(main, at(date, it), OpenOutcome.DISMISSED) }
 
             sessions.forEach { repository.saveSession(it.first) }
             opens.forEach { repository.recordOpen(it) }
-            if (olderBy == 0) {
+            if (weeksBack == 0) {
                 day.suggestions.forEach { (time, id) ->
                     repository.recordSuggestionDone(SuggestionDone(id, at(date, time)))
                 }
@@ -80,11 +86,10 @@ class DemoSeeder(
     }
 
     /**
-     * The extra use of a day [olderBy] days before the last week, split into short sessions over the morning and
-     * afternoon so that no hour comes close to the evening's.
+     * [minutes] of extra use, split into short sessions over the morning and afternoon so that no hour comes close to
+     * the evening's.
      */
-    private fun extraSessions(olderBy: Int, date: LocalDate, pkg: String): List<Pair<Session, OpenOutcome>> {
-        val minutes = olderBy * EXTRA_MINUTES_PER_DAY
+    private fun extraSessions(minutes: Int, date: LocalDate, pkg: String): List<Pair<Session, OpenOutcome>> {
         return EXTRA_TIMES.mapIndexedNotNull { i, time ->
             val share = minutes / EXTRA_TIMES.size + if (i < minutes % EXTRA_TIMES.size) 1 else 0
             if (share == 0) return@mapIndexedNotNull null
@@ -92,6 +97,10 @@ class DemoSeeder(
             Session(pkg, start, start.plusSeconds(share * 60L)) to OpenOutcome.IGNORED
         }
     }
+
+    private fun minutesOf(sessions: List<Pair<Session, OpenOutcome>>): Int =
+        sessions.sumOf { (session, _) -> Duration.between(session.start, checkNotNull(session.end)).toMinutes() }
+            .toInt()
 
     private fun at(date: LocalDate, time: LocalTime): Instant = date.atTime(time).atZone(clock.zone).toInstant()
 
@@ -107,7 +116,13 @@ class DemoSeeder(
 
     private companion object {
         const val DEMO_PLAN_WEEK = 3
-        const val EXTRA_MINUTES_PER_DAY = 2
+
+        /** The daily minutes of the week before the last one; above the heaviest day of the last week. */
+        const val OLDER_WEEK_MINUTES = 125
+        const val OLDER_WEEK_STEP = 5
+
+        /** The daily minutes of a week [weeksBack] weeks before the last one (1 = the week just before it). */
+        fun olderWeekMinutes(weeksBack: Int): Int = OLDER_WEEK_MINUTES + OLDER_WEEK_STEP * (weeksBack - 1)
 
         fun t(hour: Int, minute: Int = 0): LocalTime = LocalTime.of(hour, minute)
 

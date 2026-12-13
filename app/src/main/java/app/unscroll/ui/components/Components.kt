@@ -125,7 +125,8 @@ fun SecondaryButton(
     enabled: Boolean = true,
     height: Dp = 52.dp,
     onDark: Boolean = false,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp)
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -138,7 +139,7 @@ fun SecondaryButton(
             contentColor = if (onDark) Color.White else UnscrollColors.Ink,
             disabledContentColor = UnscrollColors.Label
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp)
+        contentPadding = contentPadding
     ) {
         ButtonLabel(text, icon, MaterialTheme.typography.titleSmall)
     }

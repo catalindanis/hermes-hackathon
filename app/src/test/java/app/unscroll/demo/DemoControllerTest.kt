@@ -10,8 +10,10 @@ import app.unscroll.data.local.LocalRepository
 import app.unscroll.data.local.SettingsStore
 import app.unscroll.data.local.db.UnscrollDatabase
 import app.unscroll.engine.access.AccessReason
+import app.unscroll.engine.access.AccessState
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.insights.Experiment
+import app.unscroll.engine.insights.ImprovementRule
 import app.unscroll.engine.insights.InsightCatalog
 import app.unscroll.engine.insights.LongestScrollTimeRule
 import app.unscroll.engine.insights.MostOpenedDayRule
@@ -93,8 +95,8 @@ class DemoControllerTest {
     }
 
     @Test
-    fun jumpingSetsTheWeekSeedsTheWeeksBeforeAndGrowsTheMandarin() = runTest {
-        mapOf(1 to 0, 4 to 3, 8 to 4).forEach { (week, expectedStage) ->
+    fun jumpingSetsTheWeekSeedsTheWeeksBeforeAndTheWeekBeforeInstall() = runTest {
+        listOf(1, 3, 4, 5).forEach { week ->
             controller.jumpToWeek(week)
 
             val saved = settings.settings.first()
@@ -102,18 +104,36 @@ class DemoControllerTest {
             assertTrue(saved.demoMode)
             assertEquals(week, PlanSchedule.week(install, today))
             assertEquals(today.minusDays(7L * (week - 1)), install)
-            val expectedDays = (1L..7L * (week - 1)).map { today.minusDays(it) }.toSet()
+            val expectedDays = (1L..7L * week).map { today.minusDays(it) }.toSet()
             assertEquals(expectedDays, sessions().map { it.start.atZone(zone).toLocalDate() }.toSet(), "week $week")
-            assertEquals(expectedStage, mandarin().stage, "week $week")
         }
     }
 
-    /** What the current seed gives. #101 tunes it so that week 4 is ripe. */
+    /** The numbers the demo script reads (vision, step 6): every day since install is a good one. */
     @Test
-    fun weekFourIsSixGoodDaysFromRipe() = runTest {
-        controller.jumpToWeek(4)
+    fun theMandarinGrowsWithTheWeeksAndIsRipeAtWeekFour() = runTest {
+        controller.jumpToWeek(1)
+        assertEquals(MandarinState(0, 0, 3, null, grew = false, ripe = false), mandarin())
 
-        assertEquals(6, mandarin().goodDaysToNext)
+        controller.jumpToWeek(3)
+        assertEquals(MandarinState(3, 14, 6, null, grew = true, ripe = false), mandarin())
+
+        controller.jumpToWeek(4)
+        assertEquals(MandarinState(4, 21, null, null, grew = true, ripe = true), mandarin())
+
+        controller.jumpToWeek(5)
+        assertEquals(MandarinState(4, 28, null, null, grew = true, ripe = true), mandarin())
+    }
+
+    @Test
+    fun weekFourIsTheLastFreeWeekAndWeekFiveIsLockedWithoutPlusOrBonusDays() = runTest {
+        val gate = AccessGate(settings, clock, real, config.access)
+
+        controller.jumpToWeek(4)
+        assertEquals(AccessState(true, AccessReason.FREE, 7), gate.state.first())
+
+        controller.jumpToWeek(5)
+        assertEquals(AccessState(false, AccessReason.LOCKED, 0), gate.state.first())
     }
 
     @Test
@@ -121,7 +141,7 @@ class DemoControllerTest {
         controller.enable()
         val lastWeek = (1L..7L).map { repo.dayUsage(today.minusDays(it)) }
 
-        listOf(4, 8).forEach { week ->
+        listOf(1, 3, 4, 5).forEach { week ->
             controller.jumpToWeek(week)
 
             assertEquals(lastWeek, (1L..7L).map { repo.dayUsage(today.minusDays(it)) }, "week $week")
@@ -132,30 +152,46 @@ class DemoControllerTest {
         }
     }
 
+    private suspend fun reflection() = WeeklyReflection(
+        config,
+        clock,
+        InsightCatalog(listOf(Experiment("water_first", textKey = "experiment_water_first")))
+    )
+        .build(
+            (1L..14L).map {
+                repo.dayUsage(today.minusDays(it))
+            },
+            sessions(),
+            opens(),
+            config.targets.defaultPackages.toSet()
+        )
+        .insights
+
     @Test
-    fun theReflectionStillNamesTheEveningScrollsAfterAJump() = runTest {
-        controller.jumpToWeek(8)
+    fun theSampleDataReflectionNamesTheEveningScrollsAndTheMostOpenedDay() = runTest {
+        controller.enable()
 
-        val days = (1L..14L).map { repo.dayUsage(today.minusDays(it)) }
-        val insights = WeeklyReflection(
-            config,
-            clock,
-            InsightCatalog(listOf(Experiment("water_first", textKey = "experiment_water_first")))
-        )
-            .build(days, sessions(), opens(), config.targets.defaultPackages.toSet())
-            .insights
+        assertEquals(setOf(LongestScrollTimeRule.ID, MostOpenedDayRule.ID), reflection().map { it.ruleId }.toSet())
+    }
 
-        assertEquals(
-            setOf(LongestScrollTimeRule.ID, MostOpenedDayRule.ID),
-            insights.map { it.ruleId }.toSet()
-        )
+    /** After a jump the older weeks are heavier, so the drop since last week is the second insight. */
+    @Test
+    fun theReflectionStillLeadsWithTheEveningScrollsAfterAJump() = runTest {
+        listOf(3, 4, 5).forEach { week ->
+            controller.jumpToWeek(week)
+
+            val insights = reflection()
+            assertEquals(listOf(LongestScrollTimeRule.ID, ImprovementRule.ID), insights.map { it.ruleId }, "week $week")
+            assertEquals(18, insights.first().args[LongestScrollTimeRule.ARG_HOUR], "week $week")
+            assertEquals(47, insights.last().args[ImprovementRule.ARG_MINUTES_PER_DAY], "week $week")
+        }
     }
 
     @Test
     fun disablingAfterAJumpRestoresTheRealInstallDate() = runTest {
         settings.setInstallDate(realInstall)
         controller.enable()
-        controller.jumpToWeek(8)
+        controller.jumpToWeek(5)
 
         controller.disable()
 
@@ -165,7 +201,7 @@ class DemoControllerTest {
 
     @Test
     fun loadingTheSampleDataAfterAJumpGivesWeekThreeAgain() = runTest {
-        controller.jumpToWeek(8)
+        controller.jumpToWeek(5)
 
         controller.enable()
 
