@@ -385,6 +385,12 @@ object MandarinGrowth { fun state(goodDays: Int, planWeek: Int, storedMaxStage: 
 - The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N", and an
   **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
   removed.
+- **Ripe card (#84).** When the mandarin is ripe, the Today card also shows **Share my ripe Clemi**. `RipeCard.kt` draws a
+  1080 × 1080 card (Clemi, "My mandarin is ripe", the app name) into an `ImageBitmap` with `CanvasDrawScope` and the shared
+  `drawClemiMascot`, writes it to the single cache file `cache/share/clemi-ripe.png` and opens an `ACTION_SEND image/png`
+  chooser. The file goes through the `androidx.core` `FileProvider` (`${applicationId}.fileprovider`, not exported,
+  `res/xml/file_paths.xml` with only `share/`), so there is no new permission and nothing is sent to the server. The card
+  text is only words from `strings.xml`: never usage numbers, apps, minutes, the referral code or a link.
 
 **Access rule** (built in #98; `engine/access/`, pure):
 ```kotlin
