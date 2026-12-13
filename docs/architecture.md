@@ -364,7 +364,7 @@ plan PR is `docs/plus-pivot-plan`.
 
 **Clemi the clementine** (built in #75, #76, #78). The mascot is `Clemi` (`ui/components/Clemi.kt`), with growth stages
 0..4 drawn from the same 64 × 64 viewbox. It's only visual: there is no harvest. It ripens at plan week 4 with 20 good
-days, which is also the rule that qualifies an invited friend. The mouth goes from sad (stages 0 and 1) to flat (2) and a
+days, which is also the rule that qualifies an invited friend. The mouth goes by art stage (after `clemiArtStage`) from sad (0 and 1) to flat (2) and a
 soft smile (3), and the ripe stage (4) follows the mood (`clemiLook` in `ClemiLook.kt`). Clemi is a clementine, but the
 code, packages and config keys still say mandarin (`MandarinGrowth`, `MandarinCard`, `ui/mandarin/`, `mandarin.*`), so
 open PRs don't clash (#106).

@@ -29,7 +29,7 @@ class ClemiLookTest {
     }
 
     @Test
-    fun itGrowsAndCheersUpStageByStage() {
+    fun itGrowsStageByStage() {
         val looks = (0..CLEMI_RIPE_STAGE).map(::clemiLook)
 
         assertTrue(looks.zipWithNext().all { (a, b) -> a.scale < b.scale && a.body != b.body })
