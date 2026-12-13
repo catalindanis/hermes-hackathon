@@ -57,12 +57,15 @@ fun Clemi(
     leafGrowth: Float = 1f
 ) {
     val described = if (description != null) modifier.semantics { contentDescription = description } else modifier
-    Canvas(described.size(size)) {
-        val look = clemiLook(stage)
-        scale(this.size.width / VIEWBOX, this.size.height / VIEWBOX, pivot = Offset.Zero) {
-            // Grows from the ground up, so a small Clemi sits where a big one does.
-            scale(look.scale, pivot = Offset(VIEWBOX / 2, BOTTOM)) { drawClemi(mood, look, leafGrowth) }
-        }
+    Canvas(described.size(size)) { drawClemiMascot(mood, stage, leafGrowth) }
+}
+
+/** Draws Clemi to fill this scope's size. Also used to render the share card off-screen. */
+internal fun DrawScope.drawClemiMascot(mood: ClemiMood, stage: Int = CLEMI_RIPE_STAGE, leafGrowth: Float = 1f) {
+    val look = clemiLook(stage)
+    scale(size.width / VIEWBOX, size.height / VIEWBOX, pivot = Offset.Zero) {
+        // Grows from the ground up, so a small Clemi sits where a big one does.
+        scale(look.scale, pivot = Offset(VIEWBOX / 2, BOTTOM)) { drawClemi(mood, look, leafGrowth) }
     }
 }
 
