@@ -450,9 +450,10 @@ counted. A failure retries on the next run.
 - `plus` (Plus screen): three plans with their period (Plus €3.99/month, €29.99/year with "save 37%", Organisation
   €2 per user per year), one **"Start Plus (demo, no payment)"** button per plan, the current status or the free days
   left, and a way to the invite screen. No card, billing or payment fields.
-- `invite` (replaces `gifts`, built in #80), open from day 1 and reachable from the mandarin card (the Plus screen and
-  the paywall add their own links in #79 and #83): your code, **Share** through the `ACTION_SEND` sheet with
-  `clemio://invite/{code}`, and "N friends joined, M qualified, +X days earned". Never who. `InviteViewModel` reads
+- `invite` (replaces `gifts`, built in #80), open from day 1 and reachable from the mandarin card and the paywall (the Plus
+  screen adds its link in #79): your code, **Share** through the `ACTION_SEND` sheet with
+  `clemio://invite/{code}`, and "N friends joined, M qualified, +X days earned". Never who. `InviteRoute` (used by the
+  graph and by the paywall) connects the screen to `InviteViewModel`, which reads
   `myReferralCode()` and `refresh()` together each time the screen comes to the front; a failed refresh keeps what was
   shown, and only a missing code is an error (with a retry; `OFFLINE` has its own invite text).
 - Onboarding (#80) has an optional "Have an invite code?" card on the last step, the only place to enter a code. An

@@ -26,7 +26,7 @@ import app.unscroll.BuildConfig
 import app.unscroll.R
 import app.unscroll.ui.components.PrimaryButton
 import app.unscroll.ui.components.SecondaryButton
-import app.unscroll.ui.invite.InviteScreen
+import app.unscroll.ui.invite.InviteRoute
 import app.unscroll.ui.nav.settingsViewModelFactory
 import app.unscroll.ui.settings.DemoCard
 import app.unscroll.ui.settings.SettingsViewModel
@@ -49,7 +49,7 @@ fun PaywallRoute(container: AppContainer) {
         val content = Modifier.padding(padding)
         when (page) {
             PaywallPage.PLUS -> PlusScreen(onBack = home, modifier = content)
-            PaywallPage.INVITE -> InviteScreen(onBack = home, modifier = content)
+            PaywallPage.INVITE -> InviteRoute(container, onBack = home, modifier = content)
             PaywallPage.HOME -> PaywallHome(
                 container,
                 onOpenPlus = { page = PaywallPage.PLUS },

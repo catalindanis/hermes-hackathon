@@ -48,9 +48,7 @@ import app.unscroll.ui.groups.GroupsViewModel
 import app.unscroll.ui.groups.groupDetailViewModelFactory
 import app.unscroll.ui.groups.groupEntryViewModelFactory
 import app.unscroll.ui.groups.groupsViewModelFactory
-import app.unscroll.ui.invite.InviteScreen
-import app.unscroll.ui.invite.InviteViewModel
-import app.unscroll.ui.invite.inviteViewModelFactory
+import app.unscroll.ui.invite.InviteRoute
 import app.unscroll.ui.plus.PlusScreen
 import app.unscroll.ui.quests.QuestsScreen
 import app.unscroll.ui.quests.QuestsViewModel
@@ -228,18 +226,6 @@ fun UnscrollNavHost(
             }
         }
     }
-}
-
-@Composable
-private fun InviteRoute(container: AppContainer, onBack: () -> Unit, openedFromLink: Boolean = false) {
-    val viewModel: InviteViewModel = viewModel(factory = inviteViewModelFactory(container))
-    val uiState by viewModel.uiState.collectAsState()
-    // The counts change while the person is away, so every return reads them again.
-    LifecycleResumeEffect(viewModel) {
-        viewModel.refresh()
-        onPauseOrDispose {}
-    }
-    InviteScreen(uiState, onBack = onBack, onRetry = viewModel::refresh, openedFromLink = openedFromLink)
 }
 
 /** The Group tab: the start screen until the person is in a group, then that group's home. */
