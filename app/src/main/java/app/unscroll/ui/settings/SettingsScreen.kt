@@ -226,6 +226,8 @@ private fun WeekJump(onJumpToWeek: (Int) -> Unit, enabled: Boolean) {
                 enabled = enabled,
                 onDark = true,
                 height = 48.dp,
+                // Four buttons share the row: the default padding would wrap "Week 1" on a phone.
+                contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.weight(1f)
             )
         }

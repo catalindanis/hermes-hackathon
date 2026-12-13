@@ -9,6 +9,7 @@ import app.unscroll.engine.model.OpenEvent
 import app.unscroll.engine.model.OpenOutcome
 import app.unscroll.engine.model.Session
 import app.unscroll.engine.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -17,8 +18,8 @@ import java.time.LocalTime
  * Writes believable weeks: the full days before today. The data is fixed, so every demo looks the same.
  * The last seven days are always the same. Older weeks repeat them with extra minutes during the day, so that every
  * day of an older week has the same total, [OLDER_WEEK_MINUTES] and [OLDER_WEEK_STEP] more per week further back.
- * Time goes down, so every day is below the average of the seven before it: a good day, once three days of history
- * are there. Evenings are heaviest, with the longest sessions
+ * Time goes down, so every day after the oldest seeded week is below the average of the seven before it: a good
+ * day. The oldest week has no older one to be judged against; a week jump puts it before install. Evenings are heaviest, with the longest sessions
  * after 18:00 on today's and tomorrow's weekday, so the evening is a danger zone on the day of seeding and the next
  * one. A demo day is short, so reseed right before
  * presenting.
@@ -45,8 +46,10 @@ class DemoSeeder(
             val day = DAYS[DAYS.lastIndex - (daysAgo - 1) % DAYS.size]
             val weeksBack = (daysAgo - 1) / DAYS.size
             val date = today.minusDays(daysAgo.toLong())
-            val extra = if (weeksBack == 0) 0 else olderWeekMinutes(weeksBack) - day.totalMinutes
-            val sessions = sessionsOf(day, date, main, other) + extraSessions(extra, date, main)
+            val base = sessionsOf(day, date, main, other)
+            val extra = if (weeksBack == 0) 0 else olderWeekMinutes(weeksBack) - minutesOf(base)
+            check(extra >= 0) { "OLDER_WEEK_MINUTES must be above every day of the last week" }
+            val sessions = base + extraSessions(extra, date, main)
             val opens = sessions.map { (session, outcome) -> OpenEvent(session.pkg, session.start, outcome) } +
                 day.dismissedAt.map { OpenEvent(main, at(date, it), OpenOutcome.DISMISSED) }
 
@@ -95,6 +98,10 @@ class DemoSeeder(
         }
     }
 
+    private fun minutesOf(sessions: List<Pair<Session, OpenOutcome>>): Int =
+        sessions.sumOf { (session, _) -> Duration.between(session.start, checkNotNull(session.end)).toMinutes() }
+            .toInt()
+
     private fun at(date: LocalDate, time: LocalTime): Instant = date.atTime(time).atZone(clock.zone).toInstant()
 
     private class Day(
@@ -105,10 +112,7 @@ class DemoSeeder(
         val dismissedAt: List<LocalTime>,
         /** When a suggestion was marked done, and its id in `catalog/suggestions.json`. */
         val suggestions: List<Pair<LocalTime, String>>
-    ) {
-        /** The minutes of [sessionsOf]. */
-        val totalMinutes: Int get() = 8 + eveningMinutes + (secondEveningMinutes ?: 0) + 14 + 10
-    }
+    )
 
     private companion object {
         const val DEMO_PLAN_WEEK = 3

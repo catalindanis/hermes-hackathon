@@ -459,7 +459,7 @@ date to `today - 7 × (n - 1)` and seeds the `n - 1` weeks before today **and th
 can be judged. Week 4 shows a ripe mandarin (at least 20 of 21 days good) and week 5 shows the paywall unless Plus or
 bonus weeks are cached. The last 7 days keep the evening danger zone and the 18:00 insight. Each older week is flat:
 every day has the same total, 125 minutes for the week before the last one and 5 more per week further back, so every
-day is below the average of the 7 before it. With the default config: week 1 → stage 0, week 3 → stage 3 (14 good
+day since install is below the average of the 7 before it. With the default config: week 1 → stage 0, week 3 → stage 3 (14 good
 days), week 4 → ripe (21), week 5 → `LOCKED`. After a jump the reflection's second insight is the drop since last
 week (47 minutes a day) instead of the most opened day. "Load sample data again" still gives week 3 with 7 days.
 
@@ -860,9 +860,9 @@ see ADR 0002).
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
   the phone and sets the plan to week 3. The **Week 1 / 3 / 4 / 5** buttons jump to another week, with that many weeks
   of history: week 1 shows a small mandarin, week 3 a grown one, week 4 a ripe one and week 5 is locked (the paywall,
-  #83), unless Plus or bonus weeks are cached. One demo day is 24 real minutes, so tap **Load sample data again** (or a week button)
-  right before presenting: the plan reaches week 4 after about 3 hours, and the seeded danger zone lasts only
-  two demo days.
+  #83), unless Plus or bonus weeks are cached. One demo day is 24 real minutes, so tap **Load sample data again** (or a
+  week button) right before presenting: the plan reaches the next week after about 3 hours (after **Week 4** that is
+  the locked week 5), and the seeded danger zone lasts only two demo days.
 - Goal sync check (#21): with Supabase configured and a group goal running, turn on demo mode, tap **Evaluate today now**
   in the Demo section and read "Goal results sent: N". The `daily_results` row for today (`met`, `show_name`) is in
   Supabase and the feed shows the goal event. After `adb shell am force-stop app.unscroll` and a start, a run for missed
