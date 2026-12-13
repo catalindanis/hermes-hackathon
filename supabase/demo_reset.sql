@@ -1,12 +1,17 @@
 -- demo_reset.sql: puts the "Night Owls" curfew goal at day 5 of 7, with 4 of 5 good days, for a demo (#31).
 -- A phone can't send past days (a goal starts today and results are only accepted inside its window), so this
 -- runs as the owner: paste the whole file into the Supabase SQL editor, set the invite code below and press Run.
--- Needs 0001..0004 and seed.sql applied, and every phone already joined to the group.
+-- Needs 0001..0006 and seed.sql applied, and every phone already joined to the group.
 --
 -- Safe to run before every rehearsal. In that one group it deletes the curfew goals, their results and their
 -- feed lines, then starts a fresh goal 4 days in the past and marks those days met for every member. Today is
 -- left open: "Evaluate today now" on each phone completes the goal live. The feed lines come from the same
 -- trigger the phones use. It refuses a group that isn't named Night Owls.
+--
+-- It also resets demo step 6 for the demo users: the group's members and everyone who used a member's invite
+-- code (the fresh install of step 6 is not in the group). It deletes their referrals, invite codes and Plus, so
+-- a member's next code is a new one. A phone keeps its own copy: close and open the app on each demo phone after
+-- running this, and wipe the app's data on the install that entered a code.
 
 drop table if exists demo_reset_target;
 create temp table demo_reset_target (code text not null);
@@ -19,6 +24,7 @@ declare
   tpl    public.goal_templates;
   goal   public.group_goals;
   member record;
+  demo_users uuid[];
 begin
   select * into g from public.groups
   where invite_code = (select upper(regexp_replace(t.code, '\s', '', 'g')) from demo_reset_target t);
@@ -32,6 +38,17 @@ begin
   if not found then
     raise exception 'The % template is missing: run seed.sql first', curfew;
   end if;
+
+  select array_agg(u.id) into demo_users from (
+    select m.user_id as id from public.group_members m where m.group_id = g.id
+    union
+    select r.invitee_id from public.referrals r
+    join public.group_members m on m.user_id = r.inviter_id
+    where m.group_id = g.id
+  ) u;
+  delete from public.referrals r where r.inviter_id = any (demo_users) or r.invitee_id = any (demo_users);
+  delete from public.referral_codes c where c.user_id = any (demo_users);
+  delete from public.plus_entitlements p where p.user_id = any (demo_users);
 
   delete from public.feed_events e
   where e.group_id = g.id
