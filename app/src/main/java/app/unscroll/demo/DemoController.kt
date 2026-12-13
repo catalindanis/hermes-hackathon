@@ -24,12 +24,13 @@ class DemoController(
     }
 
     /**
-     * Like [enable], but with the plan in [week] and the history of the weeks before it, so week 1 has none.
-     * It goes through [SettingsStore.startDemo], like every demo start.
+     * Like [enable], but with the plan in [week] and the history of the weeks before it, plus the week before
+     * install, so the first days have a week to be judged against. It goes through [SettingsStore.startDemo], like
+     * every demo start.
      */
     suspend fun jumpToWeek(week: Int) {
         require(week >= 1) { "week must be 1 or more" }
-        mutex.withLock { start(installDate = { seeder.installDate(it, week) }, weeks = week - 1) }
+        mutex.withLock { start(installDate = { seeder.installDate(it, week) }, weeks = week) }
     }
 
     private suspend fun start(installDate: (LocalDate) -> LocalDate, weeks: Int) {

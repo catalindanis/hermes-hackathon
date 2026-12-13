@@ -38,7 +38,7 @@ import app.unscroll.ui.components.UnscrollIcons
 import app.unscroll.ui.onboarding.appName
 import app.unscroll.ui.theme.UnscrollColors
 
-private val DEMO_WEEKS = listOf(1, 4, 8)
+private val DEMO_WEEKS = listOf(1, 3, 4, 5)
 
 @Composable
 fun SettingsScreen(
