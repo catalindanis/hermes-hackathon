@@ -390,8 +390,28 @@
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
     <string name="settings_privacy_plus">If you use Plus or invite codes, these are sent too: your Plus end date, your invite code, who invited whom, that a friend you invited qualified, and, if a friend invited you, when your mandarin ripened (which earns them a free week). Never good days, minutes or apps.</string>
 
-    <!-- Placeholder until the Plus screen lands (#79). -->
+    <!-- The Plus screen (#79). Demo only: no payment is ever taken. -->
     <string name="plus_title">Clemio Plus</string>
+    <string name="plus_intro">Plus keeps the pauses, your quests, your groups and Clemi going after the free weeks.</string>
+    <string name="plus_no_payment">This is a demo: no payment is taken and no card is asked for.</string>
+    <string name="plus_until">You have Plus until %1$s</string>
+    <plurals name="plus_free_days_left">
+        <item quantity="one">%1$d free day left</item>
+        <item quantity="other">%1$d free days left</item>
+    </plurals>
+    <string name="plus_free_days_over">Your free days are complete.</string>
+    <string name="plus_plan_monthly">Plus monthly</string>
+    <string name="plus_plan_yearly">Plus yearly</string>
+    <string name="plus_plan_organisation">Organisation</string>
+    <string name="plus_per_month">%1$s per month</string>
+    <string name="plus_per_year">%1$s per year</string>
+    <string name="plus_per_member_year">%1$s per user per year</string>
+    <string name="plus_save">Save %1$d%%</string>
+    <string name="plus_start_demo">Start Plus (demo, no payment)</string>
+    <string name="plus_invite">Invite a friend</string>
+    <string name="plus_invite_hint">A friend who reaches a ripe mandarin earns you a free week.</string>
+    <string name="plus_offline">Clemio Plus can\'t reach the server right now. Your free days and any Plus you already have still count. Try again later.</string>
+
     <string name="placeholder_coming_soon">Coming soon.</string>
 
     <!-- Invite screen (#80). Counts only, never who. -->
