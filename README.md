@@ -50,11 +50,11 @@ the old one stays behind, so wipe both and start a new group instead.
 | 8 | Phone | **Today → Settings → Load sample data again → Evaluate today now**, then **Group** | The whole group made it. |
 | 9 | Friend | **Group**, tap 👏 or **Encourage** on one of your lines | No chat, only a cheer. The phone gets a notification. |
 
-| 10 | Phone | **Today → Settings → Week 1**, back to **Today** | Clemi is small, green and a bit sad. |
+| 10 | Phone | **Today → Settings → Week 1**, back to **Today** | Clemi is small, green and sad. |
 | 11 | Phone | **Today → Settings → Week 3**, back to **Today** | Good days make it grow. |
 | 12 | Phone | **Today → Settings → Week 4**, back to **Today**, **Invite a friend** | It's ripe. Anyone can share a code, from day 1. |
 | 13 | New friend | Type the phone's code, **Apply**, **Go to Today** | A friend starts with that code. |
-| 14 | New friend | **Today → Settings**, tap **Version** 5 times, **Turn on demo mode**, **Week 4**, back to **Today** | Four weeks later their mandarin is ripe. |
+| 14 | New friend | **Today → Settings**, tap **Version** 5 times, **Turn on demo mode**, **Week 4**, back to **Today** | Four weeks later their clementine is ripe. |
 | 15 | Phone | Back to **Today**, **Invite a friend** | 1 friend qualified, +7 days. Never who. |
 | 16 | Phone | **Today → Settings → Week 5**, back to **Today** | Day 29, still open: that is the week earned. |
 | 17 | New friend | **Today → Settings → Week 5** | Without it, the free weeks are over: the paywall. |

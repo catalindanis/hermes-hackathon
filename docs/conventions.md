@@ -66,7 +66,7 @@
     rule. A new screen, service, worker or receiver that does work for the person must check the gate (ADR 0007).
   - Prices, the free days and the bonus days are config values, never literals.
   - Locked copy is neutral and warm: what Plus keeps going, never what the person "lost".
-  - The mandarin never shows a smaller stage than one already shown, and no copy mentions losing progress.
+  - The clementine never shows a smaller stage than one already shown, and no copy mentions losing progress.
 - **Errors:** catch at boundaries (Supabase calls, system services, permission checks) and show a
   friendly message or a degraded mode (for example, no overlay permission means no cards but the app
   keeps working). Never crash the foreground service. Catch and log instead.

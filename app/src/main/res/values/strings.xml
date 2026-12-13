@@ -328,8 +328,8 @@
     <string name="today_learning_body">It is still learning how you use your chosen apps. More appears here as the days go by. This information stays on your phone.</string>
     <string name="today_load_failed">Today\'s numbers could not be read. Open this screen again to retry.</string>
 
-    <!-- The mandarin card on Today -->
-    <string name="mandarin_title">Clemi the mandarin</string>
+    <!-- The clementine card on Today -->
+    <string name="mandarin_title">Clemi the clementine</string>
     <string name="mandarin_stage">Stage %1$d of %2$d</string>
     <plurals name="mandarin_days_to_next">
         <item quantity="one">%1$d more good day to the next stage</item>
@@ -337,13 +337,13 @@
     </plurals>
     <string name="mandarin_next_week">The next stage opens in week %1$d</string>
     <string name="mandarin_ripe">Clemi is ripe.</string>
-    <string name="mandarin_description">Clemi the mandarin, stage %1$d of %2$d. %3$s</string>
+    <string name="mandarin_description">Clemi the clementine, stage %1$d of %2$d. %3$s</string>
     <string name="mandarin_invite">Invite a friend</string>
     <string name="mandarin_plus">See Clemio Plus</string>
     <string name="mandarin_share">Share my ripe Clemi</string>
 
-    <!-- The picture shared from the ripe mandarin card. It never shows numbers, apps or minutes. -->
-    <string name="ripe_card_title">My mandarin is ripe</string>
+    <!-- The picture shared from the ripe clementine card. It never shows numbers, apps or minutes. -->
+    <string name="ripe_card_title">My clementine is ripe</string>
     <string name="ripe_card_brand">Clemio</string>
     <string name="ripe_card_chooser">Share card</string>
     <string name="ripe_card_failed">The card could not be made. Try again.</string>
@@ -395,7 +395,7 @@
     <string name="settings_privacy_summary">Only “goal met: yes/no”, rounded group totals and the Plus and invite details listed below. Never app names or minutes.</string>
     <string name="settings_privacy_local">Never leaves your phone: which apps you use, when and for how long, how often you open them, your ratings, your hobby and what you try.</string>
     <string name="settings_privacy_groups">When the app connects, it creates an anonymous account on the server. If you use groups, these are sent too: your profile name, your groups (names, emoji and shared goals), whether you met a shared goal on a day and whether your name is shown with it, the time you gained in a week rounded to half-hours (others see only the group total), and your reactions and encouragements.</string>
-    <string name="settings_privacy_plus">If you use Plus or invite codes, these are sent too: your Plus end date, your invite code, who invited whom, that a friend you invited qualified, and, if a friend invited you, when your mandarin ripened (which earns them a free week). Never good days, minutes or apps.</string>
+    <string name="settings_privacy_plus">If you use Plus or invite codes, these are sent too: your Plus end date, your invite code, who invited whom, that a friend you invited qualified, and, if a friend invited you, when your clementine ripened (which earns them a free week). Never good days, minutes or apps.</string>
 
     <!-- The Plus screen (#79). Demo only: no payment is ever taken. -->
     <string name="plus_title">Clemio Plus</string>
@@ -416,7 +416,7 @@
     <string name="plus_save">Save %1$d%%</string>
     <string name="plus_start_demo">Start Plus (demo, no payment)</string>
     <string name="plus_invite">Invite a friend</string>
-    <string name="plus_invite_hint">A friend who reaches a ripe mandarin earns you a free week.</string>
+    <string name="plus_invite_hint">A friend who reaches a ripe clementine earns you a free week.</string>
     <string name="plus_offline">Clemio Plus can\'t reach the server right now. Your free days and any Plus you already have still count. Try again later.</string>
 
     <string name="placeholder_coming_soon">Coming soon.</string>
@@ -424,7 +424,7 @@
     <!-- Invite screen (#80). Counts only, never who. -->
     <string name="invite_title">Invite a friend</string>
     <string name="invite_link_after_onboarding">Invite codes are entered when you start. This one can\'t be used on this phone now, but you can still invite your own friends.</string>
-    <string name="invite_body">When a friend you invite grows a ripe mandarin, you earn free days. You see how many friends joined, never who.</string>
+    <string name="invite_body">When a friend you invite grows a ripe clementine, you earn free days. You see how many friends joined, never who.</string>
     <string name="invite_code_label">Your invite code</string>
     <string name="invite_code_description">Your invite code: %1$s</string>
     <string name="invite_share">Share invite</string>
@@ -442,17 +442,17 @@
         <item quantity="one">+%1$d day earned</item>
         <item quantity="other">+%1$d days earned</item>
     </plurals>
-    <string name="invite_counts_note">A friend qualifies when their mandarin is ripe.</string>
+    <string name="invite_counts_note">A friend qualifies when their clementine is ripe.</string>
     <string name="invite_counts_unavailable">The counts could not be loaded right now. They appear when you open this screen again.</string>
     <string name="invite_retry">Try again</string>
     <string name="invite_error_offline">Invite codes are not available in this version of the app. Everything else works as usual.</string>
 
     <!-- The optional invite code on the last onboarding step (#80). -->
     <string name="onboarding_invite_title">Have an invite code?</string>
-    <string name="onboarding_invite_body">Optional. If a friend invited you, enter their code. They earn free days when your mandarin is ripe.</string>
+    <string name="onboarding_invite_body">Optional. If a friend invited you, enter their code. They earn free days when your clementine is ripe.</string>
     <string name="onboarding_invite_label">Invite code</string>
     <string name="onboarding_invite_apply">Apply</string>
-    <string name="onboarding_invite_done">Code saved. Your friend earns free days when your mandarin is ripe.</string>
+    <string name="onboarding_invite_done">Code saved. Your friend earns free days when your clementine is ripe.</string>
 
     <!-- The paywall (ADR 0007). Warm: what Plus keeps going, never what was lost. -->
     <string name="paywall_title">Keep Clemio going</string>

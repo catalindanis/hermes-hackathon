@@ -36,10 +36,10 @@ seeds 7 days of history, so every step shows within seconds.
 5. **Group "Night Owls 🦉":** the group goal is "No phone after 11 PM, 5 of 7 days". The bot feed
    shows "Andrei kept the goal today" and "The group is at 4/7 days, 3 to go!". React with 👏 or
    tap **Encourage**, and the notification arrives live on the second device.
-6. **Grow, invite, pay:** on Today, Clemi the mandarin is small, green and a bit sad at week 1. In the demo
+6. **Grow, invite, pay:** on Today, Clemi the clementine is small, green and sad at week 1. In the demo
    controls, jump to week 3: it has grown. Jump to week 4: it's big, orange and happy (ripe) and **Share my ripe
    Clemi** appears. Open **Invite a friend** and share your code. A new install (a third one, outside the group) enters
-   that code in onboarding; jump it to week 4 and its ripe mandarin earns the first device a free week ("1 friend
+   that code in onboarding; jump it to week 4 and its ripe clementine earns the first device a free week ("1 friend
    qualified, +7 days earned"). Jump the first device to week 5: still open, thanks to that week. Jump the new install
    to week 5: the paywall, with Plus at €3.99 a month or €29.99 a year, Organisation at €2 per user a year and a
    **"Start Plus (demo, no payment)"** button. That's the business model. The exact taps are in the
@@ -68,23 +68,23 @@ seeds 7 days of history, so every step shows within seconds.
 ## Free period, Plus and referrals (extension, ADR 0007)
 - **4 weeks free, then Plus:** every person gets 28 days from install. After that, without Plus or bonus weeks,
   **everything stops**: monitoring, the pause, fade, time bar, vibration and cards, Today, quests, reflection, groups,
-  friend notifications, goal sync and the mandarin. Only the Plus screen and the invite screen stay. The 8-week friction
+  friend notifications, goal sync and the clementine. Only the Plus screen and the invite screen stay. The 8-week friction
   plan stays, so weeks 5–8 need Plus or bonus weeks.
 - **Plus, with no real payment:** Plus at €3.99 a month or €29.99 a year (save 37%), Organisation at €2 per user a
   year (in the demo it gives only you Plus). Config values. The button says it's a demo; there are no card or payment
   fields.
-- **Referrals:** share your code any time, from day 1 (Today's mandarin card, the Plus screen, the paywall). A friend
+- **Referrals:** share your code any time, from day 1 (Today's clementine card, the Plus screen, the paywall). A friend
   enters it in onboarding (only there, once, never your own). When the
-  friend's mandarin is ripe, you get 1 free week. One week per qualifying friend, no limit. The friend gets nothing
+  friend's clementine is ripe, you get 1 free week. One week per qualifying friend, no limit. The friend gets nothing
   extra.
-- **Clemi the mandarin** is only visual: five stages from small, green and sad to big, ripe, orange and happy. It grows
+- **Clemi the clementine** is only visual: five stages from small, green and sad to big, ripe, orange and happy. It grows
   with good days (the "good days this month" rule, counted since install) and ripens at week 4 with 20 good days at the
   earliest. **It never shrinks.** There is no harvest.
 - **Demo support:** in demo mode, buttons jump to week 1, 3, 4 (ripe) or 5 (paywall) with seeded history. The demo
   controls stay reachable from the paywall.
 - **Known limit:** reinstalling restarts the free period (the install date lives on the phone, accounts are
   anonymous).
-- **Share card:** when Clemi is ripe, **Share my ripe Clemi** on the Today card sends a picture (Clemi and "My mandarin is
+- **Share card:** when Clemi is ripe, **Share my ripe Clemi** on the Today card sends a picture (Clemi and "My clementine is
   ripe") through the share sheet. It has no usage numbers, apps or minutes, and no code or link.
 
 ## Nice-to-have (milestone M3, only after the demo flow works end-to-end)

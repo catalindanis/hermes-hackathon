@@ -13,13 +13,13 @@ raw usage stays on the phone (ADR 0004).
 ## Decision
 - **Free period:** every person gets `access.freeDays` (28) days from the install date. After that, without Plus or
   bonus days, **everything we ship stops**: monitoring, every overlay and card, Today, quests, reflection, groups, friend
-  notifications, goal sync and the mandarin. Only the Plus screen and the invite screen stay (and, in demo mode, the
+  notifications, goal sync and the clementine. Only the Plus screen and the invite screen stay (and, in demo mode, the
   hidden demo controls).
 - **One access rule, in the engine:** `Access.state(...)` is allowed while
   `days since install < access.freeDays + bonusDays`, or while Plus is active. The app applies it at the app root, in the
   monitor service, the boot receiver, the goal sync worker and the friend notifications (they run in the service).
 - **Referrals:** each account has one referral code, which the person can share at any time from day 1. A friend can enter a code **only during onboarding**, once, and not
-  their own. When the friend's mandarin is ripe (plan week 4 and 20 good days, the same rule as the mandarin), the
+  their own. When the friend's clementine is ripe (plan week 4 and 20 good days, the same rule as the clementine), the
   friend's app reports it once and the inviter earns `referral.bonusDays` (7). One week per qualifying friend, no limit.
   The friend gets nothing extra.
 - **Server:** `0006_referrals.sql` drops the gift codes and adds `referral_codes` and `referrals`. Bonus days are

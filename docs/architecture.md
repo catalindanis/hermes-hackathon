@@ -17,7 +17,7 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > layers (#14: tint, time bar, haptics), the group, goal and feed repositories (#20), the wiring
 > from the service through the policy to the overlay and the bandit (#16: `InterventionCoordinator`, `BanditStore`),
 > the daily goal evaluation and submission worker (#21) and the friend notifications (#22: `FriendsRepository`,
-> `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card), the Plus and referral contract
+> `FriendsListener`), the clementine (#76 engine, #78 growth stages and Today card), the Plus and referral contract
 > (#77, #100: `0005_plus_gifts.sql`, `0006_referrals.sql`, `PlusRepository` and its fake) and the access rule with
 > `AccessGate` and the phone's Plus and referral cache (#98), applied at every entry point with a first paywall (#83),
 > the invite screen with the onboarding invite-code field (#80) and the qualification report (#102) exist. Everything
@@ -59,10 +59,10 @@ flowchart LR
 | Remote data | `supabase-kt`: auth, groups, goals, daily results, feed, reactions, encouragements, Realtime. `SupabaseProvider` builds the client from `BuildConfig` (null when the URL or key is empty = offline mode). Repositories return `kotlin.Result`, and failures are a `RemoteError` (kind + friendly string). `AuthRepository.ensureSignedIn()` signs in anonymously only when no session is stored (an anonymous user can't be recovered, so a stored session that can't refresh right now returns a `NETWORK` error instead of a new user), and `AppContainer.startSession()` runs it with `ProfileRepository.ensureProfile()` on every launch. `GroupRepository`, `GoalRepository` and `FeedRepository` wrap the RPCs, tables and Realtime (see "Remote repositories" below), and `PlusRepository` the Plus and gift RPCs (see "Grow, harvest, gift"). | `app/.../data/remote/` (`dto/`, `model/`) |
 | Goal sync | `GoalEvaluator` decides each active group goal for each finished day on the device and sends only `met` and `show_name`, then the weekly half-hour gain. `GoalSyncWorker` (WorkManager) runs it after local midnight and on every app start. See "Daily goal evaluation (#21)" below. | `app/.../sync/` |
 | Notifications | `UsageMonitorService` runs `FriendsListener`, which collects `FriendsRepository.notices()` (Realtime, see "Friend notifications" below) and shows each on the "Friends" channel through `AndroidFriendsNotifier`. Tapping opens `clemio://group/{id}`. Encourage texts come from the `EncouragementTemplate` registry. There is no FCM. | `app/.../notifications/` |
-| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Clemi` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in, and `clemio://invite/{code}` opens the invite screen (a placeholder for now, #80); codes are entered only during onboarding, so after it the link only says so (ADR 0007). The mandarin card links to `invite` at every stage. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
+| UI | Compose + Material 3 (light only, from the design handoff in `docs/new_fe/`), Navigation Compose, ViewModels with `StateFlow`. Tokens are in `ui/theme/` (`UnscrollColors`, Fraunces and Figtree bundled in `res/font/`, OFL licences in `assets/licenses/`); shared pieces (buttons, cards, tiles, switches, steppers, the `Clemi` mascot, `UnscrollIcons`) are in `ui/components/`. Four tabs in a floating bar: Today, Quests, Reflect, Group; Settings opens from the gear on Today. Routes are in `ui/nav/Routes.kt`; `clemio://join/{code}` opens the group start screen with the code filled in, and `clemio://invite/{code}` opens the invite screen (a placeholder for now, #80); codes are entered only during onboarding, so after it the link only says so (ADR 0007). The clementine card links to `invite` at every stage. `AppRoot` shows onboarding (not a route) until an install date is stored, and starts the monitor each time the app is in front once usage access is granted | `app/.../ui/` |
 | Demo | `DemoClock` (in the engine) speeds up time by `demo.timeScale` (1 real s = 1 min). `DemoController` turns demo mode on, off or reseeds it, and `DemoSeeder` writes the history (7 days, or the weeks before a week jump). `DemoGroupSeeder` (a button next to it) creates or finds the "Night Owls" group and its curfew goal; `supabase/demo_reset.sql`, run by hand as the owner, adds the past good days. Tap the version label in Settings 5 times to show the controls. | `engine/.../time/`, `app/.../demo/` |
 | Backend | SQL migrations: tables, RLS, triggers that write the feed, RPCs | `supabase/` |
-| Mandarin | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; ripe is also what qualifies an invited friend. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. Only visual: no harvest. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
+| Clementine | `MandarinGrowth` (engine) turns good days since install and the plan week into a stage 0..4; ripe is also what qualifies an invited friend. The app keeps the highest stage reached, so it never shrinks. `Clemi` draws every stage. Only visual: no harvest. | `engine/.../mandarin/`, `app/.../ui/mandarin/`, `ui/components/Clemi.kt` |
 | Access, Plus and referrals (partly planned) | `Access` (engine) decides whether the app may work: the 28 free days, bonus days or Plus. `AccessGate` (app) reads it from the cached Plus end date and bonus days. `PlusRepository` (#77, moving to referrals over `0006_referrals.sql`), the paywall, the Plus screen and the invite screen. No real payment. | `engine/.../access/`, `app/.../access/`, `app/.../data/remote/`, `app/.../ui/plus/`, `app/.../ui/invite/` |
 
 **Brand.** The product is Clemio; the `applicationId`, packages and `unscroll.db` keep the working name, so installs
@@ -81,7 +81,7 @@ notification icon (`ic_notification`) and the welcome logo (`ic_logo_horizontal`
 | Prompts, suggestions, quests | Edit `assets/catalog/*.json` (stable `id`s; text goes through string resources where it's shown) |
 | A feed message type | Add a `feed_events.type` value (trigger or RPC) and a renderer entry in `ui/feed/FeedRenderers.kt` (template string) |
 | An insight rule | Implement `InsightRule` in `engine/insights/` and register it |
-| A mandarin stage | Change the arrays `mandarin.stageGoodDays` / `mandarin.stageMinWeek` (same length) and draw the stage in `Clemi` |
+| A clementine stage | Change the arrays `mandarin.stageGoodDays` / `mandarin.stageMinWeek` (same length) and draw the stage in `Clemi` |
 | Something that runs for the person | Check `AccessGate` before doing the work: a screen goes behind the paywall in `AppRoot`, a service/worker/receiver returns early (ADR 0007) |
 | Co-focus rooms (future) | A new `presence` table plus a Realtime channel, and a new intervention "a friend is also taking a break" |
 
@@ -362,9 +362,12 @@ evening before.
 Read [ADR 0007](decisions/0007-free-period-plus-and-referrals.md) first (it supersedes the gift parts of ADR 0006). The
 plan PR is `docs/plus-pivot-plan`.
 
-**Clemi the mandarin** (built in #75, #76, #78). The mascot is `Clemi` (`ui/components/Clemi.kt`), with growth stages
+**Clemi the clementine** (built in #75, #76, #78). The mascot is `Clemi` (`ui/components/Clemi.kt`), with growth stages
 0..4 drawn from the same 64 × 64 viewbox. It's only visual: there is no harvest. It ripens at plan week 4 with 20 good
-days, which is also the rule that qualifies an invited friend.
+days, which is also the rule that qualifies an invited friend. The mouth goes by art stage (after `clemiArtStage`) from sad (0 and 1) to flat (2) and a
+soft smile (3), and the ripe stage (4) follows the mood (`clemiLook` in `ClemiLook.kt`). Clemi is a clementine, but the
+code, packages and config keys still say mandarin (`MandarinGrowth`, `MandarinCard`, `ui/mandarin/`, `mandarin.*`), so
+open PRs don't clash (#106).
 ```kotlin
 data class MandarinState(
     val stage: Int,               // 0..lastStage, already max(stored, computed)
@@ -385,8 +388,8 @@ object MandarinGrowth { fun state(goodDays: Int, planWeek: Int, storedMaxStage: 
 - The Today card (`ui/mandarin/MandarinCard.kt`) shows the stage and "N more good days" or "opens in week N", and an
   **Invite a friend** link at every stage, from day 1 (the invite screen). There is no harvest. `GiftKind`, `GiftRules`, `GiftConfig` and `gift.*` are
   removed.
-- **Ripe card (#84).** When the mandarin is ripe, the Today card also shows **Share my ripe Clemi**. `RipeCard.kt` draws a
-  1080 × 1080 card (Clemi, "My mandarin is ripe", the app name) into an `ImageBitmap` with `CanvasDrawScope` and the shared
+- **Ripe card (#84).** When the clementine is ripe, the Today card also shows **Share my ripe Clemi**. `RipeCard.kt` draws a
+  1080 × 1080 card (Clemi, "My clementine is ripe", the app name) into an `ImageBitmap` with `CanvasDrawScope` and the shared
   `drawClemiMascot`, writes it to the single cache file `cache/share/clemi-ripe.png` and opens an `ACTION_SEND image/png`
   chooser. The file goes through the `androidx.core` `FileProvider` (`${applicationId}.fileprovider`, not exported,
   `res/xml/file_paths.xml` with only `share/`), so there is no new permission and nothing is sent to the server. The card
@@ -446,10 +449,10 @@ interface PlusRepository {
   on `already_invited`, the server already has an inviter), `reportQualified` `qualificationReported`. A failed call
   writes nothing. `FakePlusRepository` does the same when given a `SettingsStore`.
 
-**Qualification report** (`sync/`, built in #102): `ReferralReporter` works out the mandarin like the Today screen (good days since
+**Qualification report** (`sync/`, built in #102): `ReferralReporter` works out the clementine like the Today screen (good days since
 install, plan week, stored max stage). When it's ripe, an invite code was used and nothing was reported yet, it calls
 `reportQualified()` and saves `qualificationReported`. It runs on app start, from `GoalSyncWorker` and when Today shows
-a ripe mandarin. It and Today share `mandarin/CurrentMandarin.kt`, and it also reports in demo mode. It runs **even while the gate is locked**, so a friend who becomes ripe on their last free day is still
+a ripe clementine. It and Today share `mandarin/CurrentMandarin.kt`, and it also reports in demo mode. It runs **even while the gate is locked**, so a friend who becomes ripe on their last free day is still
 counted. A failure retries on the next run.
 
 **Screens and routes:**
@@ -461,7 +464,7 @@ counted. A failure retries on the next run.
   prices (engine `plus/savePercent`: first number in each string, rounded down, hidden when there is none or no saving). The screen
   refreshes on open; offline or on a network error it shows a Plus-specific line and the buttons stay usable. The
   paywall shows the same screen (`PlusRoute(key = "paywall")`), with its invite link going to the paywall's invite page.
-- `invite` (replaces `gifts`, built in #80), open from day 1 and reachable from the mandarin card, the Plus screen and the
+- `invite` (replaces `gifts`, built in #80), open from day 1 and reachable from the clementine card, the Plus screen and the
   paywall: your code, **Share** through the `ACTION_SEND` sheet with
   `clemio://invite/{code}`, and "N friends joined, M qualified, +X days earned". Never who. `InviteRoute` (used by the
   graph and by the paywall) connects the screen to `InviteViewModel`, which reads
@@ -479,7 +482,7 @@ counted. A failure retries on the next run.
 
 **Demo week jump** (#81, changed in #101). The buttons are **Week 1 / 3 / 4 / 5**. `jumpToWeek(n)` sets the demo install
 date to `today - 7 × (n - 1)` and seeds the `n - 1` weeks before today **and the week before install**, so the first days
-can be judged. Week 4 shows a ripe mandarin (at least 20 of 21 days good) and week 5 shows the paywall unless Plus or
+can be judged. Week 4 shows a ripe clementine (at least 20 of 21 days good) and week 5 shows the paywall unless Plus or
 bonus weeks are cached. The last 7 days keep the evening danger zone and the 18:00 insight. Each older week is flat:
 every day has the same total, 125 minutes for the week before the last one and 5 more per week further back, so every
 day since install is below the average of the 7 before it. With the default config: week 1 → stage 0, week 3 → stage 3 (14 good
@@ -495,7 +498,7 @@ week (47 minutes a day) instead of the most opened day. "Load sample data again"
 `QuestProgress(questId, weekStart, count)`, `DailySummary(date, appMinutesJson, intentionalOpens, totalOpens)`.
 `DataStore` holds the install date, target packages, chosen hobby, demo mode (with its start time and the real
 install date), the user's overrides of config values and the experiment being tried this week, and (planned) the
-mandarin's highest stage reached, `mandarinMaxStage`, with a separate demo value.
+clementine's highest stage reached, `mandarinMaxStage`, with a separate demo value.
 
 - Code: entities and DAOs in `data/local/db/`, the app-side types the engine has no type for yet in
   `data/local/model/`, and explicit mappers in `data/local/Mappers.kt` (no TypeConverters). Times are epoch millis
@@ -568,7 +571,7 @@ referrals(invitee_id uuid pk, inviter_id uuid, joined_at, qualified_at timestamp
 - `plus_entitlements`: a user selects only their own row. Clients write it only through `demo_subscribe`.
 - `referral_codes` and `referrals` have RLS on, no policy and no grant: the app reads only `my_referral_code()` and
   `my_access()`, which give counts, never who. They hold no usage, good days or stage; `qualified_at` says only that the
-  friend reached a ripe mandarin (ADR 0007).
+  friend reached a ripe clementine (ADR 0007).
 - When `show_name = false`, the feed event's `actor_id` is null and the app shows "Someone in the
   group…".
 
@@ -882,7 +885,7 @@ see ADR 0002).
 - Demo: grant usage access and overlay permission, then
   open Settings, tap the version label 5 times and tap **Turn on demo mode**. This deletes the usage history on
   the phone and sets the plan to week 3. The **Week 1 / 3 / 4 / 5** buttons jump to another week, with that many weeks
-  of history: week 1 shows a small mandarin, week 3 a grown one, week 4 a ripe one and week 5 is locked (the paywall,
+  of history: week 1 shows a small clementine, week 3 a grown one, week 4 a ripe one and week 5 is locked (the paywall,
   #83), unless Plus or bonus weeks are cached. One demo day is 24 real minutes, so tap **Load sample data again** (or a
   week button) right before presenting: the plan reaches the next week after about 3 hours (after **Week 4** that is
   the locked week 5), and the seeded danger zone lasts only two demo days.
