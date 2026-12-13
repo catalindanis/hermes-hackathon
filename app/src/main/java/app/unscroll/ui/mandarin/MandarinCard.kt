@@ -14,11 +14,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -32,6 +36,7 @@ import app.unscroll.ui.components.SectionLabel
 import app.unscroll.ui.components.UnscrollCard
 import app.unscroll.ui.components.clemiArtStage
 import app.unscroll.ui.theme.UnscrollColors
+import kotlinx.coroutines.launch
 
 private const val GROW_MS = 900
 private const val START_SCALE = 0.75f
@@ -61,6 +66,10 @@ fun MandarinCard(
         }
         if (mandarin.grew) shown()
     }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
 
     val number = mandarin.stage + 1
     val next = nextStep(mandarin)
@@ -93,6 +102,20 @@ fun MandarinCard(
             Text(stringResource(R.string.mandarin_invite), color = UnscrollColors.Ink)
         }
         if (mandarin.ripe) {
+            TextButton(
+                onClick = {
+                    if (!sharing) {
+                        sharing = true
+                        scope.launch {
+                            makeAndShareRipeCard(context)
+                            sharing = false
+                        }
+                    }
+                },
+                Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.mandarin_share), color = UnscrollColors.Ink)
+            }
             TextButton(onOpenPlus, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.mandarin_plus), color = UnscrollColors.Ink)
             }

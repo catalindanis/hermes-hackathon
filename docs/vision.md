@@ -37,12 +37,13 @@ seeds 7 days of history, so every step shows within seconds.
    shows "Andrei kept the goal today" and "The group is at 4/7 days, 3 to go!". React with 👏 or
    tap **Encourage**, and the notification arrives live on the second device.
 6. **Grow, invite, pay:** on Today, Clemi the mandarin is small, green and a bit sad at week 1. In the demo
-   controls, jump to week 3: it has grown. Jump to week 4: it's big, orange and happy (ripe). Open **Invite a friend**
-   and share your code. A new install (a third one, outside the group) enters that code in onboarding; jump it to
-   week 4 and its ripe mandarin earns the first device a free week ("1 friend qualified, +7 days earned"). Jump the
-   first device to week 5: still open, thanks to that week. Jump the new install to week 5: the paywall, with Plus at
-   €3.99 a month or €29.99 a year, Organisation at €2 per user a year and a **"Start Plus (demo, no payment)"**
-   button. That's the business model. The exact taps are in the [README](../README.md#demo).
+   controls, jump to week 3: it has grown. Jump to week 4: it's big, orange and happy (ripe) and **Share my ripe
+   Clemi** appears. Open **Invite a friend** and share your code. A new install (a third one, outside the group) enters
+   that code in onboarding; jump it to week 4 and its ripe mandarin earns the first device a free week ("1 friend
+   qualified, +7 days earned"). Jump the first device to week 5: still open, thanks to that week. Jump the new install
+   to week 5: the paywall, with Plus at €3.99 a month or €29.99 a year, Organisation at €2 per user a year and a
+   **"Start Plus (demo, no payment)"** button. That's the business model. The exact taps are in the
+   [README](../README.md#demo).
 
 ## MVP scope (must-have, milestone M2)
 - Usage sensing with no AccessibilityService: a foreground service and `UsageStatsManager`.
@@ -83,7 +84,8 @@ seeds 7 days of history, so every step shows within seconds.
   controls stay reachable from the paywall.
 - **Known limit:** reinstalling restarts the free period (the install date lives on the phone, accounts are
   anonymous).
-- Nice-to-have, only with time left: a shareable "My mandarin is ripe" card.
+- **Share card:** when Clemi is ripe, **Share my ripe Clemi** on the Today card sends a picture (Clemi and "My mandarin is
+  ripe") through the share sheet. It has no usage numbers, apps or minutes, and no code or link.
 
 ## Nice-to-have (milestone M3, only after the demo flow works end-to-end)
 - Weekly reflection with richer insight rules and the experiment tracker.

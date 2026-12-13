@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- RipeCard writes its picture here, as one file that every share overwrites. -->
+    <cache-path
+        name="share"
+        path="share/" />
+</paths>
