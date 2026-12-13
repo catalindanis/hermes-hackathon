@@ -10,6 +10,7 @@ import app.unscroll.data.remote.RemoteError
 import app.unscroll.engine.config.AppConfig
 import app.unscroll.engine.time.FakeClock
 import java.io.File
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -101,6 +102,20 @@ class ReferralReporterTest {
 
         assertTrue(qualified())
         assertTrue(store.settings.first().qualificationReported)
+    }
+
+    @Test
+    fun aFriendRipeOnTheLastFreeDayIsStillReportedTheNextDay() = runTest {
+        recordGoodDays()
+        val store = store()
+        val plus = friend(store)
+        useInviteCode(plus)
+        // Day 28: the free days are used up, and nothing was recorded since.
+        clock.advance(Duration.ofDays(1))
+
+        reporter(plus, store).report()
+
+        assertTrue(qualified())
     }
 
     @Test

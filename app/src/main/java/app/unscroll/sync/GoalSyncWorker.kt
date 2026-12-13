@@ -41,8 +41,8 @@ internal suspend fun reportThenSync(
 }
 
 /**
- * Runs [ReferralReporter] and [GoalEvaluator] in the background. Only a lost connection asks WorkManager to try again: any other failure
- * waits for the next midnight or the next start, and nothing here may crash the app.
+ * Runs [ReferralReporter] and [GoalEvaluator] in the background. Only a lost connection asks WorkManager to try
+ * again: any other failure waits for the next midnight or the next start, and nothing here may crash the app.
  */
 class GoalSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
