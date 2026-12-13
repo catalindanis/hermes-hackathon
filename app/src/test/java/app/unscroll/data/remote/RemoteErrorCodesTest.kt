@@ -26,9 +26,8 @@ class RemoteErrorCodesTest {
             "invalid_name" to RemoteError.Kind.INVALID_GROUP,
             "invalid_emoji" to RemoteError.Kind.INVALID_GROUP,
             "invalid_plan" to RemoteError.Kind.INVALID_PLUS,
-            "invalid_kind" to RemoteError.Kind.INVALID_PLUS,
             "own_code" to RemoteError.Kind.OWN_CODE,
-            "already_redeemed" to RemoteError.Kind.ALREADY_REDEEMED
+            "already_invited" to RemoteError.Kind.ALREADY_INVITED
         )
 
         for ((code, kind) in expected) assertEquals(kind, kindOf(code), code)
@@ -43,7 +42,16 @@ class RemoteErrorCodesTest {
 
     @Test
     fun callerMistakesAndUnknownCodesStayServerErrors() {
-        for (code in listOf("invalid_day", "invalid_week", "invalid_half_hours", "something_new", "")) {
+        // The gift codes of 0005 are gone: their errors are unknown to this app.
+        for (code in listOf(
+            "invalid_day",
+            "invalid_week",
+            "invalid_half_hours",
+            "invalid_kind",
+            "already_redeemed",
+            "something_new",
+            ""
+        )) {
             assertEquals(RemoteError.Kind.SERVER, kindOf(code), code)
         }
     }
@@ -65,8 +73,8 @@ class RemoteErrorCodesTest {
         assertEquals(R.string.error_remote_invalid_group, RemoteError(RemoteError.Kind.INVALID_GROUP).messageRes)
         assertEquals(R.string.error_remote_invalid_plus, RemoteError(RemoteError.Kind.INVALID_PLUS).messageRes)
         assertEquals(R.string.error_remote_own_code, RemoteError(RemoteError.Kind.OWN_CODE).messageRes)
-        assertEquals(R.string.error_remote_already_redeemed, RemoteError(RemoteError.Kind.ALREADY_REDEEMED).messageRes)
-        assertEquals(R.string.error_remote_gift_not_found, RemoteError(RemoteError.Kind.GIFT_NOT_FOUND).messageRes)
+        assertEquals(R.string.error_remote_already_invited, RemoteError(RemoteError.Kind.ALREADY_INVITED).messageRes)
+        assertEquals(R.string.error_remote_invite_not_found, RemoteError(RemoteError.Kind.INVITE_NOT_FOUND).messageRes)
         assertNotEquals(
             RemoteError(RemoteError.Kind.GROUP_FULL).messageRes,
             RemoteError(RemoteError.Kind.INVALID_CODE).messageRes

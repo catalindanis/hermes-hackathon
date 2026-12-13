@@ -3,14 +3,13 @@ package app.unscroll.data.remote
 import app.unscroll.data.remote.dto.CreateGroupArgs
 import app.unscroll.data.remote.dto.DailyResultDto
 import app.unscroll.data.remote.dto.EncouragementDto
-import app.unscroll.data.remote.dto.GiftKindArgs
 import app.unscroll.data.remote.dto.JoinGroupArgs
 import app.unscroll.data.remote.dto.LeaveGroupArgs
 import app.unscroll.data.remote.dto.PlanArgs
 import app.unscroll.data.remote.dto.ReactionDto
-import app.unscroll.data.remote.dto.RedeemGiftArgs
 import app.unscroll.data.remote.dto.StartGoalArgs
 import app.unscroll.data.remote.dto.SubmitWeeklyGainArgs
+import app.unscroll.data.remote.dto.UseReferralArgs
 import app.unscroll.data.remote.dto.WeekArgs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -61,12 +60,12 @@ class OutgoingDtoPrivacyTest {
     }
 
     @Test
-    fun plusAndGiftCallsHoldOnlyAPlanAKindAndACode() {
-        // ADR 0006: the server learns a plan id, a gift kind (which implies the stage was reached) and a gift code.
-        // Never minutes, packages, good days or the mandarin's stage itself.
+    fun plusAndReferralCallsHoldOnlyAPlanAndACode() {
+        // ADR 0007: the server learns a plan id and the code of the friend who invited you. `my_access`,
+        // `my_referral_code` and `report_referral_qualified` take no arguments at all: "my friend qualified" is the call
+        // itself, never good days, minutes, packages or the mandarin's stage.
         assertEquals(setOf("plan_id"), fields(serializer<PlanArgs>()))
-        assertEquals(setOf("kind"), fields(serializer<GiftKindArgs>()))
-        assertEquals(setOf("code"), fields(serializer<RedeemGiftArgs>()))
+        assertEquals(setOf("code"), fields(serializer<UseReferralArgs>()))
     }
 
     @Test
@@ -82,8 +81,7 @@ class OutgoingDtoPrivacyTest {
             serializer<LeaveGroupArgs>(),
             serializer<StartGoalArgs>(),
             serializer<PlanArgs>(),
-            serializer<GiftKindArgs>(),
-            serializer<RedeemGiftArgs>()
+            serializer<UseReferralArgs>()
         ).flatMap { fields(it) }
 
         for (field in all) {
