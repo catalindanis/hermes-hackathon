@@ -893,7 +893,7 @@ see ADR 0002).
   in the Demo section and read "Goal results sent: N". The `daily_results` row for today (`met`, `show_name`) is in
   Supabase and the feed shows the goal event. After `adb shell am force-stop app.unscroll` and a start, a run for missed
   days is queued (`adb logcat -s GoalSync`).
-- Demo script, with the exact taps, the reset and what to show when Supabase is unreachable: [README](../README.md#demo).
+- Demo script, with the exact taps, the reset and what to show when Supabase is unreachable: [demo.md](demo.md#demo).
 - Demo mode manual check: the Demo section appears on the fifth tap; after enabling it offers **Load sample data
   again** and **Turn off demo mode**, and it is still there after a force stop. Turning it off brings back the
   old install date and the real clock.

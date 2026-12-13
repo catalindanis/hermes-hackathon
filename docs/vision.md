@@ -43,7 +43,7 @@ seeds 7 days of history, so every step shows within seconds.
    qualified, +7 days earned"). Jump the first device to week 5: still open, thanks to that week. Jump the new install
    to week 5: the paywall, with Plus at €3.99 a month or €29.99 a year, Organisation at €2 per user a year and a
    **"Start Plus (demo, no payment)"** button. That's the business model. The exact taps are in the
-   [README](../README.md#demo).
+   [demo script](demo.md#demo).
 
 ## MVP scope (must-have, milestone M2)
 - Usage sensing with no AccessibilityService: a foreground service and `UsageStatsManager`.
