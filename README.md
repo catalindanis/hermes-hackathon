@@ -70,7 +70,8 @@ To show one cue on its own, open **Clemio Debug** (the second launcher icon) and
 
 ### If Supabase is unreachable
 Say so, and show what runs on the phone alone:
-- Steps 1 to 5 and 10 to 12: the pause, the cues, the insights and Clemi growing need no server.
+- Steps 1 to 5 and 10 to 12: the pause, the cues, the insights and Clemi growing need no server. In step 12 stop
+  before **Invite a friend**, whose code comes from the server.
 - The paywall and the three plans: **Week 5** on an install that has no earned week and no Plus, then
   **See Clemio Plus**. **Start Plus** only shows that the server can't be reached.
 - Skip the group (6 to 9) and the invite code and +7 days (13 to 15). Show the screenshots or the
