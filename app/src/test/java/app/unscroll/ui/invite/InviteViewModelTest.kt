@@ -3,6 +3,7 @@ package app.unscroll.ui.invite
 import app.unscroll.R
 import app.unscroll.data.remote.FakePlusRepository
 import app.unscroll.data.remote.FakePlusServer
+import app.unscroll.data.remote.PlusRepository
 import app.unscroll.data.remote.RemoteError
 import app.unscroll.data.remote.model.ReferralSummary
 import app.unscroll.engine.time.FakeClock
@@ -11,6 +12,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -94,6 +97,35 @@ class InviteViewModelTest {
         val error = RemoteError(RemoteError.Kind.NETWORK)
 
         assertEquals(R.string.error_remote_network, error.inviteMessageRes)
+    }
+
+    @Test
+    fun aSecondRefreshWhileOneIsRunningIsIgnoredAndTheNextOneWorks() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val slow = SlowPlus(mine, gate)
+        val viewModel = InviteViewModel(slow)
+
+        viewModel.refresh()
+        viewModel.refresh()
+        assertEquals(1, slow.codeReads)
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        gate.complete(Unit)
+        assertFalse(viewModel.uiState.value.isLoading)
+        viewModel.refresh()
+        assertEquals(2, slow.codeReads)
+    }
+
+    /** Reading the code waits for [gate] (a slow network) and counts the reads. */
+    private class SlowPlus(private val inner: FakePlusRepository, private val gate: CompletableDeferred<Unit>) :
+        PlusRepository by inner {
+        var codeReads = 0
+
+        override suspend fun myReferralCode(): Result<String> {
+            codeReads++
+            gate.await()
+            return inner.myReferralCode()
+        }
     }
 
     @Test

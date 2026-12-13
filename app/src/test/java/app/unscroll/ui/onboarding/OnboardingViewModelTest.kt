@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -46,6 +47,9 @@ class OnboardingViewModelTest {
     private class CountingPlus(private val inner: FakePlusRepository) : PlusRepository by inner {
         var codesSent = 0
 
+        /** When set, a send waits here, like a slow network. */
+        var hold: CompletableDeferred<Unit>? = null
+
         var offline: Boolean
             get() = inner.offline
             set(value) {
@@ -54,6 +58,7 @@ class OnboardingViewModelTest {
 
         override suspend fun useReferralCode(code: String): Result<Unit> {
             codesSent++
+            hold?.await()
             return inner.useReferralCode(code)
         }
     }
@@ -360,6 +365,49 @@ class OnboardingViewModelTest {
 
         assertEquals(LocalDate.of(2026, 3, 3), saved().installDate)
         assertEquals(1, plus.codesSent)
+    }
+
+    @Test
+    fun aSlowSendOnGoDoesNotHoldUpOnboarding() {
+        val gate = CompletableDeferred<Unit>()
+        plus.hold = gate
+        val viewModel = viewModel()
+        viewModel.onInviteCodeChange(friendsCode())
+
+        viewModel.finish()
+
+        assertEquals(1, plus.codesSent)
+        assertEquals(LocalDate.of(2026, 3, 3), saved().installDate, "saved while the send is still pending")
+        gate.complete(Unit)
+        assertTrue(saved().inviteCodeUsed)
+    }
+
+    @Test
+    fun aCodeTheServerRefusedIsNotSentAgainOnGo() {
+        val viewModel = viewModel()
+        viewModel.onInviteCodeChange("ZZZZZZ")
+        viewModel.applyInviteCode()
+        assertEquals(1, plus.codesSent)
+
+        viewModel.finish()
+
+        assertEquals(1, plus.codesSent)
+        assertEquals(LocalDate.of(2026, 3, 3), saved().installDate)
+    }
+
+    @Test
+    fun aCodeThatFailedOfflineIsTriedOnceMoreOnGo() {
+        val code = friendsCode()
+        plus.offline = true
+        val viewModel = viewModel()
+        viewModel.onInviteCodeChange(code)
+        viewModel.applyInviteCode()
+        plus.offline = false
+
+        viewModel.finish()
+
+        assertEquals(2, plus.codesSent)
+        assertTrue(saved().inviteCodeUsed)
     }
 
     @Test

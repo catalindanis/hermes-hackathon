@@ -401,7 +401,7 @@
     <string name="invite_code_label">Your invite code</string>
     <string name="invite_code_description">Your invite code: %1$s</string>
     <string name="invite_share">Share invite</string>
-    <string name="invite_share_text">Try Clemio with me: %1$s\nOr choose \"Have an invite code?\" when you start and type %2$s</string>
+    <string name="invite_share_text">Try Clemio with me: %1$s\nOr choose \"%3$s\" when you start and type %2$s</string>
     <string name="invite_counts_title">Your invites</string>
     <plurals name="invite_joined">
         <item quantity="one">%1$d friend joined</item>

@@ -160,7 +160,9 @@ class OnboardingViewModel(
         state.update { it.copy(isSaving = true, saveFailed = false) }
 
         val invite = current.invite
-        if (invite.code.isNotBlank() && !invite.applied && !invite.applying && !sentOnFinish) {
+        // A code the server already refused is not sent again; a failure that may pass (offline, network) is.
+        val refused = invite.error?.kind in REFUSED_KINDS
+        if (invite.code.isNotBlank() && !invite.applied && !invite.applying && !refused && !sentOnFinish) {
             sentOnFinish = true
             // Best effort: nobody is left to show a refusal to, and it must not hold up the person (or fail them).
             viewModelScope.launch { plus.useReferralCode(invite.code) }
@@ -182,5 +184,6 @@ class OnboardingViewModel(
         const val KEY_STEP = "step"
         const val KEY_CODE = "inviteCode"
         const val KEY_LINK_CODE = "inviteLinkCode"
+        val REFUSED_KINDS = setOf(RemoteError.Kind.INVITE_NOT_FOUND, RemoteError.Kind.OWN_CODE)
     }
 }

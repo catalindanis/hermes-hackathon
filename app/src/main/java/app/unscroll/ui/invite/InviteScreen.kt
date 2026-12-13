@@ -134,7 +134,9 @@ private fun LoadFailed(error: RemoteError, onRetry: () -> Unit) {
 
 /** Opens the share sheet with the referral link and the code itself. */
 internal fun shareInvite(context: Context, code: String) {
-    val message = context.getString(R.string.invite_share_text, Routes.inviteLink(code), code)
+    // The name of the onboarding card, so the share text always says what the person will see.
+    val field = context.getString(R.string.onboarding_invite_title)
+    val message = context.getString(R.string.invite_share_text, Routes.inviteLink(code), code, field)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
     context.startActivity(Intent.createChooser(send, context.getString(R.string.invite_share)))
 }
