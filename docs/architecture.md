@@ -282,6 +282,8 @@ evening before.
   (the newest resume of the last day). The import waits until onboarding is done (install date set), so it
   uses the chosen targets even when a reboot starts the service mid-onboarding. Monitor calls finish even when the poll is cancelled
   (`NonCancellable`), so Room and the in-memory state agree.
+- **Locked days** (ADR 0007): `AccessGate` saves the first locked day, and the next monitor start turns the locked
+  period into `Settings.unmonitored`. Those days get no `DailySummary`, so they are "no data", never good days.
 - **Day rollover** is checked on every poll. It writes a `DailySummary` (`DailySummaries.build`) for each finished
   day after the newest saved one (or from the install date or oldest session, whichever is first), and reloads danger zones and today's opens.
 - **Boot:** `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) starts the service when usage access is

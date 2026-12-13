@@ -52,7 +52,11 @@ data class Settings(
     /** True once a friend's invite code was accepted, so onboarding doesn't send it twice. */
     val inviteCodeUsed: Boolean = false,
     /** True once the server was told that this person's mandarin is ripe. */
-    val qualificationReported: Boolean = false
+    val qualificationReported: Boolean = false,
+    /** The first locked day of a locked period that hasn't ended. Null while the app may work. */
+    val lockedSince: LocalDate? = null,
+    /** The days of ended locked periods. Nothing was watched, so they have no data rather than no usage. */
+    val unmonitored: List<ClosedRange<LocalDate>> = emptyList()
 )
 
 /** Small on-device settings. [defaultTargets] is used until the person picks their own target apps. */
@@ -77,7 +81,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             plusUntil = prefs[PLUS_UNTIL]?.let(Instant::ofEpochMilli),
             bonusDays = prefs[BONUS_DAYS] ?: 0,
             inviteCodeUsed = prefs[INVITE_CODE_USED] ?: false,
-            qualificationReported = prefs[QUALIFICATION_REPORTED] ?: false
+            qualificationReported = prefs[QUALIFICATION_REPORTED] ?: false,
+            lockedSince = prefs[LOCKED_SINCE]?.let(LocalDate::ofEpochDay),
+            unmonitored = prefs[UNMONITORED].orEmpty().mapNotNull(::parseRange)
         )
     }
 
@@ -126,6 +132,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
                 prefs[REAL_MANDARIN_MAX_STAGE] = prefs[MANDARIN_MAX_STAGE] ?: 0
             }
             prefs.remove(MANDARIN_MAX_STAGE)
+            // Both belong to the history, which every demo start replaces.
+            prefs.remove(LOCKED_SINCE)
+            prefs.remove(UNMONITORED)
             prefs[DEMO_MODE] = true
             prefs[DEMO_STARTED_AT] = startedAt.toEpochMilli()
             prefs[INSTALL_DATE] = installDate.toEpochDay()
@@ -142,6 +151,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
             prefs[MANDARIN_MAX_STAGE] = prefs[REAL_MANDARIN_MAX_STAGE] ?: 0
             prefs.remove(REAL_MANDARIN_MAX_STAGE)
             prefs.remove(DEMO_STARTED_AT)
+            prefs.remove(LOCKED_SINCE)
+            prefs.remove(UNMONITORED)
             prefs[DEMO_MODE] = false
         }
     }
@@ -203,6 +214,32 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         dataStore.edit { it[QUALIFICATION_REPORTED] = true }
     }
 
+    /**
+     * Remembers that the app has been locked since [since], unless it already knows. Ignored when [installDate] is no
+     * longer the saved one: the answer was worked out before demo mode changed it.
+     */
+    suspend fun markLocked(since: LocalDate, installDate: LocalDate) {
+        dataStore.edit {
+            if (it[INSTALL_DATE] == installDate.toEpochDay() && it[LOCKED_SINCE] == null) {
+                it[LOCKED_SINCE] = since.toEpochDay()
+            }
+        }
+    }
+
+    /** The app may work again on [today]: the days of the locked period, [today] included, count as unmonitored. */
+    suspend fun endLockedPeriod(today: LocalDate) {
+        dataStore.edit {
+            val since = it[LOCKED_SINCE] ?: return@edit
+            it[UNMONITORED] = it[UNMONITORED].orEmpty() + "$since:${today.toEpochDay()}"
+            it.remove(LOCKED_SINCE)
+        }
+    }
+
+    private fun parseRange(value: String): ClosedRange<LocalDate>? {
+        val (from, to) = value.split(':').mapNotNull(String::toLongOrNull).takeIf { it.size == 2 } ?: return null
+        return LocalDate.ofEpochDay(from)..LocalDate.ofEpochDay(to)
+    }
+
     private fun triedExperiment(prefs: Preferences): TriedExperiment? {
         val id = prefs[EXPERIMENT_ID] ?: return null
         val week = prefs[EXPERIMENT_WEEK] ?: return null
@@ -229,6 +266,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val d
         val BONUS_DAYS = intPreferencesKey("bonus_days")
         val INVITE_CODE_USED = booleanPreferencesKey("invite_code_used")
         val QUALIFICATION_REPORTED = booleanPreferencesKey("qualification_reported")
+        val LOCKED_SINCE = longPreferencesKey("locked_since")
+        val UNMONITORED = stringSetPreferencesKey("unmonitored_days")
 
         /** A broken value is dropped rather than breaking the app. */
         fun parseOverrides(json: String): Map<String, JsonElement> =

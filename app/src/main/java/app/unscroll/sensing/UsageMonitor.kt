@@ -77,6 +77,8 @@ class UsageMonitor(
                 // Before onboarding saved the targets (a reboot mid-onboarding) the import waits for the next start.
                 if (settings.installDate != null) importer.importIfFirstRun(settings.targetPackages)
             }
+            // The monitor only starts while the app may work, so a locked period has ended.
+            settingsStore.endLockedPeriod(clock.now().atZone(clock.zone).toLocalDate())
             rollOverIfNeeded()
             withContext(Dispatchers.IO) { importer.currentForeground() }?.let {
                 handle(targetEvents.onResumes(listOf(it), clock.now()))
@@ -153,7 +155,10 @@ class UsageMonitor(
             repo.earliestSessionStart()?.atZone(clock.zone)?.toLocalDate(),
             installDate
         ).minOrNull()
-        DailySummaries.missingDays(repo.latestDailySummaryDate(), earliest, date).forEach { day ->
+        // Locked days get none: nothing was watched, which is not the same as no usage (ADR 0007).
+        val unmonitored = settingsStore.settings.first().unmonitored
+        val missing = DailySummaries.missingDays(repo.latestDailySummaryDate(), earliest, date)
+        missing.filterNot { day -> unmonitored.any { day in it } }.forEach { day ->
             val (from, to) = dayStart(day) to dayStart(day.plusDays(1))
             repo.saveDailySummary(
                 DailySummaries.build(day, repo.sessionsBetween(from, to), repo.opensBetween(from, to), clock.zone, now)

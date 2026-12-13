@@ -12,6 +12,12 @@ data class AccessState(val allowed: Boolean, val reason: AccessReason, val freeD
 
 /** The one rule for "may the app work?" (ADR 0007). */
 object Access {
+    /** The first day the app was locked: after the free and bonus days, or when Plus ended if that was later. */
+    fun firstLockedDay(installDate: LocalDate, bonusDays: Int, plusEnd: LocalDate?, c: AccessConfig): LocalDate {
+        val afterFree = installDate.plusDays((c.freeDays + bonusDays).toLong())
+        return if (plusEnd != null && plusEnd > afterFree) plusEnd else afterFree
+    }
+
     /**
      * [installDate] and [today] come from the app clock; [plusUntil] is the server's real time, so [now] must be the
      * wall clock. The install day is day 0.

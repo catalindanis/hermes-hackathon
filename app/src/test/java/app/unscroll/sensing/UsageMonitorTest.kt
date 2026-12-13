@@ -275,6 +275,24 @@ class UsageMonitorTest {
     }
 
     @Test
+    fun lockedDaysAreNotRecordedAsDaysWithoutUsage() = runTest {
+        val store = settings()
+        store.setHistoryImported(true)
+        store.setInstallDate(LocalDate.of(2026, 12, 8))
+        monitor(store).start()
+        // Locked from day 12 until the app is opened again on day 20.
+        store.markLocked(LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 8))
+        clock.advance(Duration.ofDays(10))
+        val monitor = monitor(store)
+        monitor.start()
+        clock.advance(Duration.ofDays(2))
+        monitor.tick()
+
+        val recorded = (8..21).filter { repo.dailySummary(LocalDate.of(2026, 12, it)) != null }
+        assertEquals(listOf(8, 9, 10, 11, 21), recorded)
+    }
+
+    @Test
     fun aRegularHourBecomesADangerZone() = runTest {
         val store = settings()
         store.setHistoryImported(true)
