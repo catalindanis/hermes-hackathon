@@ -20,7 +20,8 @@ all the decision logic, and a Supabase backend that stores only group data. Usag
 > `FriendsListener`), the mandarin (#76 engine, #78 growth stages and Today card), the Plus and referral contract
 > (#77, #100: `0005_plus_gifts.sql`, `0006_referrals.sql`, `PlusRepository` and its fake) and the access rule with
 > `AccessGate` and the phone's Plus and referral cache (#98), applied at every entry point with a first paywall (#83),
-> exist. Everything else here is the planned design, including the Plus and invite screens and referrals
+> and the invite screen with the onboarding invite-code field (#80) exist. Everything else here is the planned design,
+> including the Plus screen and referrals
 > (ADR 0007): see "Free period, Plus and referrals (planned)". The gift codes of 0005 are gone (0006).
 
 ## Overview
@@ -449,12 +450,20 @@ counted. A failure retries on the next run.
 - `plus` (Plus screen): three plans with their period (Plus €3.99/month, €29.99/year with "save 37%", Organisation
   €2 per user per year), one **"Start Plus (demo, no payment)"** button per plan, the current status or the free days
   left, and a way to the invite screen. No card, billing or payment fields.
-- `invite` (replaces `gifts`), open from day 1 and reachable from the mandarin card, the Plus screen and the paywall:
-  your code, **Share** through the `ACTION_SEND` sheet with `clemio://invite/{code}`, and
-  "N friends joined, M qualified, +X days earned". Never who.
-- Onboarding gets an optional "Have an invite code?" field; that's the only place to enter a code. The link
-  `clemio://invite/{code}` (replaces `gift/{code}`) fills it in during onboarding; opened after onboarding, it shows a
-  short "invite codes are entered when you start" message.
+- `invite` (replaces `gifts`, built in #80), open from day 1 and reachable from the mandarin card (the Plus screen and
+  the paywall add their own links in #79 and #83): your code, **Share** through the `ACTION_SEND` sheet with
+  `clemio://invite/{code}`, and "N friends joined, M qualified, +X days earned". Never who. `InviteViewModel` reads
+  `myReferralCode()` and `refresh()` together each time the screen comes to the front; a failed refresh keeps what was
+  shown, and only a missing code is an error (with a retry; `OFFLINE` has its own invite text).
+- Onboarding (#80) has an optional "Have an invite code?" card on the last step, the only place to enter a code. An
+  **Apply** button calls `useReferralCode` and shows the result under the field (`own_code`, `already_invited`,
+  `invalid_code` and offline are messages that never block the step); a code that was typed but not applied is sent
+  once, in the background, when the person taps Go. `already_invited` counts as done (the server has an inviter). The
+  link `clemio://invite/{code}` (replaces `gift/{code}`) fills the field during onboarding without moving the person
+  off their step: `MainActivity` hands the launching link and new links to `AppRoot`, which gives an invite code to
+  `OnboardingViewModel.onInviteLink` and consumes that link (other links wait for the graph). The typed code and the
+  link already used are kept in the `SavedStateHandle`. Opened after onboarding, the link shows a short "invite codes
+  are entered when you start" message above the normal invite screen.
 
 **Demo week jump** (#81, changed in #101). The buttons are **Week 1 / 3 / 4 / 5**. `jumpToWeek(n)` sets the demo install
 date to `today - 7 × (n - 1)` and seeds the `n - 1` weeks before today **and the week before install**, so the first days
@@ -746,7 +755,7 @@ class FeedRepository {
 │       │   ├── config/ sensing/ overlay/ sync/ notifications/ demo/
 │       │   ├── data/local/ data/remote/
 │       │   └── ui/{theme,nav,components,onboarding,today,quests,reflection,groups,feed,settings}/
-│       │       ├── mandarin/ plus/ invite/         # plus/ also holds the paywall (planned); invite/ is a placeholder (#80)
+│       │       ├── mandarin/ plus/ invite/         # plus/ also holds the paywall (planned); plus/ is a placeholder until #79
 │       │       └── planned: access/ (AccessGate)
 │       ├── assets/config/defaults.json
 │       └── assets/catalog/{prompts,suggestions,quests,categories,insights}.json
